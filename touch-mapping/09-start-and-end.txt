@@ -1,0 +1,149 @@
+DCSS TOUCH PORT - START AND END SCREENS
+=======================================
+Everything outside the dungeon: loading screen, main menu, character
+creation, game modes, death, high scores.
+Mapped 2026-12-10 from DCSS 0.35.0 (crawl-ref/source).
+
+Source files:
+  loading-screen.cc   title / loading screen
+  startup.cc          main menu (game modes, saved games, name field)
+  newgame.cc          character creation (species, background, weapon,
+                      seed, sprint map)
+  end.cc              death sequence, goodbye screen
+  hiscores.cc         high score list, morgue viewer
+
+KEY FINDINGS
+------------
+1. MOST BUTTONS ARE ALREADY TAPPABLE. The main menu (MenuButton /
+   OuterMenu, startup.cc) and every character creation screen
+   (newgame.cc) are built from real buttons with labels - including the
+   special choices ("Random character", "Recommended character", "List
+   aptitudes", "Help", "Return to character menu").
+2. TWO SCREENS IGNORE TAPS - they only close on a KEY press:
+     loading screen  "Loading complete, press any key to start."
+                     (loading-screen.cc:87 on_keydown_event)
+     goodbye screen after death (end.cc:~407 on_keydown_event)
+   A touch-only player would have to know to use the back gesture.
+   -> accept a tap too (small fix), and on Android simply skip the title
+      screen (option tile_skip_title, default false, initfile.cc:849).
+                                                              (G13)
+3. THE NAME IS TYPED STRAIGHT INTO THE MAIN MENU (startup.cc:879-899),
+   not into a text box. That is why the existing Android port forces the
+   phone keyboard open at startup (startup.cc:1050 jni_keyboard_control(1)).
+   -> remove that; the name becomes a tappable text field that opens the
+      phone keyboard (07 T1), plus a visible "Random name" button.
+
+
+=============================================================================
+A. LOADING / TITLE SCREEN
+=============================================================================
+S1 [fix] "Loading complete, press any key to start" - keydown only
+         -> set tile_skip_title = true on Android (no title screen), and
+            make a tap close it anyway in case it is shown
+
+
+=============================================================================
+B. MAIN MENU  (startup.cc)
+=============================================================================
+Buttons (already tappable):
+  Dungeon Crawl (normal game), Choose Game Seed, Tutorial, Hints Mode,
+  Dungeon Sprint, Instructions, The Arena, High Scores,
+  Dungeon Descent (only in alpha versions, startup.cc:456)
+  + one button per SAVED GAME (continue)
+Keys that have no button today:
+S2 [fix] typing the NAME (letters, Backspace, Ctrl-U clear)
+         -> name text field, phone keyboard on tap (07 T1)
+S3 [fix] *        random name            -> "Random name" button (dice)
+S4 [fix] Tab      quick start: same character as last time
+                  (shown only as text)    -> "Play again as <last
+                                             character>" button
+S5 [ok]  ?        instructions            -> the Instructions button
+S6 [ok]  Ctrl-P   startup error messages  -> only shown if there were
+                                             errors; add a button then
+S7 [fix] Esc      quit the app            -> back gesture; ask "Quit?"
+                                             first (easy to hit by
+                                             accident on a phone)
+S8 [fix] startup.cc:1050 forces the phone keyboard open on Android
+         -> REMOVE (keyboard only when the name field is tapped)
+
+
+=============================================================================
+C. CHARACTER CREATION  (newgame.cc)
+=============================================================================
+All of these screens are lists of buttons (tappable). Special choices are
+ALSO buttons with labels ("* - Random species", "# - Recommended
+character", "% - List aptitudes", "? - Help", "! - Random character",
+"Space - Change background", "Bksp - Return to character menu",
+"Esc - Quit", "Enter - Begin!").
+S9  [ok]  choose SPECIES                  -> tap
+S10 [ok]  choose BACKGROUND               -> tap
+S11 [ok]  choose starting WEAPON (some backgrounds)  -> tap
+S12 [ok]  choose SPRINT MAP (sprint mode, _prompt_gamemode_map) -> tap
+S13 [fix] the button labels show KEYS ("* - Random species") -> on touch
+          show the action only ("Random species") (G4)
+S14 [fix] CHOOSE GAME SEED: "Seed:" text entry (newgame.cc:846-965),
+          digits only, p / Ctrl-V paste, "Choose 0 for a random seed"
+          -> number pad + "Paste" + "Random (0)" buttons
+S15 [fix] buttons and lists must be finger-sized on a phone (06 rule N6)
+          - species / background grids are wide; check on a real phone,
+          maybe one column with scrolling in portrait
+S16 [fix] newgame.cc:403, 1212, 1885, 2251: X / Ctrl-Q / q quit, Bksp
+          back -> the existing Quit / Back buttons + back gesture
+
+
+=============================================================================
+D. GAME MODES WITH THEIR OWN NEEDS
+=============================================================================
+S17 [ok]  TUTORIAL / HINTS MODE - normal play with extra text. The text
+          talks about KEYS everywhere ("press o to explore") -> G4
+          (show our button icons). The tutorial must be checked line by
+          line once G4 is done, it is the first thing new players see.
+S18 [??]  THE ARENA - watch monsters fight; team setup is TYPED
+          (arena.cc:1475, 07 T15). A spectator toy.
+          -> decision E1: hide it on Android, or keep with phone keyboard
+S19 [ok]  SPRINT / SEEDED / DESCENT - same screens as normal play.
+
+
+=============================================================================
+E. DEATH AND END OF GAME  (end.cc, hiscores.cc)
+=============================================================================
+Order after death: "You die..." messages (--more--, 08) -> character
+dump saved -> --more-- (end.cc:333) -> your INVENTORY is shown with
+everything identified (display_inventory, end.cc:336) -> GOODBYE screen
+with your score and the high score list -> back to the main menu.
+S20 [ok]  "You die..." / --more--   -> the CONTINUE button (08)
+S21 [ok]  final inventory           -> a normal list (06 C1), X / back
+                                       closes it
+S22 [fix] GOODBYE screen (end.cc:~400) - keydown only (finding 2)
+          -> tap or a "Continue" button closes it
+S23 [ok]  "Hit any key to exit" (end.cc:229, ui::message)
+          -> OK button (08 W5)
+S24 [fix] HIGH SCORES (main menu) - hiscores.cc:457 closes only on
+          Esc -> X button + back gesture; drag to scroll (06 N4)
+S25 [ok]  MORGUE FILE viewer (hiscores.cc:341, formatted_scroller)
+          -> scroll + X (08 W5)
+Idea (later): a "Share morgue" button on the goodbye screen (Android
+share sheet) - players love posting their deaths.
+
+
+=============================================================================
+F. DECISIONS NEEDED
+=============================================================================
+  E1  The Arena (monster vs monster spectator mode, team setup is typed):
+      hide it on Android, or keep it with the phone keyboard?
+      Proposal: keep it, low priority (phone keyboard already planned).
+  E2  Skip the title / loading screen on Android (tile_skip_title)?
+      Proposal: yes - one less "press any key".
+  E3  Ask "Quit?" before the back gesture closes the app from the main
+      menu? Proposal: yes.
+
+
+=============================================================================
+TALLY
+=============================================================================
+  Screens / inputs ............ 25 (S1-S25)
+    already fine .............. 12
+    need touch work ........... 12
+    decision needed ........... 1  (S18 arena)
+  New gap ..................... G13 (loading + goodbye screens ignore taps)
+  Decisions needed ............ E1, E2, E3

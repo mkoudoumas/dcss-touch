@@ -34,7 +34,8 @@ FILES AND PROGRESS
                             replaces the bottom bar, never skip all,
                             vibrate on danger)
   09-start-and-end.txt      main menu, character creation, death,
-                            morgue                                    TODO
+                            morgue                                    DONE
+                            (decisions E1-E3 open, see file)
 
 Command groups in command-type.h and the file that covers each:
   CMD_NO_CMD .. CMD_LUA_CONSOLE   main mode  (139)  -> 02-commands.txt
@@ -136,6 +137,11 @@ and mark it SOLVED here.
       shafts...) IGNORE TAPS - only Space / Enter / Esc work. A touch-only
       player would be stuck, or skip all warnings with the back gesture.
       Needs a Continue button that sends Enter.       MUST-DO, see 08
+
+
+  G13 The loading screen ("press any key to start") and the goodbye
+      screen after death only close on a KEY, not a tap. Fix: accept a
+      tap; skip the title screen on Android.          MUST-DO, see 09
 
 
 HOW WE WORK
