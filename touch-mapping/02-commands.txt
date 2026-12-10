@@ -1,0 +1,269 @@
+DCSS TOUCH PORT - MAIN GAME COMMANDS
+===================================
+Every command the game accepts on the main map screen, with its default key
+and where it lives in the touch UI.
+
+Source files (DCSS 0.35.0, crawl-ref/source):
+  command-type.h  - the list of all commands (CMD_*)
+  cmd-keys.h      - default key for each command
+  main.cc         - process_command(): what each command does
+                    GameMenu class: the "~" game menu
+
+This file covers the MAIN MODE commands only (CMD_NO_CMD .. CMD_LUA_CONSOLE).
+The other command groups in command-type.h are covered in:
+  Level map screen commands (CMD_MAP_*)    -> 05-map-screen.txt   (TODO)
+  Targeting commands (CMD_TARGET_*)        -> 04-targeting.txt    (TODO)
+  Menu commands (CMD_MENU_*)               -> 06-menus.txt        (TODO)
+  Tile doll editor (CMD_DOLL_*)            -> 06-menus.txt        (TODO)
+
+WHERE-IT-LIVES CODES
+  SWIPE      swipe gesture on the map (play mode)
+  LP-xxx     long-press interaction menu on xxx
+             (LP-SELF = long press your own character, LP-MON = a monster,
+              LP-ITEM = item on the floor, LP-DOOR, LP-STAIRS, LP-TILE = any tile)
+  ITEM-MENU  tap an item in the inventory -> item action menu
+  BOTTOM     permanent button in the bottom bar
+  TOP        tap on the top status bar
+  BURGER     burger menu (top right)
+  SCREEN-xx  a button inside another screen (spells screen, map screen...)
+  PALETTE    only in the command palette / keyboard (rare or expert commands)
+  AUTO       game does it automatically, or it is internal - no UI needed
+  DROP       not relevant on Android - no UI needed
+  GAP        NOT SOLVED YET - needs a decision (also listed in 00-INDEX.txt)
+
+STATUS: [ok] = mapped   [??] = gap / needs decision   [--] = no UI needed
+
+
+-----------------------------------------------------------------------------
+A. MOVEMENT AND COMBAT
+-----------------------------------------------------------------------------
+[ok] CMD_MOVE_LEFT / RIGHT / UP / DOWN /       h l k j y u b n, arrows, numpad
+     UP_LEFT / UP_RIGHT / DOWN_LEFT /          -> SWIPE (8 directions)
+     DOWN_RIGHT  (8 commands)                     bump into monster = attack
+                                                  also LP-TILE "Travel here"
+[ok] CMD_RUN_* (8 commands)                    Shift + direction (H J K L...)
+                                               -> SWIPE AND HOLD (proposed)
+[--] CMD_SAFE_WAIT, CMD_SAFE_MOVE_* (9)        no default key, used internally
+                                               -> AUTO
+[??] CMD_ATTACK_* (8 commands)                 Ctrl + direction
+                                               Attack a square WITHOUT moving,
+                                               even if nothing visible is there.
+                                               Needed vs INVISIBLE monsters.
+                                               -> GAP G2: proposed LP-TILE on an
+                                                  adjacent tile "Attack this square"
+[ok] CMD_PRIMARY_ATTACK                        v  (attack with weapon, incl. reach
+                                               weapons / targeted attacks)
+                                               -> LP-MON "Attack"
+[ok] CMD_AUTOFIGHT                             Tab -> BOTTOM "Auto-fight"
+[ok] CMD_AUTOFIGHT_NOMOVE                      no default key (fight but never
+                                               step towards the enemy)
+                                               -> long press BOTTOM Auto-fight
+                                                  "Fight without moving" (G1b)
+[??] CMD_AUTOFIRE                              p / Shift-Tab (fire quiver at
+                                               nearest enemy) -> GAP G1: needs a
+                                               Fire/Quiver button
+[ok] CMD_OPEN_DOOR                             O  -> LP-DOOR "Open"
+                                               (walking into a door also opens it)
+[ok] CMD_CLOSE_DOOR                            C  -> LP-DOOR "Close"
+[--] CMD_CLOSE_DOOR_* (8 directional)          no default keys -> covered by
+                                               LP-DOOR "Close"
+[ok] CMD_GO_UPSTAIRS / CMD_GO_DOWNSTAIRS       < >  -> LP-SELF "Go up/down"
+                                               when standing on stairs (G3,
+                                               decided: no extra button)
+[ok] CMD_REST                                  5 / numpad 5 -> long press BOTTOM
+                                               Wait: "Rest until healed" and
+                                               "Wait 100 turns" (same command
+                                               when already healed) (G6)
+[ok] CMD_WAIT                                  s / .  (wait ONE turn)
+                                               -> BOTTOM "Wait" tap (G6)
+[ok] CMD_EXPLORE                               o  -> BOTTOM "Auto-explore"
+[--] CMD_EXPLORE_NO_REST                       no default key -> AUTO / setting
+[ok] CMD_SHOUT                                 t  (shout / give orders to allies)
+                                               -> LP-SELF "Shout" + "Command
+                                                  allies" submenu,
+                                                  LP-MON "Allies: attack this",
+                                                  LP-TILE "Allies: retreat here"
+                                                  (G7, decided)
+
+-----------------------------------------------------------------------------
+B. ITEMS
+-----------------------------------------------------------------------------
+[ok] CMD_PICKUP                                g ,  -> LP-ITEM "Pick up",
+                                               LP-SELF "Pick up" when on items
+[ok] CMD_PICKUP_QUANTITY                       no default key -> LP-ITEM
+                                               "Pick up some..." (needs number
+                                               entry -> 07-text-entry.txt)
+[ok] CMD_INSPECT_FLOOR                         ;  -> LP-SELF "Look at floor"
+[ok] CMD_DROP                                  d  -> ITEM-MENU "Drop",
+                                               inventory screen multi-drop
+[ok] CMD_DROP_LAST                             D  -> PALETTE (rare)
+[ok] CMD_EQUIP                                 e  -> ITEM-MENU "Equip / Wear /
+                                               Wield / Put on"
+[ok] CMD_UNEQUIP                               c  -> ITEM-MENU "Remove"
+[ok] CMD_WIELD_WEAPON                          w  -> ITEM-MENU "Wield"
+[ok] CMD_WEAR_ARMOUR                           W  -> ITEM-MENU "Wear"
+[ok] CMD_REMOVE_ARMOUR                         T  -> ITEM-MENU "Take off"
+[ok] CMD_WEAR_JEWELLERY                        P  -> ITEM-MENU "Put on"
+[ok] CMD_REMOVE_JEWELLERY                      R  -> ITEM-MENU "Remove"
+[ok] CMD_WEAPON_SWAP                           '  -> LP-SELF "Swap weapons"
+                                               (candidate for a quick slot)
+[ok] CMD_QUAFF                                 q  -> ITEM-MENU "Drink"
+[ok] CMD_READ                                  r  -> ITEM-MENU "Read"
+[ok] CMD_EVOKE                                 V  -> ITEM-MENU "Evoke"
+[ok] CMD_ZAP_WAND                              no default key -> ITEM-MENU
+                                               "Evoke" (same thing)
+[ok] CMD_INSCRIBE_ITEM                         {  -> ITEM-MENU "Inscribe"
+                                               (needs text -> 07-text-entry.txt)
+[ok] CMD_ADJUST_INVENTORY                      =  -> ITEM-MENU "Change letter"
+[ok] CMD_LIST_ARMOUR                           [  -> SCREEN character sheet
+[ok] CMD_LIST_JEWELLERY                        "  -> SCREEN character sheet
+[ok] CMD_LIST_GOLD                             $  -> TOP (show gold in stats)
+[ok] CMD_DISPLAY_INVENTORY                     i  -> BOTTOM "Inventory"
+[ok] CMD_TOGGLE_AUTOPICKUP                     Ctrl-A -> BURGER settings toggle
+
+-----------------------------------------------------------------------------
+C. RANGED / QUIVER                                (GAP G1 - needs a button)
+-----------------------------------------------------------------------------
+Ranged characters fire every few turns. The proposed bottom bar has NO fire
+button. Proposal: a QUIVER button showing the quivered item/spell.
+  tap = fire (targeting), long press = quiver menu below.
+[??] CMD_FIRE                                  f  -> QUIVER button tap
+[??] CMD_AUTOFIRE                              p  -> (see section A)
+[??] CMD_QUIVER_ITEM                           Q  -> QUIVER long press "Choose"
+[??] CMD_FIRE_ITEM_NO_QUIVER                   F  -> QUIVER long press
+                                               "Fire something else",
+                                               and ITEM-MENU "Throw / Fire"
+[??] CMD_CYCLE_QUIVER_FORWARD                  )  -> QUIVER long press / swipe
+[??] CMD_CYCLE_QUIVER_BACKWARD                 (  -> QUIVER long press / swipe
+[??] CMD_SWAP_QUIVER_RECENT                    ]  -> QUIVER long press
+
+-----------------------------------------------------------------------------
+D. SPELLS AND ABILITIES
+-----------------------------------------------------------------------------
+[ok] CMD_CAST_SPELL                            z  -> BOTTOM "Spells"
+[ok] CMD_FORCE_CAST_SPELL                      Z  -> SCREEN spells, per spell
+                                               "Cast without target check"
+[ok] CMD_DISPLAY_SPELLS                        I  -> SCREEN spells, "Describe"
+[ok] CMD_MEMORISE_SPELL                        M  -> SCREEN spells, "Memorise"
+                                               tab/button
+[ok] CMD_USE_ABILITY                           a  -> BOTTOM "Abilities"
+
+-----------------------------------------------------------------------------
+E. LOOKING AND INFORMATION
+-----------------------------------------------------------------------------
+[ok] CMD_LOOK_AROUND                           x  -> LP-anything "Examine",
+                                               look mode for free browsing
+[ok] CMD_FULL_VIEW                             Ctrl-X -> "monsters in view" list
+                                               + BURGER Info
+[ok] CMD_SHOW_TERRAIN                          |  -> toggle button in look mode
+[ok] CMD_DISPLAY_CHARACTER_STATUS              @  -> TOP tap
+[ok] CMD_RESISTS_SCREEN                        %  -> TOP tap / BURGER Character
+                                               (the main character overview)
+[ok] CMD_EXPERIENCE_CHECK                      E  -> TOP tap on XL
+[ok] CMD_DISPLAY_SKILLS                        m  -> BURGER Character
+[ok] CMD_DISPLAY_MUTATIONS                     A  -> BURGER Character
+[ok] CMD_DISPLAY_RELIGION                      ^  -> BURGER Character
+[ok] CMD_DISPLAY_RUNES                         }  -> BURGER Character
+[ok] CMD_DISPLAY_KNOWN_OBJECTS                 \  -> BURGER Info
+[ok] CMD_DISPLAY_OVERMAP                       Ctrl-O -> BURGER Info
+                                               "Dungeon overview"
+[ok] CMD_DISPLAY_MAP                           X  -> BOTTOM "Map"
+[ok] CMD_REPLAY_MESSAGES                       Ctrl-P -> tap the message lines
+[ok] CMD_SEARCH_STASHES                        Ctrl-F -> BURGER Info "Find item"
+                                               (needs text -> 07-text-entry.txt)
+[ok] CMD_DISPLAY_COMMANDS                      ?  -> BURGER Help
+                                               (GAP G4: help text talks about keys)
+[ok] CMD_LOOKUP_HELP                           no key, in ~ menu -> BURGER Help
+                                               "Look up" (needs text entry)
+[ok] CMD_IGNORE_INVISIBLE                      Ctrl-T -> PALETTE (rare)
+
+-----------------------------------------------------------------------------
+F. TRAVEL AND MAP NOTES
+-----------------------------------------------------------------------------
+[ok] CMD_INTERLEVEL_TRAVEL                     G / Ctrl-G -> SCREEN map
+                                               "Travel to level..."
+                                               (its branch prompt is in
+                                                03-prompts.txt)
+[ok] CMD_FIX_WAYPOINT                          Ctrl-W -> SCREEN map
+                                               long press "Add waypoint"
+[ok] CMD_ANNOTATE_LEVEL                        !  -> SCREEN map / overview
+                                               (needs text entry)
+[ok] CMD_CLEAR_MAP                             Ctrl-C -> SCREEN map (rare)
+[ok] CMD_MAKE_NOTE                             :  -> BURGER Info "Add note"
+                                               (needs text entry)
+
+-----------------------------------------------------------------------------
+G. GAME, SAVE, SYSTEM
+-----------------------------------------------------------------------------
+[ok] CMD_GAME_MENU                             ~ / F1 -> replaced by BURGER
+[ok] CMD_SAVE_GAME                             S  -> BURGER "Save & quit"
+[ok] CMD_SAVE_GAME_NOW                         Ctrl-S -> BURGER "Save & quit"
+                                               (GAP G5: Android can kill the app
+                                               at any moment - must autosave
+                                               when the app goes to background)
+[ok] CMD_QUIT                                  Ctrl-Q -> BURGER "Abandon
+                                               character" (strong confirmation)
+[ok] CMD_CHARACTER_DUMP                        #  -> BURGER
+[ok] CMD_SHOW_CHARACTER_DUMP                   in ~ menu -> BURGER
+[ok] CMD_TOGGLE_SOUND                          no key -> BURGER settings
+[ok] CMD_EDIT_PLAYER_TILE                      -  -> BURGER settings
+                                               (doll editor -> 06-menus.txt)
+[ok] CMD_ZOOM_IN / CMD_ZOOM_OUT                Ctrl + / Ctrl - -> PINCH
+[ok] CMD_TOGGLE_KEYBOARD                       F12 (Android only)
+                                               -> our own keyboard button
+[--] CMD_TOGGLE_TAB_ICONS                      F11 (old Android port layout)
+                                               -> DROP, replaced by our layout
+[ok] CMD_MACRO_ADD                             Ctrl-E -> PALETTE (keyboard
+                                               feature; quick slots replace it)
+[ok] CMD_MACRO_MENU                            Ctrl-D -> PALETTE
+[ok] CMD_PREV_CMD_AGAIN                        `  -> PALETTE
+                                               (maybe a "Repeat" button later)
+[ok] CMD_REPEAT_CMD                            0  -> long press BOTTOM Wait
+                                               "Wait N turns..." (number picker),
+                                               PALETTE for other commands
+[--] CMD_REDRAW_SCREEN                         Ctrl-R -> DROP
+[--] CMD_SUSPEND_GAME                          Ctrl-Z (Unix terminal only) -> DROP
+[--] CMD_READ_MESSAGES                         _  (not in local tiles) -> DROP
+[--] CMD_REVEAL_OPTIONS                        macOS only -> DROP
+[--] CMD_LUA_CONSOLE                           debug builds only -> DROP
+[--] CMD_WIZARD                                &  (debug/wizard builds only)
+                                               -> PALETTE / keyboard
+[--] CMD_EXPLORE_MODE                          +  (debug builds only)
+                                               -> PALETTE / keyboard
+[--] CMD_MOUSE_MOVE / CMD_MOUSE_CLICK          mouse events. Our touch layer
+                                               will likely produce these.
+                                               NOTE: today a tile click =
+                                               travel/attack. We change it so
+                                               single tap = select only.
+[--] CMD_NO_CMD, CMD_NO_CMD_DEFAULT            internal -> AUTO
+[--] CMD_SET_SKILL_TARGET                      skill menu only -> 06-menus.txt
+[--] CMD_DISABLE_MORE / CMD_ENABLE_MORE        internal -> AUTO
+[--] CMD_UNWIELD_WEAPON                        internal -> AUTO
+[--] CMD_NEXT_CMD                              internal -> AUTO
+
+
+-----------------------------------------------------------------------------
+KEYS OUR OWN KEYBOARD MUST HAVE (collected from cmd-keys.h)
+-----------------------------------------------------------------------------
+  All letters a-z A-Z, digits 0-9
+  Symbols: < > @ % , : | ; ^ # = ? ! $ " { } [ ] ( ) \ ' ` ~ & + - * / . _
+  Esc, Enter, Tab, Shift-Tab, Space, Backspace
+  Ctrl + letter (A B C D E F G H J K L N O P Q R S T U W X Y Z)
+  Arrow keys, Shift + arrow, Ctrl + arrow
+  Home / End / PgUp / PgDn (and Shift / Ctrl versions)
+  F1, F12
+  Numpad keys are NOT needed (every numpad key has a normal-key equivalent)
+
+
+-----------------------------------------------------------------------------
+TALLY (main mode)
+-----------------------------------------------------------------------------
+  Commands in this file ............ 139 (every main-mode CMD_* in
+                                     command-type.h, each direction counted
+                                     separately; checked by script 2026-12-10)
+  Mapped [ok] ...................... most
+  No UI needed [--] ................ internal, debug, or not on Android
+  Gaps [??] ........................ G1 quiver/fire button (7 commands),
+                                     G1b autofight-nomove, G2 attack square,
+                                     G6 wait one turn
+  See 00-INDEX.txt for the gap list.

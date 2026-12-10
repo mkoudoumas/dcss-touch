@@ -1,0 +1,198 @@
+DCSS TOUCH PORT - DESIGN DECISIONS
+==================================
+Everything we have agreed so far. Update this file whenever a decision is made
+or changed. Date format: YYYY-MM-DD.
+
+Project: dedicated Android port of Dungeon Crawl Stone Soup, fully touch
+controlled, no keyboard needed for normal play.
+Base version: DCSS 0.35.0 (stable), branch "touch"
+Repo: https://github.com/mkoudoumas/dcss-touch  (public fork of crawl/crawl)
+License: GPL v2+ (we must publish our source when we distribute an APK, keep
+credits and license files, give the fork its own name)
+
+
+1. TOUCH MODES ON THE MAP                                       (2026-12-10)
+-----------------------------------------------------------------------------
+PLAY MODE (default)
+  - Single tap      : SELECT a tile only. Never takes an action.
+                      (idea: show a one-line info strip for the selected tile)
+  - Long press      : open the INTERACTION MENU for that tile
+                      (monster / item / door / stairs / self / empty tile)
+  - Swipe           : move one step in that direction (bump = attack)
+                      - 8 directions, 45 degree slices, minimum distance
+                      - show direction arrow while finger is down,
+                        commit on lift, slide back to centre = cancel
+  - Swipe and hold  : run in that direction (idea, not final)
+  - Pinch           : zoom (proposed: allowed in play mode too, since two
+                      fingers are hard to trigger by accident) - NOT FINAL
+
+LOOK MODE (toggle button)
+  - One finger drag : pan the map
+  - Pinch           : zoom
+  - Swipe movement is DISABLED
+  - Recenter button snaps back to the player
+  - Leaving look mode recenters automatically
+
+A lock option prevents accidental pan/zoom.
+
+
+2. SCREEN LAYOUT (portrait first)                               (2026-12-10)
+-----------------------------------------------------------------------------
+TOP      : HP, MP, status effect icons. Tap to expand full stats.
+           BURGER MENU in the top right corner.
+MIDDLE   : the map. Recent messages (2-3 faded lines) over the bottom of the
+           map, tap to open full history. Collapsible "monsters in view" list.
+BOTTOM   : action buttons. Proposed:
+           Inventory, Spells, Abilities, Auto-explore, Auto-fight, Rest, Map
+MINIMAP  : hidden by default. Map button opens a full screen level map
+           (pinch, pan, long press = travel there).
+
+RULE: things that take a game turn live at the BOTTOM.
+      things that are free (info screens, settings) live in the BURGER MENU.
+
+
+3. BURGER MENU (top right)                                      (2026-12-10)
+-----------------------------------------------------------------------------
+For things we need but that do not deserve a permanent button.
+  Character : character sheet, skills, mutations, religion
+  Info      : message history, dungeon overview, known items, monster list
+  Game      : look mode lock, save & quit, settings
+  Help      : touch controls guide
+  Keyboard  : bring up the keyboard (see 4)
+  Command palette : searchable list of every command (see 4)
+
+
+4. SAFETY NET - NEVER GET STUCK                                 (2026-12-10)
+-----------------------------------------------------------------------------
+Three layers:
+  1. Every prompt shows tappable buttons for its valid answers
+  2. Command palette: searchable list of every command
+  3. Keyboard, available at ANY time
+Keyboard rules:
+  - It must be reachable ON TOP of every screen, menu and prompt
+    (the moment you need it most is when a prompt is open)
+  - It sends keys straight to the game in whatever state it is in
+  - We will DESIGN OUR OWN keyboard later. It must include
+    Esc, Ctrl, Tab, Enter and arrow keys (see keys list in 02-commands.txt)
+  - Physical / Bluetooth keyboards keep working with normal DCSS keys
+
+
+5. DECISIONS FROM GAP REVIEW                                     (2026-12-10)
+-----------------------------------------------------------------------------
+G1  QUIVER button goes in the bottom bar. Tap = fire, long press = quiver
+    options. The MAP button moves to the TOP, next to the burger menu.
+    Bottom bar is now:
+      Inventory, Spells, Abilities, Quiver, Auto-explore, Auto-fight, Wait
+G2  Melee an empty square: long press an adjacent tile -> "Attack this
+    square" (vs invisible monsters).
+    Ranged / spells at an empty square: in targeting mode ANY tile can be
+    tapped, including empty ones, then Fire. DCSS already allows this.
+    Targeting must also offer "stop at this square" vs "fire through"
+    (keys . and Enter today). Details -> 04-targeting.txt
+G4  Text that names keys will show OUR button icons instead (the game
+    already has icon art for most commands). Most key names come from
+    a few functions in macro.cc (command_to_string, insert_commands,
+    keycode_to_name) so one change fixes most of them. Hard-coded text
+    like "[y/n]" is found during the prompts mapping (03-prompts.txt).
+G5  Never lose progress. Plan (see note in 00-INDEX.txt G5):
+      - ALWAYS save when the app goes to the background
+      - autosave often while playing (light, not literally every turn)
+      - the game already saves when you change level
+
+
+6. MESSAGE LOG                                                   (2026-12-10)
+-----------------------------------------------------------------------------
+DECIDED: the log gets its OWN strip between the map and the bottom bar
+(it does not cover the map). Target 3-5 lines, as many as fit.
+Tap the strip -> full message history (CMD_REPLAY_MESSAGES).
+Layout top to bottom is now:
+  status bar (HP/MP/effects, Map button, burger)
+  map
+  message log strip (3-5 lines)
+  bottom buttons
+
+
+7. SAVING                                                        (2026-12-10)
+-----------------------------------------------------------------------------
+DECIDED (see G5 in 00-INDEX.txt):
+  - save immediately when the app leaves the screen (home button, call,
+    screen off, app switch)
+  - quiet autosave every ~50 turns or when the player is idle
+  - plus the game's existing save on level change
+  - NOT a full save every turn (would lag auto-explore, drain battery)
+
+
+8. BOTTOM BAR SIZE                                               (2026-12-10)
+-----------------------------------------------------------------------------
+DECIDED: ONE row of 7 icon buttons (about 55 dp each on a 390 dp wide
+phone, above Android's 48 dp minimum touch size). Keeps height free for
+the map and the log. Can switch to 2 rows of 4 (+1 quick slot) later if
+it feels cramped on a real phone.
+
+
+9. PHONE HARDWARE BUTTONS                                        (2026-12-10)
+-----------------------------------------------------------------------------
+ALREADY IN THE EXISTING ANDROID CODE - KEEP:
+  (android-project/app/src/main/java/org/libsdl/app/SDLActivity.java,
+   dispatchKeyEvent, around line 420)
+  - Volume up   = zoom in   (sends Ctrl + =)
+  - Volume down = zoom out  (sends Ctrl + -)
+  - Back button = Esc (cancels almost anything - part of the safety net)
+TODO: setting to turn volume-key zoom off (for normal volume control).
+
+
+10. LOOK MODE BUTTON                                             (2026-12-10)
+-----------------------------------------------------------------------------
+DECIDED: in the TOP BAR, next to the Map button and the burger menu.
+Top bar now: HP, MP, status effects ... Look, Map, Burger
+(in look mode the button should show it is active and offer Recenter)
+
+
+11. ANDROID GESTURE NAVIGATION                                   (2026-12-10)
+-----------------------------------------------------------------------------
+The user plays with gesture navigation (no Back/Home buttons). Problem:
+  - edge swipe left/right = Back   -> clashes with swipe-to-move
+  - swipe up from bottom  = Home   -> right on top of the bottom bar
+Android does NOT let an app fully disable the back gesture.
+PLAN:
+  1. Immersive full-screen mode while playing: system bars hidden, a
+     bottom swipe only REVEALS the bars, a second swipe goes home.
+     (also gives more screen space)
+  2. Back always = Esc, never "leave the app" (already in SDLActivity).
+     Accidental back on the map does nothing harmful.
+  3. Exclude the map area from the back gesture
+     (View.setSystemGestureExclusionRects). Android caps this per edge
+     (believed ~200 dp, may be relaxed in immersive mode) - VERIFY when
+     building.
+  4. Swipe-to-move works anywhere on the map - never needs an edge.
+ESC WITHOUT THE BACK GESTURE:
+  - every menu / screen we build has a visible X / Close button
+  - tap outside a popup closes it
+  - back gesture = Esc where it is not excluded
+  - our keyboard has an Esc key
+TEST EARLY on the user's own phone: manufacturers (Samsung, Xiaomi...)
+change gesture behaviour.
+
+
+12. SCREEN SKETCH + GRAPHICS                                      (2026-12-10)
+-----------------------------------------------------------------------------
+Sketch of the main play screen (approved by the user):
+  https://claude.ai/artifact/7SrSigJAq32wwSarK1unby
+GRAPHICS: use the game's TILE ART, never ASCII. (The sketch uses letters
+only as a placeholder.) Tiles live in crawl-ref/source/rltiles, mostly
+CC0. Check licences of any non-CC0 tiles before release.
+Things to watch on the first real build:
+  - default zoom (13 tiles across may be too small)
+  - info strip should hide when nothing is selected
+  - thumb reach for the top-right buttons (Look, Map, Burger)
+
+
+13. OPEN QUESTIONS (not decided yet)
+-----------------------------------------------------------------------------
+  - Portrait only, or landscape too? (leaning portrait first)
+  - Targeting flow for spells / ranged attacks (proposal: valid targets
+    highlighted, tap to pick, big Confirm button)
+  - Quick slots (2-4 custom buttons for favourite spell/potion/wand)?
+    (bottom bar is full at 7 - would need another place)
+  - Pinch zoom always on in play mode, or only in look mode?
+  - New items found by the mapping are listed in 00-INDEX.txt "GAPS"

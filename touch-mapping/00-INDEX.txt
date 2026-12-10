@@ -1,0 +1,114 @@
+DCSS TOUCH PORT - MAPPING INDEX
+===============================
+START HERE. This folder maps EVERY input the game can ask for, so that the
+touch UI covers all of it and nothing can leave a player stuck.
+
+Base: DCSS 0.35.0, branch "touch", https://github.com/mkoudoumas/dcss-touch
+Source code lives in crawl-ref/source/
+
+
+FILES AND PROGRESS
+-----------------------------------------------------------------------------
+  00-INDEX.txt              this file: progress + gap list
+  01-design-decisions.txt   everything we agreed (modes, layout, burger,
+                            keyboard safety net)                      DONE
+  02-commands.txt           all 139 main game commands                DONE
+  03-prompts.txt            yes/no questions, "which item?", "which
+                            direction?", quantity prompts             TODO
+  04-targeting.txt          aiming spells / ranged attacks
+                            (CMD_TARGET_* commands)                   TODO
+  05-map-screen.txt         level map + travel (CMD_MAP_* commands)   TODO
+  06-menus.txt              every menu screen and the keys inside it
+                            (CMD_MENU_*, inventory, shops, skills,
+                            spells, religion, doll editor...)         TODO
+  07-text-entry.txt         every place the game asks you to type     TODO
+  08-more-and-pauses.txt    "--more--" and other "press any key"
+                            pauses                                    TODO
+  09-start-and-end.txt      main menu, character creation, death,
+                            morgue                                    TODO
+
+Command groups in command-type.h and the file that covers each:
+  CMD_NO_CMD .. CMD_LUA_CONSOLE   main mode  (139)  -> 02-commands.txt
+  CMD_SET_SKILL_TARGET            skill menu        -> 06-menus.txt
+  CMD_MAP_*                       level map         -> 05-map-screen.txt
+  CMD_TARGET_*                    targeting         -> 04-targeting.txt
+  CMD_MENU_*                      menus             -> 06-menus.txt
+  CMD_DOLL_*                      doll editor       -> 06-menus.txt
+  CMD_DISABLE_MORE .. CMD_NEXT_CMD  internal        -> 02-commands.txt
+
+
+GAPS - THINGS NOT SOLVED YET
+-----------------------------------------------------------------------------
+Each gap needs a decision. When decided, write it in 01-design-decisions.txt
+and mark it SOLVED here.
+
+  G1  No FIRE / QUIVER button. Ranged characters need: fire, autofire,
+      choose quiver, cycle quiver, fire something else.
+      Proposal: Quiver button in the bottom bar showing the quivered
+      item/spell. Tap = fire, long press = quiver options.
+      Problem: bottom bar would then have 8 buttons (too many?) -
+      maybe Map moves next to the burger at the top.
+      SOLVED 2026-12-10: Quiver button at the bottom, Map button moves
+      to the top next to the burger.
+  G1b Auto-fight without moving (CMD_AUTOFIGHT_NOMOVE).
+      Proposal: setting, or long press Auto-fight.
+      SOLVED 2026-12-10: tap Auto-fight = normal auto-fight,
+      long press Auto-fight = "Fight without moving".
+  G2  Attack a square without moving (Ctrl+direction). Needed against
+      INVISIBLE monsters. Proposal: long press an adjacent tile ->
+      "Attack this square".
+      SOLVED 2026-12-10: yes. Ranged/spells: targeting can pick ANY tile,
+      including empty ones (DCSS supports it) -> 04-targeting.txt
+  G3  Stairs: long press yourself -> "Go down", or a contextual button
+      that appears while standing on stairs?
+      SOLVED 2026-12-10: interaction menu. Long press the stairs (= your
+      own tile when standing on them) -> "Go down" / "Go up". No extra
+      button.
+  G4  In-game text mentions KEYS everywhere ("press o to explore",
+      help screens, tutorial, prompts like "[y/n]"). On touch these
+      must show button names instead.
+      DECIDED 2026-12-10: show our button icons instead of key names.
+      Main hook: macro.cc command_to_string / insert_commands /
+      keycode_to_name, icons from tilepick.cc tileidx_command.
+      Hard-coded key text still has to be found one by one. IN PROGRESS
+  G5  Android may kill the app at any moment (call, low memory). Must
+      autosave when the app goes to the background.
+      FOUND 2026-12-10: the existing Android code does NOT handle
+      "app going to background" (no SDL_APP_* events in
+      windowmanager-sdl.cc). Must add it.
+      The game has a "hangup" save path (libutil.cc handle_hangup,
+      crawl_state.seen_hups) used when a terminal disconnects - it saves
+      and EXITS. We need a variant that saves and keeps running.
+      Full save every turn is too heavy (writes player + level; would
+      lag auto-explore and wear the phone's storage). Plan: save on
+      background + autosave every N turns / when idle.
+      DECIDED 2026-12-10 (plan above, see 01-design-decisions.txt
+      section 7). Still to BUILD.                              DECIDED
+  G6  Wait ONE turn vs Rest. Proposal: long press yourself -> "Wait
+      a turn", or long press the Rest button.
+      SOLVED 2026-12-10: the bottom button is WAIT (replaces Rest).
+        tap        = wait one turn (CMD_WAIT)
+        long press = menu: Rest until healed (CMD_REST),
+                     Wait 100 turns (CMD_REST when already healed waits
+                     100 turns - travel.h RMODE_WAIT_DURATION),
+                     Wait N turns... (number picker -> CMD_REPEAT_CMD)
+  G7  Commanding allies (shout) is in the long-press-yourself menu.
+      Ally-heavy characters may want faster access.
+      SOLVED 2026-12-10 (code: shout.cc issue_orders, _issue_order):
+        6 orders: Shout, Follow me, Stop attacking, Guard area need NO
+        target. Attack new target (a monster) and Retreat (a place) DO.
+        - LP-MON  -> "Allies: attack this"   (no targeting step needed)
+        - LP-TILE -> "Allies: retreat here"  (no targeting step needed)
+        - LP-SELF -> "Command allies": Follow me, Stop attacking, Guard
+          area, Shout, plus Attack / Retreat using normal targeting
+        Ally options only appear when you have allies; Shout always.
+        NOTE for 03-prompts.txt: the game's order prompt is printed text
+        + a key press, and ANY other key cancels it -> must be buttons.
+
+
+HOW WE WORK
+-----------------------------------------------------------------------------
+  - Every file lists the source file(s) it was mapped from, so it can be
+    rechecked when DCSS releases a new version.
+  - Status codes: [ok] mapped, [??] gap, [--] no UI needed.
+  - Never delete a gap: mark it SOLVED with the date and the decision.
