@@ -13,8 +13,8 @@ FILES AND PROGRESS
   01-design-decisions.txt   everything we agreed (modes, layout, burger,
                             keyboard safety net)                      DONE
   02-commands.txt           all 139 main game commands                DONE
-  03-prompts.txt            yes/no questions, "which item?", "which
-                            direction?", quantity prompts             TODO
+  03-prompts.txt            yes/no questions, "which item?", number
+                            prompts, raw key prompts                  DONE
   04-targeting.txt          aiming spells / ranged attacks
                             (CMD_TARGET_* commands)                   TODO
   05-map-screen.txt         level map + travel (CMD_MAP_* commands)   TODO
@@ -104,6 +104,16 @@ and mark it SOLVED here.
         Ally options only appear when you have allies; Shout always.
         NOTE for 03-prompts.txt: the game's order prompt is printed text
         + a key press, and ANY other key cancels it -> must be buttons.
+
+
+  G8  confirm_prompt makes you TYPE a word ("yes", "quit") for dangerous
+      actions (abandon character, leave without a rune...).
+      Proposal: HOLD-TO-CONFIRM button (~2 s) + Cancel.
+      SOLVED 2026-12-10: hold-to-confirm (~2 s, button fills up) + Cancel.
+      Keyboard typing still works.
+  G9  Two prompts wait FOREVER with no cancel (stat increase on level
+      up, Nemelex card choice). They MUST have touch buttons before the
+      first playable build, or players get stuck.       MUST-DO, see 03
 
 
 HOW WE WORK

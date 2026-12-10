@@ -1,0 +1,272 @@
+DCSS TOUCH PORT - PROMPTS
+=========================
+Every way the game stops and asks the player something, and how each one
+becomes touchable. Mapped 2026-12-10 from DCSS 0.35.0 (crawl-ref/source).
+
+KEY FINDING
+-----------
+There are about 500 places in the code that ask the player something, but
+almost all of them go through ~15 SHARED functions. Making a shared function
+touch-friendly fixes every place that uses it at once.
+The real danger is the 27 places that read a RAW KEY themselves (part B):
+each one needs its own touch version, or a player can get stuck.
+
+STATUS CODES
+  [ok]   already touch-friendly, or fixed by one shared change
+  [fix]  needs work, solution decided below
+  [??]   needs a decision
+  [->]   covered in another mapping file
+  [dbg]  debug / wizard mode only - keyboard fallback is enough
+
+SEVERITY (for part B)
+  CRITICAL  the game WAITS FOREVER for a valid key, with no cancel.
+            Without a keyboard the player is STUCK.
+  HIGH      common in normal play
+  MED       only for some characters / gods / situations
+  LOW       rare, or only when the player changed an option
+
+
+=============================================================================
+A. SHARED PROMPT FUNCTIONS
+=============================================================================
+Function (file)                 uses  what it asks          touch solution
+-----------------------------------------------------------------------------
+[ok]  yesno()                    136  Yes / No (sometimes    ALREADY a popup with
+      prompt.cc                       Always)                Yes/No buttons + icons
+                                                             on Android: option
+                                                             prompt_menu is true for
+                                                             tiles builds
+                                                             (initfile.cc:533).
+                                                             TODO: make buttons
+                                                             touch-sized (>= 48dp).
+                                 Note: 2 callers add extra keys (explicit_keymap):
+                                 main.cc:2464 save game (S = yes),
+                                 travel.cc:855 pickup "ignore?" (Esc = no,
+                                 Space = yes). Popup still covers them.
+
+[fix] confirm_prompt()             8  TYPE A WORD to         DECIDED (G8): hold-to-
+                                                             confirm. Typing is deliberate
+      prompt.cc                       confirm ("yes",        friction against
+                                      "quit")                accidents. Proposal:
+                                                             HOLD-TO-CONFIRM button
+                                                             (press ~2 s, fills up)
+                                                             + Cancel. Keyboard
+                                                             still works.
+      Player-facing uses (5):
+        main.cc:1496   leave the game area while a rune of Zot is still here
+        main.cc:1636   leave the Vaults without its rune
+        main.cc:2482   ABANDON CHARACTER (type "quit")
+        player.cc:261  dangerous move (confirm with "yes")
+        player.cc:634  swap a monster into a Zot trap
+      Debug only: wizard.cc:308 ("wiz"), wizard.cc:396 ("explore")
+
+[fix] prompt_for_int() /          21  "how many?"            NUMBER PAD popup:
+      prompt_for_quantity() /                                big digits, +/- ,
+      prompt_for_float()                                     "All", OK, Cancel.
+      prompt.cc
+      Player-facing uses (4):
+        item-use.cc:3641  "Pick up how many?"
+        item-use.cc:3663  "Drop how many?"
+        items.cc:1394     pick up quantity
+        dgn-overview.cc:1269  travel: which depth of a branch
+      The rest are wizard/debug (wiz-*.cc, xom.cc).
+
+[fix] prompt_invent_item()        16  "X which item?         Today: a text prompt
+      invent.cc:1852                  (? for menu)"          waiting for a letter;
+                                      letter prompt          "?" opens the list.
+                                                             FIX: on Android always
+                                                             open the item LIST
+                                                             straight away (the code
+                                                             already supports it:
+                                                             auto_list).
+      Callers: zap wand (evoke.cc:177), brand weapon (god-abil.cc:167),
+      god item prompts (god-abil.cc:2520, 2553), inscribe (item-use.cc:1935),
+      item use (item-use.cc:1124), quiver choose (quiver.cc:2696),
+      throw (throw.cc:308), adjust (adjust.cc:75, 85), + wizard.
+
+[ok]  select_items() /             6  pick items from a     Already menus ->
+      prompt_drop_items()             list (multi-select)   06-menus.txt
+      invent.cc
+
+[ok]  PromptMenu                  16  short list of         Shows in the message
+      prompt.cc                       choices               area as text unless
+                                                             prompt_menu is on -
+                                                             which it IS on Android,
+                                                             so it is a popup ->
+                                                             06-menus.txt
+
+[->]  direction()                101  "which direction /    -> 04-targeting.txt
+      directn.cc                      which target?"
+
+[->]  cancellable_get_line() /    53  type text             -> 07-text-entry.txt
+      msgwin_get_line()
+      cio.cc
+
+[->]  more()                     147  "--more--" pause      -> 08-more-and-pauses.txt
+
+[ok]  ui::message() / ui::error() 16  popup "press any key"  tap anywhere / OK
+      prompt.cc                                              button closes it
+                                                             (-> 08-more-and-pauses)
+
+
+=============================================================================
+B. RAW KEY PROMPTS  (the dangerous ones - each needs its own touch version)
+=============================================================================
+Found with: every get_ch / getchm / getch_ck / ui::getch call outside the
+shared UI code. 27 found, all listed.
+
+--- CRITICAL: game waits forever, no cancel -----------------------------------
+
+[fix] P1  player-stats.cc:116  attribute_increase()
+          "Increase (S)trength, (I)ntelligence, or (D)exterity?"
+          WHEN: every 3 experience levels (and some other events). Every
+          character sees it.
+          Loops until S, I or D - Esc does NOT cancel.
+          TOUCH: popup with 3 big buttons (Str / Int / Dex, showing current
+          values). No cancel needed.
+
+[fix] P2  decks.cc:982  draw_three()
+          "You draw... (choose one card, ? for their descriptions)" a/b/c
+          WHEN: Nemelex Xobeh god ability (Triple Draw).
+          Loops until a valid card - Esc does NOT cancel.
+          TOUCH: 3 card buttons + "Describe cards" button.
+
+--- HIGH: common in normal play ----------------------------------------------
+
+[fix] P3  spl-cast.cc:981  cast_a_spell()
+          "Cast which spell? (? or * to list)" - letter prompt
+          Option spell_menu is FALSE by default, so the Spells button would
+          show a text prompt, not a list.
+          TOUCH: set spell_menu = true by default on Android -> the list
+          opens straight away. One-line change.
+          (the "Confirm with . or Enter" text nearby is targeting ->
+           04-targeting.txt)
+
+[fix] P4  shout.cc:552  _issue_orders_prompt()
+          "What are your orders?" t / a / r / s / g / f, ANY other key cancels
+          WHEN: shout / command allies.
+          TOUCH: decided in G7 (00-INDEX.txt): buttons in the long-press
+          menus. A stray tap must never silently cancel.
+
+[fix] P5  item-use.cc:1221  _item_swap_prompt()
+          "(? for menu, Esc to cancel)  X or Y" - which item to take off
+          WHEN: equipping something when both slots are full (e.g. a third
+          ring, a second weapon).
+          TOUCH: popup with one button per candidate item + Cancel.
+
+--- MED: some characters / situations ----------------------------------------
+
+[fix] P6  adjust.cc:33  adjust()
+          "Adjust (g)ear, (s)pells, (a)bilities, (p)otions, sc(r)olls or
+          e(v)ocables?"
+          WHEN: = command (reorder inventory / spell / ability letters).
+          TOUCH: popup with 6 category buttons.
+[fix] P7  adjust.cc:139  _adjust_spell()  "Adjust to which letter?"
+[fix] P8  adjust.cc:204  _adjust_ability() "Adjust which ability?" /
+          "Adjust to which letter?"
+          TOUCH (P7, P8): pick from the list, then a LETTER GRID popup
+          (a-z, A-Z) for the new letter.
+          Note: letters matter less on touch, but they decide the ORDER of
+          spells/abilities in our menus, so players still want this.
+
+[fix] P9  god-prayer.cc:72  _prompt_ecu_worship()
+          Ecumenical altar: letter = learn about a god, Enter = convert,
+          Esc = cancel.
+          TOUCH: one "About <god>" button per possible god + Convert + Cancel.
+
+[fix] P10 god-abil.cc:3530  gozag_purchase_blessing()  "Purchase which
+          blessing?" [a] [b] [c]...
+[fix] P11 god-abil.cc:3721  _gozag_choose_shop()  "Fund which merchant?"
+          WHEN: Gozag Ym Sagoz god abilities.
+          TOUCH (P10, P11): one button per option (shows gold cost) + Cancel.
+
+--- LOW: rare, or only with changed options ----------------------------------
+
+[fix] P12 god-abil.cc:6320  _hepliaklqana_choose_gender()
+          "Was X a) male, b) female, or c) neither?"
+          WHEN: Hepliaklqana god, naming the ancestor.
+          TOUCH: 3 buttons + Cancel.
+[fix] P13 dgn-overview.cc:1188  _prompt_annotate_branch()
+          "Annotate which branch?" letters, . = current, ? help, ! list
+          TOUCH: list of branch buttons (-> 05-map-screen.txt).
+[fix] P14 travel.cc:4391  delete_waypoint()  digits 0-9, * = delete all
+[fix] P15 travel.cc:4436  add_waypoint()  "Assign waypoint to what number?
+          (0-9, D - delete)"
+          TOUCH (P14, P15): digit buttons 0-9 + Delete + Cancel
+          (-> 05-map-screen.txt).
+[fix] P16 view.cc:1097  _config_layers_menu()
+          | command: toggle map layers (monsters, items, clouds, health
+          bars...) with letters, a = all, any other key exits.
+          TOUCH: toggle switches, one per layer + Done.
+[ok]  P17 ability.cc:1774  activate_ability()  "Use which ability?" letter
+          prompt - only when option ability_menu is false. It is TRUE by
+          default -> list opens straight away.
+          TOUCH: keep ability_menu = true, do not expose the option.
+[ok]  P18 items.cc:1500  pickup()  "Pick up X? ((y)es/(n)o/(a)ll/(m)enu...)"
+          Only when option pickup_menu_limit is changed from its default (1).
+          Default shows a pickup MENU instead.
+          TOUCH: keep the default, do not expose the option.
+[ok]  P19 main.cc:3015  _do_cmd_repeat()  "Enter command to be repeated"
+          expects a COMMAND KEY.
+          TOUCH: our "Wait N turns..." supplies the wait command itself
+          (decided in G6). Repeating any other command = keyboard only.
+
+--- Covered elsewhere / not player-facing ------------------------------------
+
+[->]  P20 target-compass.cc:54   direction keys while aiming -> 04-targeting
+[->]  P21 viewmap.cc:1250        exclusion radius digit on the level map
+                                 -> 05-map-screen.txt
+[dbg] P22 wizard.cc:340, 342     wizard command key (debug builds only)
+[dbg] P23 items.cc:4542          "Which rune?" while creating an item by name
+                                 (wizard mode / item lookup - verify)
+[--]  P24 l-crawl.cc:281         crawl.getch for player-written Lua scripts
+                                 (players' own scripts - keyboard fallback)
+[--]  P25 libgui.cc:186          the key-reading function itself
+                                 (infrastructure, not a prompt)
+
+
+=============================================================================
+C. OPTIONS TO LOCK IN THE ANDROID BUILD
+=============================================================================
+These one-line default changes remove whole groups of text prompts:
+  prompt_menu        = true   (already true for tiles builds - keep)
+  ability_menu       = true   (already default - keep)
+  spell_menu         = true   (CHANGE: default is false)       -> P3
+  pickup_menu_limit  = 1      (already default - keep)         -> P18
+  prompt_invent_item: always open the list (auto_list)          -> part A
+Also consider hiding these options from players on Android, since changing
+them would bring the text prompts back.
+
+
+=============================================================================
+D. TOUCH PROMPT BUILDING BLOCKS
+=============================================================================
+Everything above needs only these reusable popups:
+  1. Button choice popup    - N buttons + optional Cancel
+                              (yes/no, stat choice, cards, orders, gods...)
+  2. Hold-to-confirm popup  - for confirm_prompt (abandon character, etc.)
+  3. Number pad popup       - for quantities and depths
+  4. Letter grid popup      - for adjust (=) letters
+  5. Toggle list popup      - for map layers
+  6. Item / spell / ability list - the game's existing menus made touch-sized
+                              (-> 06-menus.txt)
+RULE: every popup gets a visible Cancel / X (unless the game forbids
+cancelling, like P1 and P2), and stray taps outside a popup must NOT count
+as an answer.
+
+
+=============================================================================
+TALLY
+=============================================================================
+  Shared prompt functions ......... 10 rows in part A
+                                    (4 ok / 3 fix / 3 covered elsewhere)
+  Raw key reads found ............. 27 places = 25 entries P1-P25
+                                    + invent.cc:1852 (in part A)
+                                    + wizard.cc 2 places in one entry
+    need a touch version .......... 15 (P1, P2, P4-P16)
+      of which CRITICAL ........... 2  (P1 stat increase, P2 Nemelex cards)
+    fixed by an option ............ 3  (P3, P17, P18)
+    already covered by a decision . 1  (P19, Wait N turns)
+    covered elsewhere / debug ..... 6  (P20-P25)
+  Decisions needed ................ none
+                                    (hold-to-confirm DECIDED 2026-12-10, G8)
