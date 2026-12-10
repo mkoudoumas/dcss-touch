@@ -19,7 +19,9 @@ FILES AND PROGRESS
                             (CMD_TARGET_* commands)                   DONE
                             (D1-D3 decided: FIRE button only, aiming
                             bar replaces bottom bar, path always shown)
-  05-map-screen.txt         level map + travel (CMD_MAP_* commands)   TODO
+  05-map-screen.txt         level map + travel (CMD_MAP_* commands)   DONE
+                            (M1-M3 decided: no double tap, map bar,
+                            TRAVEL MENU on long press Travel / Map)
   06-menus.txt              every menu screen and the keys inside it
                             (CMD_MENU_*, inventory, shops, skills,
                             spells, religion, doll editor...)         TODO

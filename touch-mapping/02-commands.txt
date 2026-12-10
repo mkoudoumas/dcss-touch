@@ -167,7 +167,9 @@ E. LOOKING AND INFORMATION
 [ok] CMD_DISPLAY_KNOWN_OBJECTS                 \  -> BURGER Info
 [ok] CMD_DISPLAY_OVERMAP                       Ctrl-O -> BURGER Info
                                                "Dungeon overview"
-[ok] CMD_DISPLAY_MAP                           X  -> BOTTOM "Map"
+[ok] CMD_DISPLAY_MAP                           X  -> TOP "Map" button
+                                               (long press Map = TRAVEL MENU,
+                                               see 05-map-screen.txt)
 [ok] CMD_REPLAY_MESSAGES                       Ctrl-P -> tap the message lines
 [ok] CMD_SEARCH_STASHES                        Ctrl-F -> BURGER Info "Find item"
                                                (needs text -> 07-text-entry.txt)
@@ -180,8 +182,9 @@ E. LOOKING AND INFORMATION
 -----------------------------------------------------------------------------
 F. TRAVEL AND MAP NOTES
 -----------------------------------------------------------------------------
-[ok] CMD_INTERLEVEL_TRAVEL                     G / Ctrl-G -> SCREEN map
-                                               "Travel to level..."
+[ok] CMD_INTERLEVEL_TRAVEL                     G / Ctrl-G -> TRAVEL MENU
+                                               (long press Map, or map bar
+                                               "Travel to...")
                                                (its branch prompt is in
                                                 03-prompts.txt)
 [ok] CMD_FIX_WAYPOINT                          Ctrl-W -> SCREEN map
@@ -208,7 +211,9 @@ G. GAME, SAVE, SYSTEM
 [ok] CMD_TOGGLE_SOUND                          no key -> BURGER settings
 [ok] CMD_EDIT_PLAYER_TILE                      -  -> BURGER settings
                                                (doll editor -> 06-menus.txt)
-[ok] CMD_ZOOM_IN / CMD_ZOOM_OUT                Ctrl + / Ctrl - -> PINCH
+[ok] CMD_ZOOM_IN / CMD_ZOOM_OUT                Ctrl + / Ctrl - -> VOLUME KEYS
+                                               (pinch only in look/aim/map,
+                                               never in play mode)
 [ok] CMD_TOGGLE_KEYBOARD                       F12 (Android only)
                                                -> our own keyboard button
 [--] CMD_TOGGLE_TAB_ICONS                      F11 (old Android port layout)

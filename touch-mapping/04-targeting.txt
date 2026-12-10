@@ -134,6 +134,8 @@ map shows the path / affected area, like today:
                                empty - G2). Path + affected area update.
   - Tap the SAME tile again .. does NOTHING extra (D1: no double tap)
   - Long press a tile ........ describe what is there
+  - Drag ..................... pan the map (to aim past the screen edge)
+  - Pinch .................... zoom
   - FIRE ..................... fire at the target
   - Prev / Next .............. cycle between valid targets
   - Cancel / back gesture .... stop aiming
@@ -143,8 +145,9 @@ map shows the path / affected area, like today:
 OPTIONS menu (the rare ones, so they do not crowd the bar):
   - Stop at this square        (= . endpoint)
   - Fire anyway (out of range) (= ! force)
-  - Fire in a direction...     (= Shift + direction: then swipe the
-                                 direction, like moving)
+  - Fire in a direction...     (= Shift + direction: shows 8 ARROW
+                                 BUTTONS around the player - not a swipe,
+                                 because drag pans while aiming)
   - Target yourself            (= r, only when allowed)
   - Next object                (only when aiming at objects)
   - Change ammo / action       (quiver only: ( ) Q)

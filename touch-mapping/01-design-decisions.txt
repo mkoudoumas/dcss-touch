@@ -23,8 +23,9 @@ PLAY MODE (default)
                       - show direction arrow while finger is down,
                         commit on lift, slide back to centre = cancel
   - Swipe and hold  : run in that direction (idea, not final)
-  - Pinch           : zoom (proposed: allowed in play mode too, since two
-                      fingers are hard to trigger by accident) - NOT FINAL
+  - Pinch           : OFF in play mode (DECIDED 2026-12-10)
+  - Drag to pan     : OFF in play mode - one finger on the map ALWAYS
+                      means move. Zoom in play mode = volume keys only.
 
 LOOK MODE (toggle button)
   - One finger drag : pan the map
@@ -187,12 +188,25 @@ Things to watch on the first real build:
   - thumb reach for the top-right buttons (Look, Map, Burger)
 
 
-13. OPEN QUESTIONS (not decided yet)
+13. PAN / ZOOM PER MODE                                          (2026-12-10)
+-----------------------------------------------------------------------------
+DECIDED: drag-to-pan and pinch-zoom NEVER in normal play, so they cannot
+be confused with swipe-to-move.
+  Mode            swipe/drag      pinch   tap            long press
+  Play (normal)   MOVE / attack   OFF     select tile    action menu
+  Look mode       pan             zoom    select tile    action menu
+  Aiming          pan             zoom    move target    describe
+  Map screen      pan             zoom    select tile    tile menu
+Volume keys zoom in every mode (physical buttons, no gesture clash).
+"Fire in a direction" while aiming uses 8 ARROW BUTTONS around the player,
+not a swipe (a swipe would clash with panning while aiming).
+
+
+14. OPEN QUESTIONS (not decided yet)
 -----------------------------------------------------------------------------
   - Portrait only, or landscape too? (leaning portrait first)
   - Targeting flow for spells / ranged attacks (proposal: valid targets
     highlighted, tap to pick, big Confirm button)
   - Quick slots (2-4 custom buttons for favourite spell/potion/wand)?
     (bottom bar is full at 7 - would need another place)
-  - Pinch zoom always on in play mode, or only in look mode?
   - New items found by the mapping are listed in 00-INDEX.txt "GAPS"

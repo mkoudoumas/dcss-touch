@@ -1,0 +1,203 @@
+DCSS TOUCH PORT - LEVEL MAP SCREEN AND TRAVEL
+=============================================
+The full-screen level map (Map button in the top bar), travel, travel to
+another level, waypoints, exclusions and level notes.
+Mapped 2026-12-10 from DCSS 0.35.0.
+
+Source files (crawl-ref/source):
+  viewmap.cc        the level map screen: process_map_command(), mouse
+                    handling (around line 850)
+  travel.cc         travel, waypoints (add_waypoint, delete_waypoint),
+                    "travel to level" menu (TravelPromptMenu,
+                    prompt_translevel_target, _prompt_travel_depth)
+  dgn-overview.cc   level / branch notes (annotations)
+  cmd-keys.h        default keys (CMD_MAP_*)
+
+KEY FINDING
+-----------
+The map screen already supports the mouse: click a tile = move the cursor,
+click the SAME tile again = travel there, right click = describe.
+Touch reuses this, but - as decided for aiming (D1: no double tap) - a
+second tap does NOT travel. Travel is a button / long press.
+
+
+=============================================================================
+A. THE TOUCH MAP SCREEN (proposal)
+=============================================================================
+Opened with the MAP button (top bar). Fills the screen.
+
+  - Pinch ........................ zoom (also volume keys)
+  - One-finger drag .............. pan (no swipe-to-move on this screen)
+  - Tap a tile ................... select it (cursor). The info strip shows
+                                   what is there.
+  - Long press a tile ............ tile menu:
+                                     Travel here
+                                     Describe
+                                     Exclude from travel (cycle size)
+                                     Exclusion size...   (0-9 picker)
+                                     Add waypoint...     (0-9 picker)
+  - Back gesture / X ............. close the map
+
+The bottom bar is replaced by a MAP BAR (like the aiming bar):
+
+  (DECIDED 2026-12-10, replaces the first proposal)
+  +--------------------------------------------------------------+
+  | [Close] [Level < >] [Travel to... v] [ ... ]    [ TRAVEL ]   |
+  +--------------------------------------------------------------+
+
+  TRAVEL .......... tap = travel to the selected tile (or to the last
+                    travel target if nothing is selected).
+                    LONG PRESS = opens the TRAVEL MENU (shortcut).
+  Travel to... v .. tap = opens the TRAVEL MENU (the visible way in)
+  Level < > ....... show the level above / below (follows the stairs)
+  ... ............. rare options:
+                      Show on map > you, up stairs, down stairs, portals,
+                        traps, altars, waypoints, exclusions, remembered
+                        items (the old "Find": each tap = next one)
+                      Add level note, Where would auto-explore go?,
+                      Forget / restore level map, Clear all exclusions,
+                      Clear travel trail, Help
+
+TRAVEL MENU (same menu from 3 places: "Travel to..." on the map bar, long
+press TRAVEL, and LONG PRESS the MAP button in the top bar during play):
+  Down one level ....... walk to the nearest down stairs and go down
+                         (travel menu ">" = ID_DOWN, travel.cc)
+  Up one level ......... same, up (travel menu "<" = ID_UP)
+  Last destination ..... repeat last travel (Enter/Tab = ID_REPEAT)
+  Go to level... ....... branch list, then depth picker (section C)
+  Altars... ............ known altars by god (travel menu "_" = ID_ALTAR)
+  Waypoints ............ 0-9, only if any are set
+  Find item... ......... search remembered items and travel to one
+                         (CMD_SEARCH_STASHES, Ctrl-F, needs text -> 07)
+NOTE: pressing > / < while NOT on stairs does not travel in DCSS ("You
+can't go down here"). The travel shortcuts come from the travel command
+(G). Our menu gives them directly.
+
+
+=============================================================================
+B. EVERY MAP SCREEN COMMAND (CMD_MAP_*) AND ITS TOUCH VERSION
+=============================================================================
+Command                       keys            touch
+-----------------------------------------------------------------------------
+--- moving the cursor / view ---
+[ok] CMD_MAP_MOVE_<dir> (8)   h j k l y u b n  TAP a tile (cursor goes there)
+                              arrows, numpad
+[ok] CMD_MAP_JUMP_<dir> (8)   Shift + dir      DRAG to pan (big jumps)
+[ok] CMD_MAP_SCROLL_DOWN/UP   + - (mouse       DRAG to pan
+                              wheel)
+[ok] CMD_MAP_ZOOM_IN/OUT      } { Ctrl +/-     PINCH, volume keys
+[ok] CMD_MAP_FIND_YOU         @                ... > Show on map > You
+[ok] CMD_MAP_FIND_UPSTAIR     <                ... > Show on map > Up stairs
+[ok] CMD_MAP_FIND_DOWNSTAIR   >                ... > Show on map > Down stairs
+[ok] CMD_MAP_FIND_PORTAL      Tab \            ... > Show on map > Portals
+[ok] CMD_MAP_FIND_TRAP        ^                ... > Show on map > Traps
+[ok] CMD_MAP_FIND_ALTAR       _                ... > Show on map > Altars
+[ok] CMD_MAP_FIND_EXCLUDED    E                ... > Show on map > Exclusions
+[ok] CMD_MAP_FIND_WAYPOINT    F W              ... > Show on map > Waypoints
+[ok] CMD_MAP_FIND_STASH       I '              ... > Show on map > Remembered items
+[ok] CMD_MAP_FIND_STASH_REVERSE  O             (previous item - "<" arrow in
+                                               the Show on map list)
+
+--- levels ---
+[ok] CMD_MAP_PREV_LEVEL       [                Level <
+[ok] CMD_MAP_NEXT_LEVEL       ]                Level >
+[ok] CMD_MAP_GOTO_LEVEL       G                Travel menu > "Go to level..."
+
+--- travel ---
+[ok] CMD_MAP_GOTO_TARGET      . Enter S , ;    TRAVEL button, long press
+                                               "Travel here"
+[ok] CMD_MAP_EXPLORE          o                ... > "Where would
+                                               auto-explore go?" (moves the
+                                               cursor there)
+
+--- waypoints and exclusions ---
+[ok] CMD_MAP_ADD_WAYPOINT     w Ctrl-W         long press > "Add waypoint..."
+                                               then 0-9 picker (P15 in
+                                               03-prompts.txt)
+[ok] CMD_MAP_EXCLUDE_AREA     e                long press > "Exclude from
+                                               travel" (each use cycles the
+                                               size)
+[ok] CMD_MAP_EXCLUDE_RADIUS   R                long press > "Exclusion
+                                               size..." -> 0-9 picker.
+                                               Today it reads ONE raw digit
+                                               (viewmap.cc:1250, P21 in
+                                               03-prompts.txt)
+[ok] CMD_MAP_CLEAR_EXCLUDES   Ctrl-E           ... > "Clear all exclusions"
+                                               (ask first)
+
+--- information ---
+[ok] CMD_MAP_DESCRIBE         v (right click)  long press > Describe
+[ok] CMD_MAP_ANNOTATE_LEVEL   !                ... > "Add level note"
+                                               (text entry -> 07)
+[ok] CMD_MAP_HELP             ?                ... > Help
+
+--- map memory ---
+[ok] CMD_MAP_CLEAR_MAP        Ctrl-C           ... > "Clear travel trail"
+[ok] CMD_MAP_FORGET           Ctrl-F           ... > "Forget level map"
+                                               (ask first)
+[ok] CMD_MAP_UNFORGET         Ctrl-U           ... > "Restore level map"
+
+--- leaving ---
+[ok] CMD_MAP_EXIT_MAP         Esc              Close button, back gesture
+
+--- not for players / not on Android ---
+[--] CMD_MAP_TOGGLE_TITLE     =                not in tiles builds -> DROP
+[dbg] CMD_MAP_WIZARD_TELEPORT T                wizard only
+[dbg] CMD_MAP_WIZARD_FORGET   Ctrl-X           wizard only
+
+
+=============================================================================
+C. "TRAVEL TO LEVEL" (G / Ctrl-G, and "Go to level..." on the map)
+=============================================================================
+Today it is a menu titled "Where to?" (travel.cc, TravelPromptMenu).
+It is ALREADY a menu of branches, so it is mostly touch-ready:
+  [ok] one entry per known branch (D Dungeon, L Lair, ...)  -> tap
+  [ok] waypoints 0-9 (if any)                                -> tap
+  [fix] < / >        travel to the level above / below      -> 2 buttons
+                     "Up a level" / "Down a level"
+  [fix] Enter / Tab  repeat the last travel target          -> button
+                     "Last target: <place>" at the top
+  [fix] _            travel to an altar: then TYPE the first letter of the
+                     god's name                              -> "Altars..."
+                     button -> list of known altars by god
+  [fix] * / _        show branch / waypoint list            -> not needed
+                     (the list is always shown on touch)
+  [ok] ? / !         help / toggle list                     -> Help button
+Then, for a branch with several levels:
+  [fix] "What level of <branch>? (default N)"  - TYPED number
+        (_prompt_travel_depth, cancellable_get_line, travel.cc:2860)
+        -> NUMBER PAD popup with the default pre-filled, plus quick
+           buttons for each level you have visited (e.g. D:1 ... D:8).
+  [ok]  depth picked from the dungeon overview (dgn-overview.cc:1269,
+        prompt_for_int) -> same number pad.
+
+
+=============================================================================
+D. DECISIONS
+=============================================================================
+  M1  Second tap on the same tile does NOT travel (same rule as aiming,
+      D1). TRAVEL button / long press only.         (proposal, follows D1)
+      DECIDED 2026-12-10: no double tap. TRAVEL button / long press only.
+  M2  Map bar replaces the bottom bar while the map is open (same as the
+      aiming bar, D2).                              (proposal, follows D2)
+      DECIDED 2026-12-10: yes.
+  M3  Are "Find" (jump to stairs / altars...) and "More" separate buttons,
+      or one "Find & more" menu? Proposal: Find button + "..." button.
+      DECIDED 2026-12-10: no Find button. Find moves into "..." as
+      "Show on map". The useful part (stairs, altars, levels) is the
+      TRAVEL MENU, opened by "Travel to..." (tap), long press TRAVEL, or
+      long press the MAP button in the top bar.
+
+
+=============================================================================
+TALLY
+=============================================================================
+  CMD_MAP_* commands ............... 49 in command-type.h (checked by
+                                     script 2026-12-10, all listed above)
+    mapped to touch ................ 46
+    wizard only .................... 2
+    not in tiles builds ............ 1 (TOGGLE_TITLE)
+  "Travel to level" menu keys ...... 8 (all mapped, section C)
+  Raw prompts handled here ......... P13 annotate branch, P14/P15
+                                     waypoints, P21 exclusion radius
+                                     (from 03-prompts.txt)
