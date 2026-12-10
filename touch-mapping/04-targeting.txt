@@ -1,0 +1,199 @@
+DCSS TOUCH PORT - TARGETING
+===========================
+How the player aims: spells, wands, throwing, firing the quiver, abilities,
+and the look-around cursor. Mapped 2026-12-10 from DCSS 0.35.0.
+
+Source files (crawl-ref/source):
+  directn.cc / directn.h   the "direction chooser" - ONE shared aiming screen
+                           used by every targeted action (101 call sites)
+  cmd-keys.h               default keys while aiming
+  command-type.h           CMD_TARGET_* commands
+  quiver.cc                extra keys while aiming the quiver
+  targ-mode-type.h, targeting-type.h, confirm-prompt-type.h  aiming rules
+
+KEY FINDING
+-----------
+All aiming goes through ONE function, direction() in directn.cc. If the
+touch version of that one aiming screen is right, every spell, wand,
+throw and ability is covered. The code ALREADY supports a mouse:
+  CMD_TARGET_MOUSE_MOVE   = move the cursor to the clicked tile
+  CMD_TARGET_MOUSE_SELECT = move the cursor there AND fire
+So the touch layer can reuse this. The one change: today a single click
+FIRES straight away. Our rule is "tap = select, never act", so on touch
+a tap only moves the target and the FIRE button confirms.
+
+
+=============================================================================
+A. HOW AIMING WORKS (what touch must support)
+=============================================================================
+When an aimed action starts, the game:
+  - puts a cursor on a sensible first target (nearest enemy, or the last
+    target)
+  - shows the path of the shot and the squares it will hit (explosion
+    radius, cone, etc. - drawn by a "targeter" / hitfunc)
+  - shows a description of what is under the cursor
+  - waits for the player to move the cursor, cycle targets, fire or cancel
+
+Aiming rules that differ per action (direction_chooser_args):
+  restricts   DIR_NONE          can aim at a tile OR fire in a direction
+              DIR_TARGET        must aim at a tile
+              DIR_ENFORCE_RANGE must aim at a tile inside range (e.g. leaps)
+  mode        TARG_HOSTILE      prefers enemies (most attacks)
+              TARG_FRIEND       allies (e.g. heal other)
+              TARG_ANY          anything
+              TARG_NON_ACTOR    a place, not a monster (e.g. retreat order)
+              TARG_MOVABLE_OBJECT / TARG_MOBILE_MONSTER / TARG_HOSTILE_OR_EMPTY
+  range       shots beyond range are refused unless "forced"
+  self        aiming at yourself: allowed / asks first / refused
+  needs_path  whether the beam path matters
+
+
+=============================================================================
+B. EVERY KEY WHILE AIMING, AND ITS TOUCH VERSION
+=============================================================================
+Command                         keys          touch
+-----------------------------------------------------------------------------
+--- moving the target ---
+[ok] CMD_TARGET_<dir> (8)       h j k l y u   TAP any tile = move the target
+                                b n, arrows   there (CMD_TARGET_MOUSE_MOVE).
+                                              Includes EMPTY tiles (G2).
+[ok] CMD_TARGET_MOUSE_MOVE      mouse         = our tap
+[ok] CMD_TARGET_CYCLE_FORWARD   + = *         "Next target" button (also:
+[ok] CMD_TARGET_CYCLE_BACK      -             swipe left/right on the aiming
+                                              bar - proposal)
+[ok] CMD_TARGET_OBJ_CYCLE_FWD   * '           only meaningful when aiming at
+[ok] CMD_TARGET_OBJ_CYCLE_BACK  / ;           objects -> "Next object" button,
+                                              shown only then
+[ok] CMD_TARGET_FIND_YOU        r             "Target yourself" button, shown
+                                              only when self-targeting is
+                                              allowed
+[ok] CMD_TARGET_FIND_TRAP/      ^ \ Tab _     look mode only (jump the cursor
+     PORTAL/ALTAR/UPSTAIR/      < >           to features) -> not needed:
+     DOWNSTAIR                                on touch you just tap it. PALETTE.
+
+--- firing ---
+[ok] CMD_TARGET_SELECT          Enter . f 5   big FIRE button = fire at the
+                                Space         selected tile (stops at the
+                                              target when the action allows)
+[??] CMD_TARGET_SELECT_ENDPOINT .             "STOP HERE" vs "FIRE THROUGH"
+                                              (G2 follow-up, see section C)
+[??] CMD_TARGET_SELECT_FORCE    !             fire even though the target is
+                                              OUT OF RANGE -> see section C
+[??] CMD_TARGET_SELECT_FORCE_   @             both of the above
+     ENDPOINT
+[??] CMD_TARGET_DIR_<dir> (8)   Shift + dir   fire IN A DIRECTION as far as it
+                                H J K L ...   goes (not at a tile). Useful
+                                              against invisible monsters in a
+                                              line -> see section C
+[ok] CMD_TARGET_MOUSE_SELECT    mouse click   NOT used on touch (would fire on
+                                              a single tap - against our rule)
+
+--- information ---
+[ok] CMD_TARGET_DESCRIBE        v             LONG PRESS a tile while aiming =
+                                              describe (same as in play mode)
+[ok] CMD_TARGET_FULL_DESCRIBE   Ctrl-X        "Monsters in view" list
+[ok] CMD_TARGET_TOGGLE_BEAM     :             "Show path" toggle (proposal:
+                                              path always shown on touch)
+[ok] CMD_TARGET_HELP            ?             Help button on the aiming bar
+
+--- quiver while aiming (only when aiming the quiver) ---
+[ok] CMD_TARGET_CYCLE_QUIVER_FWD  )           "Change ammo/action" buttons
+[ok] CMD_TARGET_CYCLE_QUIVER_BACK (           on the aiming bar
+[ok] CMD_TARGET_SELECT_ACTION     Q           "Choose action..." -> list
+
+--- leaving ---
+[ok] CMD_TARGET_CANCEL          Esc x Ctrl-G  CANCEL button (and back
+                                              gesture = Esc)
+[ok] CMD_TARGET_GET             g             look mode: travel to / pick up
+                                              item -> long press menu
+[ok] CMD_TARGET_EXCLUDE         e             look mode: travel exclusion
+                                              -> long press menu
+                                              "Exclude from travel"
+                                              (-> 05-map-screen.txt)
+
+--- not for players ---
+[dbg] CMD_TARGET_CYCLE_BEAM     Ctrl-C        wizard only (directn.cc:2091)
+[dbg] CMD_TARGET_WIZARD_* (15)  various       wizard mode only -> keyboard
+[--]  CMD_TARGET_MOUSE_*                      internal, our touch layer
+                                              produces MOUSE_MOVE
+
+Every CMD_TARGET_* in command-type.h is listed above.
+
+
+=============================================================================
+C. THE TOUCH AIMING SCREEN (proposal)
+=============================================================================
+When aiming starts, the BOTTOM BAR is replaced by an AIMING BAR, and the
+map shows the path / affected area, like today:
+
+  +--------------------------------------------------------------+
+  | [Cancel]  [< Prev] [Next >]   [Options v]       [  FIRE  ]   |
+  +--------------------------------------------------------------+
+
+  - Tap a tile ............... move the target there (any tile, even
+                               empty - G2). Path + affected area update.
+  - Tap the SAME tile again .. does NOTHING extra (D1: no double tap)
+  - Long press a tile ........ describe what is there
+  - FIRE ..................... fire at the target
+  - Prev / Next .............. cycle between valid targets
+  - Cancel / back gesture .... stop aiming
+  - The message log strip shows what is under the target
+    ("Goblin - in range", "Out of range").
+
+OPTIONS menu (the rare ones, so they do not crowd the bar):
+  - Stop at this square        (= . endpoint)
+  - Fire anyway (out of range) (= ! force)
+  - Fire in a direction...     (= Shift + direction: then swipe the
+                                 direction, like moving)
+  - Target yourself            (= r, only when allowed)
+  - Next object                (only when aiming at objects)
+  - Change ammo / action       (quiver only: ( ) Q)
+  - Show path on/off, Help
+
+The "stop here vs fly through" choice (G2):
+  Most beams already stop at the target when the target is a monster.
+  "Stop at this square" matters when guessing where an INVISIBLE monster
+  is, or to avoid hitting something behind the target. It lives in
+  Options; proposal: when the target is an EMPTY tile, the FIRE button
+  shows a small second choice "Fire / Stop here" so it cannot be
+  forgotten in the invisible-monster case.
+
+
+=============================================================================
+D. DECISIONS (all decided 2026-12-10)
+=============================================================================
+  D1  Tap the already-selected target again = fire?
+      Pro: fast (tap, tap). Con: a double tap fires by accident.
+      Proposal: NO by default (FIRE button only), setting to enable.
+      DECIDED: NO double tap at all. Only the FIRE button fires.
+  D2  Aiming bar replaces the bottom bar while aiming (proposal: yes).
+      DECIDED: YES.
+  D3  Show the path / affected area always on touch (proposal: yes - no
+      toggle needed).
+      DECIDED: ALWAYS ON. CMD_TARGET_TOGGLE_BEAM not needed on touch.
+
+
+=============================================================================
+E. RELATED FINDINGS
+=============================================================================
+  - Confirmations while aiming ("Really fire at your ally?", "Really
+    target yourself?") are yesno() popups -> already handled (03-prompts).
+  - Direction-only prompts (target-compass.cc, e.g. some abilities that
+    only want a direction) use the same direction keys -> swipe a
+    direction, or tap an adjacent tile.
+  - Look mode (x, CMD_LOOK_AROUND) uses this same aiming screen with
+    just_looking = true. On touch, look/examine is the long press and the
+    look mode button (top bar), so the keyboard cursor is not needed.
+  - Auto-targeting: the cursor starts on the nearest enemy / last target,
+    so most of the time the player only presses FIRE.
+
+
+=============================================================================
+TALLY
+=============================================================================
+  CMD_TARGET_* commands ........... 58 in command-type.h (checked by
+                                    script 2026-12-10, all listed above)
+    player-facing, mapped ......... 41 (incl. 8+8 direction commands)
+    wizard / debug ................ 16 (15 WIZARD_* + CYCLE_BEAM)
+    not used on touch ............. 1  (MOUSE_SELECT - fires on one tap)
+  Decisions needed ................ none (D1-D3 decided 2026-12-10)

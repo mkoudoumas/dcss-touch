@@ -16,7 +16,9 @@ FILES AND PROGRESS
   03-prompts.txt            yes/no questions, "which item?", number
                             prompts, raw key prompts                  DONE
   04-targeting.txt          aiming spells / ranged attacks
-                            (CMD_TARGET_* commands)                   TODO
+                            (CMD_TARGET_* commands)                   DONE
+                            (D1-D3 decided: FIRE button only, aiming
+                            bar replaces bottom bar, path always shown)
   05-map-screen.txt         level map + travel (CMD_MAP_* commands)   TODO
   06-menus.txt              every menu screen and the keys inside it
                             (CMD_MENU_*, inventory, shops, skills,
