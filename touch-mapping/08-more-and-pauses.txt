@@ -90,19 +90,27 @@ B. WHILE A --more-- IS WAITING (proposal)
 
 
 =============================================================================
-C. DECISIONS NEEDED
+C. DECISIONS (all decided 2026-12-10, see "DECIDED" lines)
 =============================================================================
   P1  What continues a --more--?
       a) tap the LOG STRIP or the "▼ More" button only   <- RECOMMENDED
       b) tap anywhere on the screen
       (a) is safer: a player tapping or swiping on the map in a hurry
       cannot skip a warning.
+      DECIDED: while a --more-- waits, the WHOLE BOTTOM BAR becomes ONE
+      big CONTINUE button (like the aiming / map bars). Nothing else on
+      the screen acts until it is pressed. SAFETY: the button ignores
+      taps for ~0.5 s after it appears (it fills in when ready), so a
+      player tapping Fight repeatedly cannot skip a warning unread.
   P2  Back gesture at a --more--: continue this ONE pause (= Enter), not
       skip all (= Esc).                                  <- RECOMMENDED
+      DECIDED: back gesture = CONTINUE this one pause. Never skip all.
   P3  A "Skip all" button (= Esc, skip further pauses this turn)?
       Proposal: NO - too easy to skip a deadly warning. Our keyboard
       still has Esc for experts.
+      DECIDED: NO skip-all, ever ("death trap").
   P4  Vibrate on forced pauses (danger)? Proposal: yes, with a setting.
+      DECIDED: yes, vibrate on forced (danger) pauses, with a setting.
 
 
 =============================================================================
@@ -112,4 +120,4 @@ TALLY
     need touch work ......... 4 (W1, W2 CRITICAL, W3, W5)
     already fine ............ 2 (W4, W8)
     covered in 09 ........... 2 (W6, W7)
-  Decisions needed .......... P1-P4
+  Decisions needed .......... none (P1-P4 decided 2026-12-10)
