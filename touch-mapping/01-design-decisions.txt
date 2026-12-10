@@ -202,7 +202,21 @@ Volume keys zoom in every mode (physical buttons, no gesture clash).
 not a swipe (a swipe would clash with panning while aiming).
 
 
-14. OPEN QUESTIONS (not decided yet)
+14. TYPING TEXT                                                  (2026-12-10)
+-----------------------------------------------------------------------------
+DECIDED: for the few things that need WORDS (character name, notes,
+inscriptions, searches) use the PHONE'S OWN KEYBOARD (Gboard etc.). It
+appears only while a text box is open and never during play.
+This is separate from OUR game keyboard (safety net, designed later).
+Avoid typing where possible:
+  - numbers -> number pad
+  - character name -> also a "Random name" button
+  - inscriptions -> ready-made choices for common ones
+"--more--" pauses: tap the log strip / a "More" button to continue; a
+swipe must NEVER count as "continue". (details -> 08)
+
+
+15. OPEN QUESTIONS (not decided yet)
 -----------------------------------------------------------------------------
   - Portrait only, or landscape too? (leaning portrait first)
   - Targeting flow for spells / ranged attacks (proposal: valid targets

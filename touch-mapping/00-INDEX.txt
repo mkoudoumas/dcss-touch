@@ -27,7 +27,7 @@ FILES AND PROGRESS
                             spells, religion, doll editor...)         DONE
                             (N1 decided: tap in a "which item?" list
                             chooses immediately)
-  07-text-entry.txt         every place the game asks you to type     TODO
+  07-text-entry.txt         every place the game asks you to type     DONE
   08-more-and-pauses.txt    "--more--" and other "press any key"
                             pauses                                    TODO
   09-start-and-end.txt      main menu, character creation, death,

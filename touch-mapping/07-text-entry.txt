@@ -1,0 +1,119 @@
+DCSS TOUCH PORT - TEXT ENTRY
+============================
+Every place the game asks the player to TYPE something.
+Mapped 2026-12-10 from DCSS 0.35.0 (crawl-ref/source).
+Decision (01-design-decisions.txt section 14): words -> the PHONE'S OWN
+keyboard, only while a text box is open. Numbers -> our number pad.
+
+KEY FINDING
+-----------
+Almost all typing goes through ONE shared text reader:
+  line_reader            cio.cc:601 read_line_core / cio.cc:677 read_line
+    used by cancellable_get_line (cio.cc:352), msgwin_get_line
+    (message.cc:1643), Menu::title_prompt (menu.cc:1631, menu search),
+    stash_search_reader (stash.cc:1235), resumable_line_reader (cio.h:452)
+plus two widgets:
+  ui::TextEntry          ui.h:1142 (its own LineReader) - character name
+                         screen (newgame.cc:746), arena (arena.cc:1475)
+  skill target edit      skill-menu.cc:961 (progress->edit)
+The Android code ALREADY has a function to show / hide the phone keyboard:
+  jni_keyboard_control(action)   syscalls.cc:69
+  (used today at startup.cc:1050 and by CMD_TOGGLE_KEYBOARD, main.cc:2505)
+SO: one hook - when a text reader starts, show the phone keyboard; when it
+ends, hide it. Readers that only accept NUMBERS (they use a number key
+filter, see T10-T13) open OUR NUMBER PAD instead.
+                                                    -> shared fix, MUST-DO
+
+
+=============================================================================
+A. PLAYER-FACING TEXT ENTRY (words -> phone keyboard)
+=============================================================================
+T1  [fix] CHARACTER NAME
+          newgame.cc:746 (ui::TextEntry), newgame.cc:574 (console reader)
+          -> phone keyboard + "Random name" button. (also -> 09)
+T2  [fix] INSCRIBE AN ITEM  "Inscribe with what?" / "Replace inscription
+          with what?"
+          describe.cc:4555 inscribe_item(); opened by item action
+          "Inscribe" (06 C2) or the { command (item-use.cc:1927)
+          -> phone keyboard + READY-MADE CHOICES (chips) for the common
+             inscriptions, e.g. (verify exact meanings in the manual):
+               !d   ask before dropping
+               !*   ask before any use
+               @q1 / @r1 / @w1 ...  fixed letter / number for a command
+               =g   always pick this item up
+             + "Clear inscription"
+T3  [fix] ADD A NOTE  "Enter note:"  (: command, burger Info)
+          notes.cc:598 -> phone keyboard
+T4  [fix] LEVEL NOTE (annotation)  (! command, map "..." menu, dungeon
+          overview long press)  dgn-overview.cc:1294 -> phone keyboard
+          (choosing WHICH branch first is a raw prompt: 03 P13)
+T5  [fix] FIND ITEM  "Search for what?"  (Ctrl-F, Travel menu > Find item)
+          stash.cc:1477 (stash_search_reader) -> phone keyboard
+          + list of recent searches (the reader already keeps a history)
+T6  [fix] SEARCH IN A MENU  (CMD_MENU_SEARCH, magnifier button in list
+          headers - 06 section A)  menu.cc:1812 Menu::title_prompt
+          -> phone keyboard
+T7  [fix] SEARCH SPELLS TO MEMORISE  spl-book.cc:712 (title_prompt)
+          -> phone keyboard (same as T6)
+T8  [fix] LOOK UP  (help "/", burger Help)  lookup-help.cc:1561
+          -> phone keyboard (category is picked first, 06 C30)
+T9  [fix] NAME YOUR ANCESTOR  "Remember X name as what?"
+          (Hepliaklqana god only)  god-abil.cc:6280 -> phone keyboard
+
+
+=============================================================================
+B. PLAYER-FACING NUMBER ENTRY (numbers -> our number pad)
+=============================================================================
+These use a number-only key filter today, so they are easy to detect.
+T10 [fix] SKILL TARGET  "Enter a skill target for X:"  (skills screen,
+          06 C14)  skill-menu.cc:961, filter _keyfun_target_input
+          -> number pad WITH a decimal point (targets like 12.5)
+T11 [fix] TRAVEL DEPTH  "What level of <branch>?"  travel.cc:2867,
+          filter _travel_depth_keyfilter -> number pad (05 section C)
+T12 [fix] HOW MANY  prompt_for_quantity / prompt_for_int /
+          prompt_for_float  (prompt.cc:120, 345, 364): pick up how many,
+          drop how many, overview depth -> number pad (03 part A)
+T13 [fix] REPEAT COUNT  main.cc:2897 (keyfun_num_and_char)
+          -> number pad, used by "Wait N turns..." (G6)
+
+
+=============================================================================
+C. NOT FOR NORMAL PLAY
+=============================================================================
+T14 [--]  MACROS / KEY MAPPINGS  macro.cc:1378, 1468 (title_prompt)
+          keyboard feature -> PALETTE / our keyboard only (06 C32)
+T15 [->]  ARENA team setup  arena.cc:1475 (ui::TextEntry) - arena is a
+          spectator mode on the main menu -> 09
+T16 [--]  PLAYER LUA SCRIPTS  l-crawl.cc:249 (crawl.c_input_line) -
+          players' own scripts -> keyboard fallback
+T17 [dbg] LUA CONSOLE  luaterp.cc:47 - debug builds only
+T18 [dbg] WIZARD / DEBUG prompts - wiz-*.cc, dbg-util.cc, dgn-shoals.cc:1229
+          (tide), religion.cc:4080 choose_god (only called from
+          wiz-you.cc), items.cc:4705 / 4755 (ego / parchment when creating
+          an item by name) -> keyboard fallback
+
+
+=============================================================================
+D. RULES FOR TEXT BOXES ON TOUCH
+=============================================================================
+  - The text box shows the question, the current text (prefilled when the
+    game prefills it, e.g. an existing inscription), and OK / Cancel
+    buttons, so Enter and Esc are never needed.
+  - The phone keyboard closes when the box closes; it must NEVER stay open
+    during play (it would cover the bottom bar).
+  - Keep what the game already offers: input history (T5, autohist
+    prompts) shown as tappable suggestions.
+  - Back gesture = Cancel.
+
+
+=============================================================================
+TALLY
+=============================================================================
+  Text entry places found ......... 18 entries (T1-T18)
+    words, phone keyboard ......... 9  (T1-T9)
+    numbers, number pad ........... 4  (T10-T13)
+    keyboard / debug / elsewhere .. 5  (T14-T18)
+  Shared fixes .................... 1 hook in line_reader + ui::TextEntry
+                                    (show / hide phone keyboard, number pad
+                                    for number-only readers)
+  Decisions needed ................ none (phone keyboard decided)
