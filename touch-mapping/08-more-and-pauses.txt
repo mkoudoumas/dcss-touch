@@ -1,0 +1,115 @@
+DCSS TOUCH PORT - "--MORE--" AND OTHER PAUSES
+=============================================
+Every place the game stops and waits for "press a key to continue".
+Mapped 2026-12-10 from DCSS 0.35.0 (crawl-ref/source).
+
+Source files:
+  message.cc       more() (1940), readkey_more() (1876), msgwin
+                   more_enabled() (456), forced more for matching
+                   messages (1606)
+  player-notices.cc:80   forced more when a dangerous monster comes into
+                         view
+  dat/defaults/messages.txt:99-153   default force_more_message list
+  initfile.cc:521-523    options clear_messages / show_more / small_more
+  prompt.cc ui::message, scroller.cc formatted_scroller   "any key" popups
+
+WHAT "--MORE--" IS
+------------------
+When something important happens, the game PAUSES, shows --more-- at the
+end of the message log, and waits, so the player cannot miss it. It
+continues on Space / Enter, and Esc continues AND skips every further
+--more-- until the next turn (set_more_autoclear, message.cc:1901).
+
+
+=============================================================================
+KEY FINDINGS
+=============================================================================
+1. NORMAL --more-- ALREADY ACCEPTS A TAP. readkey_more() (message.cc:1876)
+   continues on Space, Enter, Esc - or a mouse click (CK_MOUSE_CLICK).
+2. FORCED --more-- IGNORES TAPS.                       -> CRITICAL (G12)
+   more(true) passes user_forced = true, and then mouse clicks are NOT
+   accepted (message.cc:1898). Only Space / Enter / Esc work. On a
+   touch-only phone the ONLY way out would be the back gesture (= Esc),
+   which also SKIPS ALL FURTHER WARNINGS this turn.
+   Forced pauses happen for:
+     - every message in the force_more_message list
+       (dat/defaults/messages.txt:99-153): level up, falling into a shaft,
+       water / lava, Zot warnings ("Zot draws nearer"...), "Careful!",
+       portals on this level, distortion weapons, the Abyss, losing your
+       religion, slowing down, and more
+     - a DANGEROUS MONSTER COMING INTO VIEW (player-notices.cc:80)
+     - a full message window, only if show_more is on (message.cc:481)
+   -> we MUST add a "Continue" button that sends Enter.
+3. A SMALL LOG STRIP DOES NOT CAUSE EXTRA PAUSES. The "message window is
+   full" pause only happens when option show_more is on; it is OFF by
+   default (initfile.cc:522). Messages just scroll. Keep it off.
+4. A SWIPE MUST NEVER CONTINUE A --more--. SDL turns touches into mouse
+   events; a swipe can end as a "click". Our touch layer must make sure
+   only a deliberate tap on the right place continues (decision P1).
+
+
+=============================================================================
+A. EVERY KIND OF PAUSE AND ITS TOUCH VERSION
+=============================================================================
+W1 [fix] NORMAL --more-- (more(false), ~147 calls in 47 files)
+         message.cc:1876 readkey_more, accepts a click today
+         -> log strip glows + a "▼ More" button appears on the strip;
+            tap the strip or the button to continue (P1)
+W2 [fix] FORCED --more-- (more(true): force_more_message list, dangerous
+         monster in view, full message window)        CRITICAL
+         -> same look as W1, but the button must SEND ENTER (taps are
+            ignored by the game here). Without this, players get stuck.
+W3 [fix] Esc AT A --more-- = skip all pauses this turn
+         -> the back gesture must NOT mean Esc here: back = continue this
+            one pause only (P2). Skipping warnings by accident is how
+            characters die.
+W4 [ok]  "message window full" pause - off by default (show_more = false)
+         -> keep it off on Android; do not expose the option (or warn)
+W5 [fix] TEXT POPUPS that close on "any key" - ui::message ("Hit any key
+         to continue", prompt.cc), formatted_scroller with FS_EASY_EXIT
+         (descriptions, help pages, character dump, error popups)
+         They close on Esc / right click (ui.cc key_exits_popup).
+         VERIFY on a phone whether a plain tap closes them.
+         -> every popup gets an OK / X button (06 rule N5) + back gesture
+W6 [->]  "Loading complete, press any key to start" (loading-screen.cc:56)
+         -> 09-start-and-end.txt
+W7 [->]  "Hit any key to exit" after death (end.cc:229) -> 09
+W8 [ok]  auto-explore / rest / travel STOPPING because a monster appeared
+         - no key needed, the game just stops. Nothing to do.
+
+
+=============================================================================
+B. WHILE A --more-- IS WAITING (proposal)
+=============================================================================
+  - The log strip is highlighted and shows "▼ More" at the end.
+  - The bottom bar and swipe-to-move are blocked until the player
+    continues (the game ignores them anyway; blocking them makes it
+    clear and avoids confusion).
+  - Optional: a short vibration for FORCED pauses (danger), so the player
+    notices even when looking away. (setting)
+
+
+=============================================================================
+C. DECISIONS NEEDED
+=============================================================================
+  P1  What continues a --more--?
+      a) tap the LOG STRIP or the "▼ More" button only   <- RECOMMENDED
+      b) tap anywhere on the screen
+      (a) is safer: a player tapping or swiping on the map in a hurry
+      cannot skip a warning.
+  P2  Back gesture at a --more--: continue this ONE pause (= Enter), not
+      skip all (= Esc).                                  <- RECOMMENDED
+  P3  A "Skip all" button (= Esc, skip further pauses this turn)?
+      Proposal: NO - too easy to skip a deadly warning. Our keyboard
+      still has Esc for experts.
+  P4  Vibrate on forced pauses (danger)? Proposal: yes, with a setting.
+
+
+=============================================================================
+TALLY
+=============================================================================
+  Kinds of pause ............ 8 (W1-W8)
+    need touch work ......... 4 (W1, W2 CRITICAL, W3, W5)
+    already fine ............ 2 (W4, W8)
+    covered in 09 ........... 2 (W6, W7)
+  Decisions needed .......... P1-P4

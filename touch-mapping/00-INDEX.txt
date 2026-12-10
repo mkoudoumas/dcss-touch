@@ -29,7 +29,8 @@ FILES AND PROGRESS
                             chooses immediately)
   07-text-entry.txt         every place the game asks you to type     DONE
   08-more-and-pauses.txt    "--more--" and other "press any key"
-                            pauses                                    TODO
+                            pauses                                    DONE
+                            (decisions P1-P4 open, see file)
   09-start-and-end.txt      main menu, character creation, death,
                             morgue                                    TODO
 
@@ -127,6 +128,12 @@ and mark it SOLVED here.
   G11 Item actions (wear, drop, quaff...) are only TEXT at the bottom of
       the item description. Must become buttons - this IS our item
       action menu.                                         MUST-DO, see 06
+
+
+  G12 FORCED "--more--" pauses (level up, dangerous monster in view, Zot,
+      shafts...) IGNORE TAPS - only Space / Enter / Esc work. A touch-only
+      player would be stuck, or skip all warnings with the back gesture.
+      Needs a Continue button that sends Enter.       MUST-DO, see 08
 
 
 HOW WE WORK
