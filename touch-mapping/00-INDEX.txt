@@ -24,7 +24,9 @@ FILES AND PROGRESS
                             TRAVEL MENU on long press Travel / Map)
   06-menus.txt              every menu screen and the keys inside it
                             (CMD_MENU_*, inventory, shops, skills,
-                            spells, religion, doll editor...)         TODO
+                            spells, religion, doll editor...)         DONE
+                            (N1 decided: tap in a "which item?" list
+                            chooses immediately)
   07-text-entry.txt         every place the game asks you to type     TODO
   08-more-and-pauses.txt    "--more--" and other "press any key"
                             pauses                                    TODO
@@ -118,6 +120,13 @@ and mark it SOLVED here.
   G9  Two prompts wait FOREVER with no cancel (stat increase on level
       up, Nemelex card choice). They MUST have touch buttons before the
       first playable build, or players get stuck.       MUST-DO, see 03
+
+
+  G10 Lists cannot be scrolled by DRAGGING a finger (only mouse wheel /
+      scrollbar, ui.cc Scroller). Shared fix needed.      MUST-DO, see 06
+  G11 Item actions (wear, drop, quaff...) are only TEXT at the bottom of
+      the item description. Must become buttons - this IS our item
+      action menu.                                         MUST-DO, see 06
 
 
 HOW WE WORK

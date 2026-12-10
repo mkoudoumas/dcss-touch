@@ -1,0 +1,255 @@
+DCSS TOUCH PORT - MENUS AND FULL SCREENS
+=======================================
+Every list / full screen the game opens, and the keys that work inside it.
+Mapped 2026-12-10 from DCSS 0.35.0 (crawl-ref/source).
+
+Source files:
+  menu.cc / menu.h    the shared Menu class (most lists are built on it)
+  ui.cc               ui::Scroller (scrolling), popups
+  invent.cc           InvMenu - every item list
+  describe.cc         item / monster / spell description popups
+  skill-menu.cc       skills screen (own UI, not a Menu)
+  windowmanager-sdl.cc:497-498  SDL turns touches into mouse events
+  + one file per screen (listed in section C)
+
+KEY FINDINGS
+------------
+1. TAPPING ALREADY WORKS. On Android, SDL turns a touch into a mouse click
+   (windowmanager-sdl.cc:497-498), and every Menu already reacts to clicks
+   on its entries (menu.cc UIMenu::on_event). The skills screen and the
+   god screen also handle clicks.
+2. SCROLLING BY DRAGGING DOES NOT WORK. ui::Scroller (ui.cc:1581) scrolls
+   with a mouse WHEEL or by clicking the scrollbar - not by dragging a
+   finger. Long lists (inventory, spells, help, message history) need
+   DRAG-TO-SCROLL (with fling). ONE shared change in ui::Scroller fixes
+   every list.                                              -> MUST-DO (N4)
+3. MODE TOGGLES ARE KEYS. Many screens switch modes with a key and only
+   show a text hint, e.g. "[!] buy|examine items", "[/] sort", "[*] show
+   all". Each needs a visible button. Most go through the shared
+   CMD_MENU_CYCLE_MODE, so one shared "mode button" covers most screens.
+4. THE ITEM DESCRIPTION SCREEN ALREADY HAS THE ITEM ACTIONS - as text at
+   the bottom: "(w)ield, (d)rop, (i)nscribe, or (=)adjust."
+   (describe.cc _actions_desc, line 4130). Turning that text into BUTTONS
+   gives us the ITEM-MENU used throughout 02-commands.txt, in one place.
+                                                            -> MUST-DO
+5. LONG PRESS on any list entry = examine / describe (CMD_MENU_EXAMINE).
+   Today that is a key (\ or ') or a right click.
+
+
+=============================================================================
+A. SHARED MENU COMMANDS (work in every Menu)          command-type.h 309-337
+=============================================================================
+Command                        keys                  touch
+-----------------------------------------------------------------------------
+[ok] CMD_MENU_UP / DOWN        arrows                not needed: tap entries
+[ok] CMD_MENU_LEFT / RIGHT     arrows, Tab           not needed: tap (columns),
+                                                     mode button (see CYCLE)
+[fix] CMD_MENU_LINE_UP / DOWN  Shift + arrows        DRAG to scroll (finding 2)
+[fix] CMD_MENU_PAGE_UP / DOWN  < > - + Space PgUp    DRAG / FLING to scroll
+[fix] CMD_MENU_SCROLL_TO_TOP   Home                  fling, or tap the list
+      / SCROLL_TO_END          End                   title = jump to top
+[ok] CMD_MENU_SEARCH           Ctrl-F                SEARCH button (magnifier)
+                                                     -> text entry (07)
+[fix] CMD_MENU_CYCLE_MODE      !                     MODE button in the menu
+      / CYCLE_MODE_REVERSE                           header, labelled with the
+                                                     current mode (finding 3)
+[ok] CMD_MENU_CYCLE_HEADERS    ,                     jump between sections:
+                                                     not needed (scroll), or
+                                                     tap a section header
+[ok] CMD_MENU_HELP             ? _                   "?" button in the header
+[ok] CMD_MENU_SELECT           Enter                 TAP the entry
+[fix] CMD_MENU_EXAMINE         \ '  (right click)    LONG PRESS the entry
+[ok] CMD_MENU_EXIT             Esc, Ctrl-G,          X button, back gesture,
+                               right click           tap outside a popup
+--- multi-select menus (pickup, drop, shops, known items...) ---
+[ok] CMD_MENU_TOGGLE_SELECTED  . (letter)            TAP the entry
+[fix] CMD_MENU_ACCEPT_SELECTION Enter                OK / "Pick up (3)" button
+[fix] CMD_MENU_SELECT_ALL      ,                     "All" button
+[fix] CMD_MENU_CLEAR_SELECTION -                     "None" button
+[fix] CMD_MENU_INVERT_SELECTION *                    "Invert" (in a "..." if
+                                                     tight)
+--- quantities ---
+[fix] typing a NUMBER before a letter selects only that many of a stack
+      (e.g. "3a" = 3 of item a). TOUCH: long press a stack -> "Choose
+      amount..." -> number pad (03-prompts.txt block 3).
+--- hotkeys ---
+[ok] every entry's letter (a-z, A-Z) -> TAP the entry instead.
+
+
+=============================================================================
+B. TOUCH RULES FOR ALL MENUS (proposal)
+=============================================================================
+  N1  In a "which item?" list (Drink which potion?, Read which scroll?),
+      a TAP CHOOSES straight away - the player already picked the action.
+      Big irreversible choices already ask "Really?" (e.g. acquirement,
+      acquire.cc:1564).
+      DECIDED 2026-12-10: yes, tap chooses immediately. (Different from
+      the map, where a tap never acts - there no action is chosen yet.)
+  N2  LONG PRESS any entry = describe it (never acts).
+  N3  Multi-select lists: tap toggles a tick; a button bar at the bottom:
+      [All] [None] [...]                               [ OK (n) ]
+  N4  DRAG / FLING scrolls every list (shared fix in ui::Scroller).
+  N5  Every menu header has: title, MODE button (if the screen has modes),
+      SEARCH (if it supports it), "?" help, X close.
+  N6  Entries must be finger-sized (>= 48 dp rows). Today rows are sized
+      for a mouse - check every screen on a real phone.
+
+
+=============================================================================
+C. EVERY SCREEN, ONE BY ONE
+=============================================================================
+Format: screen (opened by) - file - special keys today -> touch
+
+--- ITEMS ---
+C1  [fix] INVENTORY (Items button, i) - invent.cc InvMenu
+          keys: ! mode, * show all, \ ; examine, ? help
+          -> tap item = ITEM DESCRIPTION with action buttons (C2);
+             long press = same; mode button if needed
+C2  [fix] ITEM DESCRIPTION popup - describe.cc (describe_item_popup,
+          _actions_desc 4130, _get_action 4168, _do_action 4238)
+          actions shown as text: wield / unwield, wear / take off, put on /
+          remove, quaff, read, evoke, quiver, drop, get (pick up), inscribe,
+          adjust (=), skill target, go to location
+          -> ONE BUTTON PER ACTION (the item action menu)          MUST-DO
+          also: ! / ^ / v keys switch description pages -> tabs
+C3  [ok]  "WHICH ITEM?" lists (drink, read, equip, remove, evoke, throw:
+          q r e c V w W T P R F) - item-use.cc UseItemMenu
+          keys: ! toggle use/examine, - "nothing / bare hands", ,  < \ ?
+          -> tap = use (N1), long press = describe (N2),
+             "Nothing" / "Bare hands" shown as a real list entry
+C4  [fix] PICKUP (several items here) - invent.cc / items.cc pickup_menu
+          -> multi-select (N3); amounts by long press (section A)
+C5  [fix] DROP (d) - invent.cc prompt_drop_items  -> multi-select (N3)
+C6  [ok]  QUIVER / "fire what?" (Q, long press Quiver) - quiver.cc
+          ActionSelectMenu  keys: * show all, - clear quiver, % & ^ filters
+          -> tap = choose, buttons for "Show all" and "Empty quiver"
+C7  [ok]  KNOWN ITEMS (\, burger Info) - known-items.cc KnownMenu
+          keys: - toggle autopickup per item type, * , ^ \ mode keys
+          -> tap = toggle autopickup (tick), long press = describe,
+             mode button
+C8  [ok]  ACQUIREMENT (scroll) - acquire.cc AcquireMenu
+          -> tap = choose (game asks "Really?"), long press = describe,
+             mode button
+C9  [ok]  RUNES (}, burger) - item-name.cc RuneMenu - read only, scroll
+
+--- SPELLS AND ABILITIES ---
+C10 [fix] CAST A SPELL (Spells button, z) - spl-cast.cc SpellMenu
+          keys: ! ? cycle cast/describe, * .
+          -> tap = cast (then aiming, 04), long press = describe
+          (needs option spell_menu = true, see 03-prompts.txt P3)
+C11 [ok]  SPELL LIST (I) - same SpellMenu in describe mode -> tap = describe
+C12 [fix] MEMORISE (M) - spl-book.cc SpellLibraryMenu
+          keys: ! mode (memorise / describe / hide), Ctrl-F search, ?
+          -> tap = memorise (asks "Really?"), long press = describe,
+             SEARCH button, long press menu "Hide / unhide"
+C13 [ok]  ABILITIES (Abilities button, a) - ability.cc
+          keys: ! * ? cycle use/describe
+          -> tap = use, long press = describe
+
+--- CHARACTER ---
+C14 [fix] SKILLS (m, burger) - skill-menu.cc (own UI, handles clicks)
+          tap a skill = cycle training (off / train / focus)
+          switches (each a key today, shown as text):
+            / mode auto | manual        | train | focus
+            * show useful | all          _ level base | enhanced
+            ! view: training / cost / targets / progress / new level
+            = set a skill TARGET -> typed number (read_skill_target,
+              skill-menu.cc:940)
+          -> a row of switch buttons; long press a skill = description +
+             "Set target..." -> number pad (03 block 3)
+C15 [ok]  CHARACTER OVERVIEW / RESISTS (%, tap top bar) - output.cc
+          read only -> scroll; tap equipment = describe (proposal)
+C16 [ok]  CHARACTER STATUS (@) - message lines -> nothing to do
+C17 [ok]  MUTATIONS (A) - mutation.cc MutationMenu -> mode button
+          (mutations / other pages), long press = describe
+C18 [fix] RELIGION (^) - describe-god.cc
+          keys: ! cycle pages (overview / powers / wrath...), ^, J / Y
+          when joining at an altar
+          -> tabs for the pages, real "Join <god>" / "Cancel" buttons
+C19 [ok]  EXPERIENCE (E) - message -> nothing to do
+
+--- INFORMATION ---
+C20 [fix] DUNGEON OVERVIEW (Ctrl-O, burger Info) - dgn-overview.cc
+          keys: G travel, ! annotate, _ altars, < > levels, $ ? . Enter
+          -> tap a level / place = travel there (asks), long press =
+             add note; tabs or buttons for the rest
+C21 [fix] MESSAGE HISTORY (Ctrl-P, tap log strip) - message.cc
+          -> drag scroll (N4); nothing else needed
+C22 [ok]  MONSTERS / ITEMS IN VIEW (Ctrl-X, "2 in view" chip)
+          directn.cc DescMenu -> tap = describe; item = travel / pick up
+C23 [fix] FIND ITEM results (Ctrl-F, Travel menu > Find item) - stash.cc
+          StashSearchMenu  keys: / = ? toggle travel / examine / sort
+          -> tap = travel, long press = describe, sort button
+C24 [ok]  CHARACTER DUMP / MORGUE (#, burger) - read only -> scroll
+C25 [ok]  MONSTER DESCRIPTION popup - describe.cc  keys: ! ^ v pages
+          -> tabs (e.g. Description / Spells)
+
+--- SHOPS ---
+C26 [fix] SHOP - shopping.cc ShopMenu
+          keys: ! buy | examine mode, $ buy selected, / sort,
+          Enter purchase, letters select, (put on shopping list)
+          -> tap = tick to buy (N3), long press = describe,
+             bottom bar: [Sort] [Add to list]       [ Buy (n) - 123 gold ]
+C27 [fix] SHOPPING LIST (from shop / burger) - shopping.cc
+          ShoppingListMenu  modes: travel | examine | delete
+          -> tap = travel there, long press menu: Describe / Remove
+
+--- GODS (special menus) ---
+C28 [fix] NEMELEX "Stack Five" - decks.cc StackFiveMenu: reorder cards
+          -> tap two cards to swap them, Done button (mode + ? buttons)
+          (Nemelex "Triple Draw" is a raw prompt: 03-prompts.txt P2)
+
+--- HELP ---
+C29 [ok]  HELP (?, burger Help) - command.cc
+          keys: letters = pages, / lookup, # : ! v q
+          -> tap entries; drag scroll; our own touch controls guide added
+             as the first page
+C30 [fix] LOOK UP (help "/", burger Help) - lookup-help.cc
+          LookupHelpMenu: pick a category, then TYPE a name
+          -> category buttons + text entry (07) + results list
+
+--- REPLACED OR KEYBOARD-ONLY ---
+C31 [ok]  GAME MENU (~) - main.cc GameMenu -> replaced by the BURGER
+C32 [--]  MACROS / KEY MAPPINGS (Ctrl-D) - macro.cc MacroEditMenu,
+          MappingEditMenu - a keyboard feature -> PALETTE / keyboard only
+C33 [->]  TRAVEL "Where to?" - travel.cc TravelPromptMenu -> 05-map-screen
+C34 [->]  small choice popups (PromptMenu, yes/no) -> 03-prompts.txt
+C35 [->]  main menu, character creation, death, high scores -> 09
+C36 [fix] PLAYER TILE (DOLL) EDITOR (burger Settings, - key)
+          tilereg-doll.cc, CMD_DOLL_* (18 commands, section D)
+
+
+=============================================================================
+D. DOLL EDITOR COMMANDS (CMD_DOLL_*)            command-type.h 341-360
+=============================================================================
+Lets the player change how their character looks (tiles only).
+  CMD_DOLL_SELECT_PREV/NEXT_DOLL   H L / Shift-arrows -> "< Doll >" buttons
+  CMD_DOLL_SELECT_PREV/NEXT_PART   k j / up down      -> tap a body part
+  CMD_DOLL_CHANGE_PART_PREV/NEXT   h l / left right   -> "< Part >" buttons
+                                                        or tap a tile
+  CMD_DOLL_RANDOMIZE               Ctrl-R             -> "Random" button
+  CMD_DOLL_CONFIRM_CHOICE          Enter              -> tap
+  CMD_DOLL_COPY / PASTE            Ctrl-C / Ctrl-V    -> "..." menu
+  CMD_DOLL_TAKE_OFF / TAKE_OFF_ALL t / Ctrl-T         -> "..." menu
+  CMD_DOLL_TOGGLE_EQUIP / _ALL     * / Ctrl-E         -> "..." menu
+  CMD_DOLL_JOB_DEFAULT             Ctrl-D             -> "..." menu
+  CMD_DOLL_CHANGE_MODE             m                  -> mode button
+  CMD_DOLL_SAVE                    Esc / Ctrl-S       -> "Save" button
+  CMD_DOLL_QUIT                    q / Ctrl-Q         -> "Cancel" button
+Low priority: cosmetic only. Keyboard fallback is acceptable at first.
+
+
+=============================================================================
+TALLY
+=============================================================================
+  Shared menu commands (CMD_MENU_*) ... 23 (18 menu + 5 multi-select),
+                                        all mapped (section A; checked by
+                                        script 2026-12-10)
+  Screens .............................. 36 (C1-C36)
+    already fine ....................... 16
+    need touch work .................... 16
+    covered in other files / keyboard .. 4
+  Doll editor (CMD_DOLL_*) ............. 18, all mapped (section D)
+  MUST-DO shared fixes ................. drag-to-scroll (N4),
+                                         item action buttons (C2)
+  Decisions needed ..................... none (N1 decided 2026-12-10)
