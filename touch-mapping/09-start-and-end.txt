@@ -98,7 +98,7 @@ S17 [ok]  TUTORIAL / HINTS MODE - normal play with extra text. The text
           talks about KEYS everywhere ("press o to explore") -> G4
           (show our button icons). The tutorial must be checked line by
           line once G4 is done, it is the first thing new players see.
-S18 [??]  THE ARENA - watch monsters fight; team setup is TYPED
+S18 [fix] THE ARENA - watch monsters fight; team setup is TYPED
           (arena.cc:1475, 07 T15). A spectator toy.
           -> decision E1: hide it on Android, or keep with phone keyboard
 S19 [ok]  SPRINT / SEEDED / DESCENT - same screens as normal play.
@@ -115,7 +115,14 @@ S20 [ok]  "You die..." / --more--   -> the CONTINUE button (08)
 S21 [ok]  final inventory           -> a normal list (06 C1), X / back
                                        closes it
 S22 [fix] GOODBYE screen (end.cc:~400) - keydown only (finding 2)
-          -> tap or a "Continue" button closes it
+          DECIDED 2026-12-10: two buttons at the bottom:
+            [ Back to main menu ]  - closes the screen; the game then
+                                     returns to the main menu (option
+                                     restart_after_game is true for tiles
+                                     builds, initfile.cc:812)
+            [ Play again ]         - same species + background, straight
+                                     into a new game (= Tab quick start on
+                                     the main menu, S4)
 S23 [ok]  "Hit any key to exit" (end.cc:229, ui::message)
           -> OK button (08 W5)
 S24 [fix] HIGH SCORES (main menu) - hiscores.cc:457 closes only on
@@ -127,15 +134,18 @@ share sheet) - players love posting their deaths.
 
 
 =============================================================================
-F. DECISIONS NEEDED
+F. DECISIONS (all decided 2026-12-10)
 =============================================================================
   E1  The Arena (monster vs monster spectator mode, team setup is typed):
       hide it on Android, or keep it with the phone keyboard?
       Proposal: keep it, low priority (phone keyboard already planned).
+      DECIDED: keep it, low priority.
   E2  Skip the title / loading screen on Android (tile_skip_title)?
       Proposal: yes - one less "press any key".
+      DECIDED: yes, skip it.
   E3  Ask "Quit?" before the back gesture closes the app from the main
       menu? Proposal: yes.
+      DECIDED: yes, ask "Quit?" first.
 
 
 =============================================================================
@@ -143,7 +153,6 @@ TALLY
 =============================================================================
   Screens / inputs ............ 25 (S1-S25)
     already fine .............. 12
-    need touch work ........... 12
-    decision needed ........... 1  (S18 arena)
+    need touch work ........... 13 (incl. S18 arena, kept, low priority)
   New gap ..................... G13 (loading + goodbye screens ignore taps)
-  Decisions needed ............ E1, E2, E3
+  Decisions needed ............ none (E1-E3 decided 2026-12-10)

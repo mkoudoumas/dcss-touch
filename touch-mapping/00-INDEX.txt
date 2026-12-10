@@ -35,7 +35,9 @@ FILES AND PROGRESS
                             vibrate on danger)
   09-start-and-end.txt      main menu, character creation, death,
                             morgue                                    DONE
-                            (decisions E1-E3 open, see file)
+                            (E1-E3 decided: keep Arena, skip title
+                            screen, ask before quitting; goodbye screen
+                            gets "Back to main menu" + "Play again")
 
 Command groups in command-type.h and the file that covers each:
   CMD_NO_CMD .. CMD_LUA_CONSOLE   main mode  (139)  -> 02-commands.txt
@@ -45,6 +47,32 @@ Command groups in command-type.h and the file that covers each:
   CMD_MENU_*                      menus             -> 06-menus.txt
   CMD_DOLL_*                      doll editor       -> 06-menus.txt
   CMD_DISABLE_MORE .. CMD_NEXT_CMD  internal        -> 02-commands.txt
+
+
+MAPPING COMPLETE (2026-12-10) - WHAT TO BUILD, IN ORDER
+-----------------------------------------------------------------------------
+1. MUST-DO - without these a touch-only player can get STUCK:
+   a. Forced --more-- ignores taps -> CONTINUE bar that sends Enter (G12, 08)
+   b. Level-up stat choice + Nemelex card choice wait forever for a key
+      -> button popups (G9, 03 P1 P2)
+   c. Loading screen + goodbye screen ignore taps (G13, 09)
+   d. Lists cannot be scrolled by dragging (G10, 06 N4)
+   e. Item actions are only text -> buttons (G11, 06 C2)
+   f. Text boxes: phone keyboard / number pad hook (07)
+   g. Save when the app goes to the background (G5)
+2. ONE-LINE OPTION DEFAULTS for Android:
+   spell_menu = true (03 P3), item prompts open the list (03 part A),
+   show_more = false (08 W4), tile_skip_title = true (09 E2),
+   remove the forced keyboard at startup (09 S8)
+3. THE TOUCH LAYER (01 design decisions):
+   play / look / aim / map modes and their gestures, top bar, log strip,
+   bottom bar, long-press menus, aiming bar (04), map bar + travel menu
+   (05), CONTINUE bar (08), burger menu, command palette, gesture
+   navigation handling (01 section 11)
+4. THE REST: 15 raw prompts as popups (03 part B, building blocks 03 D),
+   hold-to-confirm (G8), key names -> button icons in all text incl. the
+   tutorial (G4), finger-sized rows everywhere (06 N6), mode buttons in
+   menus (06), doll editor (06 D), our own keyboard (designed by the user)
 
 
 GAPS - THINGS NOT SOLVED YET
