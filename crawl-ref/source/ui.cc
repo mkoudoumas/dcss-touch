@@ -147,6 +147,16 @@ public:
 #ifdef USE_TILE_LOCAL
     vector<Widget*> hover_path;
 
+# ifdef __ANDROID__
+    // Touch UI (06-menus N4): drag a finger to scroll any list / text.
+    bool touch_drag(const Event& event);
+    bool m_touch_down = false;
+    bool m_touch_dragging = false;
+    int m_touch_start_y = 0;
+    int m_touch_start_scroll = 0;
+    weak_ptr<Widget> m_touch_scroller;
+# endif
+
     void update_hover_path();
     void update_hover_path_for_widget(Widget* widget);
     void send_mouse_enter_leave_events(
@@ -1626,9 +1636,11 @@ bool Scroller::on_event(const Event& event)
         auto mouse_event = static_cast<const MouseEvent&>(event);
         delta = -1 * mouse_event.wheel_dy() * line_delta;
     }
+#ifndef __ANDROID__
     else if (event.type() == Event::Type::MouseDown
              && static_cast<const MouseEvent&>(event).button() == MouseEvent::Button::Left)
         delta = line_delta;
+#endif
     if (delta != 0)
     {
         set_scroll(m_scroll+delta);
@@ -2881,8 +2893,85 @@ bool UIRoot::on_event(wm_event& event)
     return false;
 }
 
+#if defined(USE_TILE_LOCAL) && defined(__ANDROID__)
+/**
+ * Touch UI (06-menus N4): drag to scroll.
+ *
+ * A touch arrives as mouse down / move / up. A short touch is delivered as
+ * usual (a tap). Once the finger has moved further than a small threshold,
+ * the nearest Scroller under the START of the touch follows the finger, the
+ * moves are not delivered, and the final mouse up is swallowed so that
+ * lifting the finger after a drag never activates a menu entry.
+ *
+ * @return true if the event was used by the drag and must not be delivered.
+ */
+bool UIRoot::touch_drag(const Event& event)
+{
+    const auto type = event.type();
+    if (type != Event::Type::MouseDown && type != Event::Type::MouseMove
+        && type != Event::Type::MouseUp)
+    {
+        return false;
+    }
+    const auto &mev = static_cast<const MouseEvent&>(event);
+
+    if (type == Event::Type::MouseDown)
+    {
+        if (mev.button() != MouseEvent::Button::Left)
+            return false;
+        m_touch_down = true;
+        m_touch_dragging = false;
+        m_touch_start_y = mev.y();
+        m_touch_scroller.reset();
+        Widget *w = hover_path.empty() ? nullptr : hover_path.back();
+        for (; w; w = w->_get_parent())
+            if (auto s = dynamic_cast<Scroller*>(w))
+            {
+                m_touch_scroller = s->get_shared();
+                m_touch_start_scroll = s->get_scroll();
+                break;
+            }
+        return false; // deliver the press as usual
+    }
+
+    if (!m_touch_down)
+        return false;
+
+    if (type == Event::Type::MouseUp)
+    {
+        m_touch_down = false;
+        const bool was_drag = m_touch_dragging;
+        m_touch_dragging = false;
+        m_touch_scroller.reset();
+        return was_drag; // no click at the end of a drag
+    }
+
+    // MouseMove with the finger down
+    auto scroller = m_touch_scroller.lock();
+    if (!scroller)
+        return false;
+    const int dy = mev.y() - m_touch_start_y;
+    if (!m_touch_dragging)
+    {
+        const int threshold = max(16, m_h / 80);
+        if (abs(dy) < threshold)
+            return false;
+        m_touch_dragging = true;
+        // restart from here so the list does not jump by the threshold
+        m_touch_start_y = mev.y();
+        return true;
+    }
+    static_cast<Scroller*>(scroller.get())->set_scroll(m_touch_start_scroll - dy);
+    return true;
+}
+#endif
+
 bool UIRoot::deliver_event(Event& event)
 {
+#if defined(USE_TILE_LOCAL) && defined(__ANDROID__)
+    if (touch_drag(event))
+        return true;
+#endif
     switch (event.type())
     {
     case Event::Type::MouseDown:
