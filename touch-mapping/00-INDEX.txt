@@ -56,13 +56,26 @@ MAPPING COMPLETE (2026-12-10) - WHAT TO BUILD, IN ORDER
       BUILT + TESTED on emulator 2026-12-11 (DCSSContinueBar.java)
    b. Level-up stat choice + Nemelex card choice wait forever for a key
       -> button popups (G9, 03 P1 P2)
+      BUILT 2026-12-11, not yet tested on the emulator (DCSSChoicePopup.java)
    c. Loading screen + goodbye screen ignore taps (G13, 09)
+      BUILT 2026-12-11, not yet tested on the emulator; title screen skipped,
+      goodbye screen has Play again / Back to main menu
    d. Lists cannot be scrolled by dragging (G10, 06 N4)
+      BUILT 2026-12-11, not yet tested on the emulator (ui.cc touch_drag).
+      LATER: fling (keep scrolling after a quick swipe)
    e. Item actions are only text -> buttons (G11, 06 C2)
+      BUILT 2026-12-11, not yet tested on the emulator (docked bar, rare actions
+      under More...). LATER: Favourite button, book spell buttons
    f. Menu rows too small to hit with a finger -> big rows + bigger text
       + "Menu size" setting (06 N6, 01 section 17)
+      BUILT 2026-12-11, not yet tested on the emulator. Menu size is on the
+      launcher for now (moves to burger -> Game -> settings later)
    g. Text boxes: phone keyboard / number pad hook (07)
+      BUILT 2026-12-11, not yet tested on the emulator (DCSSTextEntryBar.java).
+      LATER: Random name button, inscription chips, search history
    h. Save when the app goes to the background (G5)
+      BUILT 2026-12-11, not yet tested on the emulator. Saves on the game
+      thread (SDL_APP_WILLENTERBACKGROUND) + autosave every 50 turns
 2. ONE-LINE OPTION DEFAULTS for Android:
    spell_menu = true (03 P3), item prompts open the list (03 part A),
    show_more = false (08 W4), tile_skip_title = true (09 E2),
@@ -117,6 +130,10 @@ and mark it SOLVED here.
       FOUND 2026-12-10: the existing Android code does NOT handle
       "app going to background" (no SDL_APP_* events in
       windowmanager-sdl.cc). Must add it.
+      CORRECTION 2026-12-11: it did save in SDLActivity.onPause, but on
+      Android's UI thread while the game thread kept running (could
+      write a half-changed game, and could save a dying character).
+      Replaced, see must-do 1h.
       The game has a "hangup" save path (libutil.cc handle_hangup,
       crawl_state.seen_hups) used when a terminal disconnects - it saves
       and EXITS. We need a variant that saves and keeps running.
