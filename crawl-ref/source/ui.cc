@@ -160,6 +160,7 @@ public:
     int m_touch_start_y = 0;
     int m_touch_start_scroll = 0;
     weak_ptr<Widget> m_touch_scroller;
+    chrono::steady_clock::time_point m_touch_last_move;
 # endif
 
     void update_hover_path();
@@ -2970,9 +2971,23 @@ bool UIRoot::touch_drag(const Event& event)
     }
 
     // Android's touch code only sends a press for a tap (when the finger
-    // lifts), never at the start of a drag. A phone has no hovering mouse,
-    // so movement means a finger is down: start the drag from here.
-    if (!m_touch_down && type == Event::Type::MouseMove)
+    // lifts), never at the start of a drag, and no release at the end of
+    // one either. A phone has no hovering mouse, so movement means a
+    // finger is down: start the drag from here. A pause between movements
+    // means the finger was lifted and put down again; a closed screen
+    // means the old drag is over.
+    bool new_touch = !m_touch_down;
+    if (type == Event::Type::MouseMove)
+    {
+        const auto now = chrono::steady_clock::now();
+        if (now - m_touch_last_move > chrono::milliseconds(150)
+            || (m_touch_down && m_touch_scroller.expired()))
+        {
+            new_touch = true;
+        }
+        m_touch_last_move = now;
+    }
+    if (new_touch && type == Event::Type::MouseMove)
     {
         m_touch_down = true;
         m_touch_dragging = false;
