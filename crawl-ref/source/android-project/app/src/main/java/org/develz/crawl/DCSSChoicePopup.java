@@ -100,10 +100,14 @@ public class DCSSChoicePopup extends FrameLayout {
         titleView.setText(title);
         titleView.setVisibility(title.isEmpty() ? View.GONE : View.VISIBLE);
         buttons.removeAllViews();
-        for (int i = 0; i < labels.length && i < sends.length; i++)
-            buttons.addView(makeButton(labels[i], sends[i], COLOR_BUTTON));
-        if (cancelLabel != null && !cancelLabel.isEmpty())
-            buttons.addView(makeButton(cancelLabel, cancelSend, COLOR_CANCEL));
+        if (docked) {
+            buildBar(labels, sends, cancelLabel, cancelSend);
+        } else {
+            for (int i = 0; i < labels.length && i < sends.length; i++)
+                buttons.addView(makeButton(labels[i], sends[i], COLOR_BUTTON));
+            if (cancelLabel != null && !cancelLabel.isEmpty())
+                buttons.addView(makeButton(cancelLabel, cancelSend, COLOR_CANCEL));
+        }
         // The back gesture sends cancelSend, with or without a Cancel button
         this.cancelSend = (cancelSend == null || cancelSend.isEmpty()) ? null : cancelSend;
         readyAt = SystemClock.uptimeMillis() + READY_DELAY_MS;
@@ -144,6 +148,69 @@ public class DCSSChoicePopup extends FrameLayout {
         lastSendAt = now;
         v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         sender.send(text);
+    }
+
+    /*
+     * Docked bar layout: the Cancel / Close button first, then the actions,
+     * side by side, up to BAR_PER_ROW per row. Labels starting with "~" are
+     * RARE actions: they go under a "More..." button that shows them in an
+     * extra row (01-design-decisions section 16).
+     */
+    private static final int BAR_PER_ROW = 4;
+
+    private void buildBar(String[] labels, String[] sends, String cancelLabel, String cancelSend) {
+        java.util.List<TextView> main = new java.util.ArrayList<>();
+        java.util.List<TextView> rare = new java.util.ArrayList<>();
+        if (cancelLabel != null && !cancelLabel.isEmpty())
+            main.add(makeButton(cancelLabel, cancelSend, COLOR_CANCEL));
+        for (int i = 0; i < labels.length && i < sends.length; i++) {
+            if (labels[i].startsWith("~"))
+                rare.add(makeButton(labels[i].substring(1), sends[i], COLOR_CANCEL));
+            else
+                main.add(makeButton(labels[i], sends[i], COLOR_BUTTON));
+        }
+        final LinearLayout rareRows = new LinearLayout(getContext());
+        rareRows.setOrientation(LinearLayout.VERTICAL);
+        addRows(rareRows, rare);
+        rareRows.setVisibility(View.GONE);
+        if (!rare.isEmpty()) {
+            TextView more = makeLocalButton("More\u2026", COLOR_CANCEL);
+            more.setOnClickListener(v -> {
+                rareRows.setVisibility(View.VISIBLE);
+                v.setVisibility(View.GONE);
+            });
+            main.add(more);
+        }
+        buttons.addView(rareRows);
+        addRows(buttons, main);
+    }
+
+    private void addRows(LinearLayout parent, java.util.List<TextView> list) {
+        LinearLayout row = null;
+        for (int i = 0; i < list.size(); i++) {
+            if (i % BAR_PER_ROW == 0) {
+                row = new LinearLayout(getContext());
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                parent.addView(row, new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            }
+            TextView b = list.get(i);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            lp.setMargins(dp(3), dp(3), dp(3), dp(3));
+            b.setLayoutParams(lp);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            b.setPadding(dp(4), dp(8), dp(4), dp(8));
+            row.addView(b);
+        }
+    }
+
+    /** A button that does something inside the popup (sends nothing). */
+    private TextView makeLocalButton(String label, int color) {
+        TextView b = makeButton(label, "", color);
+        b.setOnTouchListener(null);
+        b.setClickable(true);
+        return b;
     }
 
     private TextView makeButton(String label, String send, int color) {

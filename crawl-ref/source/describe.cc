@@ -100,6 +100,9 @@
 #include "unicode.h"
 #include "viewchar.h"
 #include "viewmap.h"
+#ifdef __ANDROID__
+#include "syscalls.h"
+#endif
 
 using namespace ui;
 
@@ -4162,6 +4165,55 @@ static string _actions_desc(const vector<command_type>& actions)
                                 ", or ") + ".";
 }
 
+#ifdef __ANDROID__
+/**
+ * Touch UI (06-menus C2, 01-design-decisions section 16): show this item's
+ * actions as a bar at the bottom of the screen: Close + one button per
+ * action. Rare actions (labels starting with "~") go under "More...".
+ * Each button sends the same key as the text hint.
+ */
+static unique_ptr<touch_choice_popup> _touch_item_action_bar(
+                                    const vector<command_type>& actions)
+{
+    static const map<command_type, pair<string, string>> act_button =
+    {
+        { CMD_WIELD_WEAPON,     { "Wield",          "w" } },
+        { CMD_UNWIELD_WEAPON,   { "Unwield",        "u" } },
+        { CMD_QUIVER_ITEM,      { "Quiver",         "q" } },
+        { CMD_WEAR_ARMOUR,      { "Wear",           "w" } },
+        { CMD_REMOVE_ARMOUR,    { "Take off",       "t" } },
+        { CMD_EVOKE,            { "Evoke",          "v" } },
+        { CMD_READ,             { "Read",           "r" } },
+        { CMD_WEAR_JEWELLERY,   { "Put on",         "p" } },
+        { CMD_REMOVE_JEWELLERY, { "Remove",         "r" } },
+        { CMD_QUAFF,            { "Drink",          "q" } },
+        { CMD_PICKUP,           { "Pick up",        "g" } },
+        { CMD_DROP,             { "Drop",           "d" } },
+        { CMD_INSCRIBE_ITEM,    { "~Inscribe",      "i" } },
+        { CMD_ADJUST_INVENTORY, { "~Change letter", "=" } },
+        { CMD_SET_SKILL_TARGET, { "~Skill target",  "s" } },
+        { CMD_MAP_GOTO_TARGET,  { "Go there",       "g" } },
+    };
+
+    vector<string> labels, sends;
+    bool has_quaff = false;
+    for (auto cmd : actions)
+    {
+        auto it = act_button.find(cmd);
+        if (it == act_button.end())
+            continue;
+        labels.push_back(it->second.first);
+        // same special case as _get_action: with Drink, Quiver is 'v'
+        if (cmd == CMD_QUAFF)
+            has_quaff = true;
+        sends.push_back(cmd == CMD_QUIVER_ITEM && has_quaff
+                        ? "v" : it->second.second);
+    }
+    return make_unique<touch_choice_popup>("", labels, sends, "Close",
+                                           "\x1b", true);
+}
+#endif
+
 // Take a key and a list of commands and return the command from the list
 // that corresponds to the key. Note that some keys are overloaded (but with
 // mutually-exclusive actions), so it's not just a simple lookup.
@@ -4452,6 +4504,9 @@ command_type describe_item_popup(const item_def &item,
     command_type action = CMD_NO_CMD;
     int lastch; // unused??
     bool show_spell_success = false;
+#ifdef __ANDROID__
+    unique_ptr<touch_choice_popup> action_bar = _touch_item_action_bar(actions);
+#endif
     popup->on_keydown_event([&](const KeyEvent& ev) {
         const auto key = ev.key() == '{' ? 'i' : ev.key();
         lastch = key;
@@ -4490,8 +4545,16 @@ command_type describe_item_popup(const item_def &item,
                 [key](const pair<spell_type,char>& e) { return e.second == key; });
         if (entry == spell_map.end())
             return false;
+#ifdef __ANDROID__
+        // the spell's own popup must not be covered by the item's bar
+        action_bar.reset();
+#endif
         describe_spell(entry->first, nullptr, &item);
         done = already_learning_spell();
+#ifdef __ANDROID__
+        if (!done)
+            action_bar = _touch_item_action_bar(actions);
+#endif
         return true;
     });
 
