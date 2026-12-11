@@ -12,7 +12,8 @@ RESUME HERE (last session ended 2026-12-11)
   Where we are: must-do list 1a-1h built (1g untested), part 3 batches 1
   and 2 built and checked on the emulator (play screen, bars, swipe to
   move, tap a tile = info strip, long press = action menu). Everything is
-  committed and pushed to branch "touch".
+  committed; pushed up to 008fcd0 (later commits: the log-scroll fix
+  and this note are local only, push needs the user's OK).
 
   Test next (needs the user's game or a real situation):
     - long press a monster next to you -> Attack / Swap places
@@ -94,6 +95,10 @@ MAPPING COMPLETE (2026-12-10) - WHAT TO BUILD, IN ORDER
    d. Lists cannot be scrolled by dragging (G10, 06 N4)
       BUILT + TESTED 2026-12-11 (ui.cc touch_drag). Fixed: Android's touch code
       sends no press at the start of a drag, so finger movement starts it.
+      Fixed 2026-12-11 (later): it also sends no release at the END of a
+      drag, so after closing and reopening the log, drags went to the old
+      closed screen. A pause between movements or a closed screen now
+      starts a new drag. Tested on the emulator.
       LATER: fling (keep scrolling after a quick swipe)
    e. Item actions are only text -> buttons (G11, 06 C2)
       BUILT + TESTED 2026-12-11 on the emulator (docked bar, rare actions
