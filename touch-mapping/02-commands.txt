@@ -156,10 +156,13 @@ E. LOOKING AND INFORMATION
 [ok] CMD_FULL_VIEW                             Ctrl-X -> "monsters in view" list
                                                + BURGER Info
 [ok] CMD_SHOW_TERRAIN                          |  -> toggle button in look mode
-[ok] CMD_DISPLAY_CHARACTER_STATUS              @  -> TOP tap
-[ok] CMD_RESISTS_SCREEN                        %  -> TOP tap / BURGER Character
+[ok] CMD_DISPLAY_CHARACTER_STATUS              @  -> TOP tap -> stats panel
+                                               -> "Character sheet" (01 s18)
+[ok] CMD_RESISTS_SCREEN                        %  -> TOP tap -> stats panel
+                                               -> "Resistances" / BURGER Character
                                                (the main character overview)
-[ok] CMD_EXPERIENCE_CHECK                      E  -> TOP tap on XL
+[ok] CMD_EXPERIENCE_CHECK                      E  -> TOP XP bar always shown
+                                               (XL + % to next level, 01 s18)
 [ok] CMD_DISPLAY_SKILLS                        m  -> BURGER Character
 [ok] CMD_DISPLAY_MUTATIONS                     A  -> BURGER Character
 [ok] CMD_DISPLAY_RELIGION                      ^  -> BURGER Character

@@ -40,6 +40,8 @@ A lock option prevents accidental pan/zoom.
 2. SCREEN LAYOUT (portrait first)                               (2026-12-10)
 -----------------------------------------------------------------------------
 TOP      : HP, MP, status effect icons. Tap to expand full stats.
+           (UPDATED 2026-12-11 -> section 18: XP bar, stat line,
+           pull-down stats panel)
            BURGER MENU in the top right corner.
 MIDDLE   : the map. Recent messages (2-3 faded lines) over the bottom of the
            map, tap to open full history. Collapsible "monsters in view" list.
@@ -273,6 +275,28 @@ DECIDED:
   - A "Menu size" setting (burger -> Game -> settings) lets the player
     make menus even bigger or a bit smaller.
   - This is moved UP to the must-do list (00-INDEX.txt build order 1).
+
+
+18. TOP BAR - MORE STATS ON SCREEN (option C)                    (2026-12-11)
+-----------------------------------------------------------------------------
+Sketch: "Option C" in https://claude.ai/artifact/7SrSigJAq32wwSarK1unby
+(options A and B are there too, for comparison - C was chosen).
+ALWAYS VISIBLE (top bar, about 112 px tall instead of 68):
+  - HP bar, MP bar and a NEW XP BAR (shows "XL 7 - 64%" = level and how
+    far to the next level)
+  - one stat line: AC, EV, SH, Str, Int, Dex
+  - status effect chips (Haste, Poison...) + place (D:4) + gold
+  - Look, Map and burger buttons on the right, as before
+TAP THE TOP BAR -> a FULL STATS PANEL slides down OVER the map (map is
+dimmed behind it, costs no map space when closed):
+  - grid: AC EV SH / Str Int Dex / Place Time Gold
+  - Wp (wielded weapon) and Qv (quivered item)
+  - noise meter
+  - buttons: "Character sheet" (CMD_DISPLAY_CHARACTER_STATUS) and
+    "Resistances" (CMD_RESISTS_SCREEN)
+  - close: tap the handle at its bottom or the top bar again
+This REPLACES "tap the top bar = full stats screen" from section 2 and
+the TOP entries in 02-commands.txt.
 
 SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   - TAP a spell in the Spells list -> its DESCRIPTION; the bottom bar
