@@ -43,6 +43,7 @@
 #include <android/asset_manager_jni.h>
 #include <jni.h>
 #include <SDL.h>
+#include <atomic>
 
 extern "C"
 {
@@ -234,6 +235,28 @@ void jni_choice_popup_hide()
 static jclass _sdl_class(JNIEnv *env)
 {
     return env->FindClass("org/libsdl/app/SDLActivity");
+}
+
+static std::atomic<int> _touch_bottom_reserve{0};
+
+int touch_bottom_reserve_px()
+{
+    return _touch_bottom_reserve.load();
+}
+
+// Called by Android (UI thread) when its bottom bars change height. Wakes
+// the game with an "exposed" window event so it lays its menus out again.
+extern "C" JNIEXPORT void JNICALL
+Java_org_libsdl_app_SDLActivity_nativeSetBottomReserve(
+    JNIEnv* /*env*/, jclass /*thiz*/, jint px)
+{
+    if (_touch_bottom_reserve.exchange(max(0, (int) px)) == px)
+        return;
+    SDL_Event ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = SDL_WINDOWEVENT;
+    ev.window.event = SDL_WINDOWEVENT_EXPOSED;
+    SDL_PushEvent(&ev);
 }
 
 int jni_touch_bar_px(bool top)

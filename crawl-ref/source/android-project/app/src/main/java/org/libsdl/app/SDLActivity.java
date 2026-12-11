@@ -362,6 +362,10 @@ public class SDLActivity extends AppCompatActivity {
         mCloseBar.setLayoutParams(closeParams);
         mLayout.addView(mCloseBar);
 
+        // Touch UI: whenever our bottom bars change, tell the game how much
+        // of the bottom they cover, so its menus never go under them.
+        mLayout.getViewTreeObserver().addOnGlobalLayoutListener(SDLActivity::reportBottomReserve);
+
         // Touch UI: the burger menu. "\u0001" = just close it.
         mMenuPopup = new DCSSChoicePopup(this, text -> {
             mMenuPopup.hidePopup();
@@ -819,6 +823,8 @@ public class SDLActivity extends AppCompatActivity {
 
     // CRAWL HACK: Used to save game on pause
     public static native void nativeSaveGame();
+    // Touch UI: bottom pixels covered by our bars (game menus stay above)
+    public static native void nativeSetBottomReserve(int px);
 
     /**
      * This method is called by SDL using JNI.
@@ -1046,6 +1052,22 @@ public class SDLActivity extends AppCompatActivity {
             if (mPlayScreen != null)
                 mPlayScreen.setGameLayout(mapTop, mapBottom, msgTop, msgBottom);
         });
+    }
+
+    private static int lastBottomReserve = -1;
+
+    static void reportBottomReserve() {
+        int px = 0;
+        if (mCloseBar != null && mCloseBar.getVisibility() == View.VISIBLE)
+            px = Math.max(px, mCloseBar.getHeight());
+        if (mChoicePopup != null)
+            px = Math.max(px, mChoicePopup.bottomCoverPx());
+        if (mTextEntryBar != null)
+            px = Math.max(px, mTextEntryBar.bottomCoverPx());
+        if (px != lastBottomReserve && !mBrokenLibraries) {
+            lastBottomReserve = px;
+            nativeSetBottomReserve(px);
+        }
     }
 
     // Touch UI part 3: what the game shows. 0 = nothing of ours, 1 = the

@@ -154,6 +154,7 @@ public:
 # ifdef __ANDROID__
     // Touch UI (06-menus N4): drag a finger to scroll any list / text.
     bool touch_drag(const Event& event);
+    int _touch_reserve = 0; // bottom pixels covered by Android bars
     bool m_touch_down = false;
     bool m_touch_dragging = false;
     int m_touch_start_y = 0;
@@ -2531,6 +2532,18 @@ void UIRoot::resize(int w, int h)
 
 void UIRoot::layout()
 {
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    {
+        const int reserve =
+            display_density.device_to_logical(touch_bottom_reserve_px());
+        if (reserve != _touch_reserve)
+        {
+            _touch_reserve = reserve;
+            m_needs_layout = true;
+            needs_paint = true;
+        }
+    }
+#endif
     while (m_needs_layout)
     {
         m_needs_layout = false;
@@ -2541,6 +2554,10 @@ void UIRoot::layout()
         int width = max(sr_horz.min, m_w);
         SizeReq sr_vert = m_root.get_preferred_size(Widget::VERT, width);
         int height = max(sr_vert.min, m_h);
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+        // Touch UI: keep menus / popups above Android's bottom bars
+        height = max(sr_vert.min, m_h - _touch_reserve);
+#endif
 
 #ifdef USE_TILE_LOCAL
         m_region = {0, 0, width, height};

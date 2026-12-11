@@ -79,6 +79,10 @@ struct touch_choice_popup
 //     game shows the plain map screen (in a game, no menu / popup open).
 //   touch_push_stats: send the top bar numbers (only when they changed).
 int jni_touch_bar_px(bool top);
+// How much of the bottom of the screen Android's bars cover right now
+// (Close bar, item action bar, number pad), in device pixels. Game menus
+// and popups are laid out above it, so nothing is ever hidden under a bar.
+int touch_bottom_reserve_px();
 void touch_report_layout(int map_top, int map_bottom, int msg_top,
                          int msg_bottom);
 void touch_update_play_screen();

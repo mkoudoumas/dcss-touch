@@ -88,6 +88,7 @@ public class DCSSChoicePopup extends FrameLayout {
     /** Show the popup. Must be called on the UI thread. */
     public void showPopup(String title, String[] labels, String[] sends,
                           String cancelLabel, String cancelSend, boolean docked) {
+        this.docked = docked;
         // Docked: no dimming, panel along the bottom, game screen visible
         setBackgroundColor(docked ? Color.TRANSPARENT : Color.argb(170, 0, 0, 0));
         // Docked: taps above the panel reach the game (e.g. to scroll)
@@ -129,6 +130,13 @@ public class DCSSChoicePopup extends FrameLayout {
 
     public boolean isOpen() {
         return getVisibility() == View.VISIBLE;
+    }
+
+    private boolean docked = false;
+
+    /** Pixels at the bottom of the screen covered by the docked bar. */
+    public int bottomCoverPx() {
+        return isOpen() && docked ? panel.getHeight() : 0;
     }
 
     /** Back gesture: sends cancelSend, if there is one. */

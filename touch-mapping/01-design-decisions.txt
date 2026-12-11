@@ -170,6 +170,10 @@ PLAN:
   4. Swipe-to-move works anywhere on the map - never needs an edge.
 ESC WITHOUT THE BACK GESTURE:
   - every menu / screen we build has a visible X / Close button
+    BUILT 2026-12-11: a Close bar (sends Esc) under every game menu /
+    popup. RULE (user, 2026-12-11): no game screen may ever go under one
+    of our bottom bars - the game lays its menus out above whatever our
+    bars cover (nativeSetBottomReserve -> UIRoot::layout).
   - tap outside a popup closes it
   - back gesture = Esc where it is not excluded
   - our keyboard has an Esc key

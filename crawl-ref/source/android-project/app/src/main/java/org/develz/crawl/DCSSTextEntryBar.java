@@ -108,6 +108,11 @@ public class DCSSTextEntryBar extends FrameLayout {
         return mode;
     }
 
+    /** Pixels at the bottom of the screen covered by the number pad. */
+    public int bottomCoverPx() {
+        return (mode == MODE_NUMBER || mode == MODE_DECIMAL) ? numberPad.getHeight() : 0;
+    }
+
     private LinearLayout row(TextView... keys) {
         LinearLayout r = new LinearLayout(getContext());
         r.setOrientation(LinearLayout.HORIZONTAL);
