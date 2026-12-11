@@ -56,7 +56,7 @@ MAPPING COMPLETE (2026-12-10) - WHAT TO BUILD, IN ORDER
       BUILT + TESTED on emulator 2026-12-11 (DCSSContinueBar.java)
    b. Level-up stat choice + Nemelex card choice wait forever for a key
       -> button popups (G9, 03 P1 P2)
-      BUILT 2026-12-11, not yet tested on the emulator (DCSSChoicePopup.java)
+      BUILT + TESTED 2026-12-11 by the user (level-up stat choice) (DCSSChoicePopup.java)
    c. Loading screen + goodbye screen ignore taps (G13, 09)
       BUILT + TESTED 2026-12-11: title screen skipped, goodbye screen has
       Play again (tested: starts the same kind of character) / Back to
@@ -64,10 +64,11 @@ MAPPING COMPLETE (2026-12-10) - WHAT TO BUILD, IN ORDER
       GAP found in test: the end-of-game inventory list has no Close
       button (only the back gesture closes it) -> add one
    d. Lists cannot be scrolled by dragging (G10, 06 N4)
-      BUILT 2026-12-11, not yet tested on the emulator (ui.cc touch_drag).
+      BUILT + TESTED 2026-12-11 (ui.cc touch_drag). Fixed: Android's touch code
+      sends no press at the start of a drag, so finger movement starts it.
       LATER: fling (keep scrolling after a quick swipe)
    e. Item actions are only text -> buttons (G11, 06 C2)
-      BUILT 2026-12-11, not yet tested on the emulator (docked bar, rare actions
+      BUILT + TESTED 2026-12-11 on the emulator (docked bar, rare actions
       under More...). LATER: Favourite button, book spell buttons
    f. Menu rows too small to hit with a finger -> big rows + bigger text
       + "Menu size" setting (06 N6, 01 section 17)
