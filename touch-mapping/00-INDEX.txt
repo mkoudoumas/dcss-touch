@@ -7,6 +7,34 @@ Base: DCSS 0.35.0, branch "touch", https://github.com/mkoudoumas/dcss-touch
 Source code lives in crawl-ref/source/
 
 
+RESUME HERE (last session ended 2026-12-11)
+-----------------------------------------------------------------------------
+  Where we are: must-do list 1a-1h built (1g untested), part 3 batches 1
+  and 2 built and checked on the emulator (play screen, bars, swipe to
+  move, tap a tile = info strip, long press = action menu). Everything is
+  committed and pushed to branch "touch".
+
+  Test next (needs the user's game or a real situation):
+    - long press a monster next to you -> Attack / Swap places
+    - long press a door next to you -> Open / Close the door
+    - number pad + phone keyboard in text boxes (must-do 1g)
+
+  Build next, in this order (part 3, see section 3 below):
+    1. look mode: move and zoom the map without moving the character
+    2. aiming bar for Fire and spells (04-targeting.txt), plus "Fire at"
+       / spells in a monster's long-press menu
+    3. map screen bar + travel menu (05-map-screen.txt)
+    4. pull-down stats panel, swipe-and-hold to run
+    5. "travel there and pick up" in one step; Close button on the
+       end-of-game inventory list
+  After part 3: part 2 one-line defaults (incl. removing the forced
+  startup keyboard), then section 4.
+
+  Build/test notes: build with Gradle --offline for x86_64, install on
+  the emulator with adb, drive it with taps and screenshots before asking
+  the user to test. Never "git add -A" (the jni junctions would be added).
+
+
 FILES AND PROGRESS
 -----------------------------------------------------------------------------
   00-INDEX.txt              this file: progress + gap list
