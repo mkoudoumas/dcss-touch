@@ -239,7 +239,15 @@ FAVOURITE ITEMS (replaces the "quick slots" idea)               (2026-12-11)
     the bottom bar (tap again to remove it).
   - Still to decide: what a tap in the favourites menu does, how many
     favourites, what happens when a favourite item is used up.
-  - Spells: a similar favourite system is being discussed (see 15).
+
+SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
+  - TAP a spell in the Spells list -> its DESCRIPTION; the bottom bar
+    turns into Cast / Favourite / Close. (Reason: you must be able to
+    see what a spell does. Changes 06-menus.txt C10.)
+  - LONG PRESS the Spells button -> FAVOURITE SPELLS menu.
+  - TAP a spell in the favourite spells menu -> CAST RIGHT AWAY (then
+    aiming if needed). You already know what it does, since you
+    favourited it from its description.
 
 15. OPEN QUESTIONS (not decided yet)
 -----------------------------------------------------------------------------
@@ -247,6 +255,5 @@ FAVOURITE ITEMS (replaces the "quick slots" idea)               (2026-12-11)
   - Targeting flow for spells / ranged attacks (proposal: valid targets
     highlighted, tap to pick, big Confirm button)
   - Quick slots -> DECIDED as FAVOURITES on long press Inventory (16).
-    Favourite SPELLS too? And does a tap in the spell menu cast at once
-    or open the description first? (being discussed 2026-12-11)
+    Favourite SPELLS: DECIDED (16).
   - New items found by the mapping are listed in 00-INDEX.txt "GAPS"

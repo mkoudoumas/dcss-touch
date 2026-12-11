@@ -138,7 +138,10 @@ C9  [ok]  RUNES (}, burger) - item-name.cc RuneMenu - read only, scroll
 --- SPELLS AND ABILITIES ---
 C10 [fix] CAST A SPELL (Spells button, z) - spl-cast.cc SpellMenu
           keys: ! ? cycle cast/describe, * .
-          -> tap = cast (then aiming, 04), long press = describe
+          -> CHANGED 2026-12-11: tap = DESCRIPTION, bottom bar becomes
+             Cast / Favourite / Close; casting at once happens from the
+             FAVOURITE SPELLS menu (long press Spells), see
+             01-design-decisions.txt section 16
           (needs option spell_menu = true, see 03-prompts.txt P3)
 C11 [ok]  SPELL LIST (I) - same SpellMenu in describe mode -> tap = describe
 C12 [fix] MEMORISE (M) - spl-book.cc SpellLibraryMenu
