@@ -92,6 +92,15 @@ MAPPING COMPLETE (2026-12-10) - WHAT TO BUILD, IN ORDER
    bottom bar, long-press menus, aiming bar (04), map bar + travel menu
    (05), CONTINUE bar (08), burger menu, command palette, gesture
    navigation handling (01 section 11)
+   BATCH 1 BUILT 2026-12-11 (DCSSPlayScreen.java), checked on the
+   emulator by Claude via adb: top bar with HP/XP/stats, bottom bar
+   (Items Spells Abilities Fire Explore Fight Wait), swipe to move,
+   log tap = history, burger menu, bars hide under game menus,
+   immersive full screen. Item action bar (1e) seen working from Items.
+   STILL TO DO in part 3: tap = select tile + info strip, long-press
+   interaction menus, look mode (pan/zoom), aiming bar, map screen bar
+   + travel menu, pull-down stats panel, swipe-and-hold to run,
+   Close button on game menus (e.g. end-of-game inventory).
 4. THE REST: 15 raw prompts as popups (03 part B, building blocks 03 D),
    hold-to-confirm (G8), key names -> button icons in all text incl. the
    tutorial (G4), mode buttons in
