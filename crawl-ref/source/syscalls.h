@@ -44,6 +44,12 @@ void jni_choice_popup_show(const std::string &title,
                            bool docked = false);
 void jni_choice_popup_hide();
 
+// Touch UI (01-design-decisions section 17): the "Menu size" setting.
+// jni_menu_row_px: minimum menu row height in DEVICE pixels (56 dp scaled
+// by the setting). jni_menu_size_percent: the setting itself (100 = normal).
+int jni_menu_row_px();
+int jni_menu_size_percent();
+
 // Shows the popup while in scope, hides it however the scope is left.
 struct touch_choice_popup
 {

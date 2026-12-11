@@ -146,6 +146,31 @@ void jni_choice_popup_show(const std::string &title,
     env->DeleteLocalRef(sdlClass);
 }
 
+static int _jni_static_int(const char *method)
+{
+    JNIEnv *env = Android_JNI_GetEnv();
+    jclass sdlClass = env->FindClass("org/libsdl/app/SDLActivity");
+    if (!sdlClass)
+        return 0;
+    jint result = 0;
+    jmethodID mid = env->GetStaticMethodID(sdlClass, method, "()I");
+    if (mid)
+        result = env->CallStaticIntMethod(sdlClass, mid);
+    env->DeleteLocalRef(sdlClass);
+    return result;
+}
+
+int jni_menu_row_px()
+{
+    return _jni_static_int("jniMenuRowPx");
+}
+
+int jni_menu_size_percent()
+{
+    const int pct = _jni_static_int("jniMenuSizePercent");
+    return pct > 0 ? pct : 100;
+}
+
 void jni_choice_popup_hide()
 {
     JNIEnv *env = Android_JNI_GetEnv();

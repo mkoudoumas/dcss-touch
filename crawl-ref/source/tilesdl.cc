@@ -298,6 +298,12 @@ void TilesFramework::calculate_default_options()
     while (++auto_size < num_screen_sizes - 1);
 
     m_map_pixels = Options.tile_map_pixels;
+#ifdef __ANDROID__
+    // Touch UI (01-design-decisions section 17): the "Menu size" setting
+    // also scales the menu / full screen text, unless the player set
+    // tile_font_crt_size themselves.
+    const bool auto_crt_font = Options.tile_font_crt_size == 0;
+#endif
     // Auto pick map and font sizes if option is zero.
     // XX this macro is silly
 #define AUTO(x,y) (x = (x) ? (x) : _screen_sizes[auto_size][(y)])
@@ -307,6 +313,13 @@ void TilesFramework::calculate_default_options()
     AUTO(Options.tile_font_msg_size, 5);
     AUTO(Options.tile_font_tip_size, 6);
     AUTO(Options.tile_font_lbl_size, 7);
+#ifdef __ANDROID__
+    if (auto_crt_font)
+    {
+        Options.tile_font_crt_size =
+            max(8, Options.tile_font_crt_size * jni_menu_size_percent() / 100);
+    }
+#endif
 # ifdef __ANDROID__
     if (Options.tile_viewport_scale == 0)
         Options.tile_viewport_scale = fixedp<int,100>::from_scaled(_screen_sizes[auto_size][8]);

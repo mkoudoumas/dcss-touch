@@ -63,6 +63,10 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
     SwitchCompat vibrateDangerSwitch;
     private boolean vibrateDanger;
 
+    // Touch UI: Menu size (index into MENU_SIZE_PERCENT)
+    private static final int[] MENU_SIZE_PERCENT = {85, 100, 125, 150};
+    private int menuSizeOption;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
 
@@ -86,6 +90,9 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
         extraKeyboardOption = preferences.getInt("extra_keyboard", 0);
         fullScreen = preferences.getBoolean("full_screen", true);
         vibrateDanger = preferences.getBoolean("vibrate_danger", true);
+        menuSizeOption = preferences.getInt("menu_size", 1);
+        if (menuSizeOption < 0 || menuSizeOption >= MENU_SIZE_PERCENT.length)
+            menuSizeOption = 1;
 
         // Density is the relationship between px and dp
         density = getResources().getDisplayMetrics().density;
@@ -120,6 +127,15 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
         fullScreenSwitch = findViewById(R.id.fullScreen);
         fullScreenSwitch.setChecked(fullScreen);
         fullScreenSwitch.setOnCheckedChangeListener(this);
+
+        // Menu size spinner
+        Spinner menuSizeSpinner = findViewById(R.id.menuSizeSpinner);
+        ArrayAdapter<CharSequence> menuSizeAdapter = ArrayAdapter.createFromResource(
+                this, R.array.menu_size_options, android.R.layout.simple_spinner_item);
+        menuSizeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        menuSizeSpinner.setAdapter(menuSizeAdapter);
+        menuSizeSpinner.setSelection(menuSizeOption);
+        menuSizeSpinner.setOnItemSelectedListener(this);
 
         // Vibrate on danger switch
         vibrateDangerSwitch = findViewById(R.id.vibrateDanger);
@@ -157,6 +173,7 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
         intent.putExtra("keyboard_size", Math.round(keyboardSizePx));
         intent.putExtra("full_screen", fullScreen);
         intent.putExtra("vibrate_danger", vibrateDanger);
+        intent.putExtra("menu_size_percent", MENU_SIZE_PERCENT[menuSizeOption]);
         startActivity(intent);
     }
 
@@ -200,6 +217,9 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
         } else if (parent.getId() == R.id.extraKeyboardSpinner) {
             extraKeyboardOption = position;
             preferences.edit().putInt("extra_keyboard", position).apply();
+        } else if (parent.getId() == R.id.menuSizeSpinner) {
+            menuSizeOption = position;
+            preferences.edit().putInt("menu_size", position).apply();
         }
     }
 

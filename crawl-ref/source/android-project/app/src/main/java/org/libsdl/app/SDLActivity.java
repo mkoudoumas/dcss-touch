@@ -73,6 +73,8 @@ public class SDLActivity extends AppCompatActivity {
     protected static DCSSContinueBar mContinueBar;
     // Touch UI: button choice popup
     protected static DCSSChoicePopup mChoicePopup;
+    // Touch UI: "Menu size" setting in percent (100 = normal)
+    protected static int menuSizePercent = 100;
     protected static int keyboardOption;
     protected static int extraKeyboardOption;
     protected static int keyboardSize;
@@ -298,6 +300,7 @@ public class SDLActivity extends AppCompatActivity {
 
         // Touch UI: CONTINUE bar for --more-- pauses, on top of everything
         boolean vibrateDanger = intent.getBooleanExtra("vibrate_danger", true);
+        menuSizePercent = intent.getIntExtra("menu_size_percent", 100);
         mContinueBar = new DCSSContinueBar(this, vibrateDanger);
         mContinueBar.setListener(() -> sendGameInput("\r"));
         int barHeight = Math.round(72 * getResources().getDisplayMetrics().density);
@@ -917,6 +920,17 @@ public class SDLActivity extends AppCompatActivity {
         } else {
             nativeSendText(text);
         }
+    }
+
+    // Touch UI: called by the game (JNI). Minimum menu row height in device
+    // pixels: 56 dp (above Android's 48 dp minimum) times the Menu size.
+    public static int jniMenuRowPx() {
+        float density = Resources.getSystem().getDisplayMetrics().density;
+        return Math.round(56 * density * menuSizePercent / 100f);
+    }
+
+    public static int jniMenuSizePercent() {
+        return menuSizePercent;
     }
 
     // Touch UI: called by the game (JNI) to show / hide a choice popup
