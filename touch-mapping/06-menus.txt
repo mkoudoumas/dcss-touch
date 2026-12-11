@@ -111,6 +111,9 @@ C2  [fix] ITEM DESCRIPTION popup - describe.cc (describe_item_popup,
           remove, quaff, read, evoke, quiver, drop, get (pick up), inscribe,
           adjust (=), skill target, go to location
           -> ONE BUTTON PER ACTION (the item action menu)          MUST-DO
+             DECIDED 2026-12-11: the buttons go in the BOTTOM BAR, which
+             turns into Close + this item's actions while the description
+             is open (01-design-decisions.txt section 16)
           also: ! / ^ / v keys switch description pages -> tabs
 C3  [ok]  "WHICH ITEM?" lists (drink, read, equip, remove, evoke, throw:
           q r e c V w W T P R F) - item-use.cc UseItemMenu

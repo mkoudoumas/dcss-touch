@@ -216,6 +216,22 @@ Avoid typing where possible:
 swipe must NEVER count as "continue". (details -> 08)
 
 
+16. INVENTORY AND ITEM ACTIONS                                    (2026-12-11)
+-----------------------------------------------------------------------------
+INVENTORY button = the WHOLE inventory, one scrolling list grouped by item
+type with headings (weapons, missiles, armour, jewellery, wands, scrolls,
+potions, misc...). DCSS already sorts it this way.
+TAP AN ITEM -> its FULL DESCRIPTION (same text as today; several pages ->
+tabs). While it is open the BOTTOM BAR CHANGES into:
+  Close + the actions that fit THIS item, e.g. Wield / Unwield, Wear /
+  Take off, Put on / Remove, Drink, Read, Evoke, Quiver, Drop, Inscribe,
+  Change letter.
+Actions are NOT buttons inside the popup (changes 06-menus.txt C2).
+If an item has more actions than fit in the bar, the rare ones (Inscribe,
+Change letter...) go under a "More..." button.
+RULE (applies everywhere): the bottom bar always shows what you can do
+RIGHT NOW (same idea as the aiming bar and the CONTINUE bar).
+
 15. OPEN QUESTIONS (not decided yet)
 -----------------------------------------------------------------------------
   - Portrait only, or landscape too? (leaning portrait first)
