@@ -91,8 +91,11 @@ B. TOUCH RULES FOR ALL MENUS (proposal)
   N4  DRAG / FLING scrolls every list (shared fix in ui::Scroller).
   N5  Every menu header has: title, MODE button (if the screen has modes),
       SEARCH (if it supports it), "?" help, X close.
-  N6  Entries must be finger-sized (>= 48 dp rows). Today rows are sized
-      for a mouse - check every screen on a real phone.
+  N6  Entries must be finger-sized. Today rows are sized for a mouse -
+      check every screen on a real phone.
+      DECIDED 2026-12-11: rows >= 56 dp + gap, bigger text, whole row is
+      the touch area, "Menu size" setting; now MUST-DO
+      (01-design-decisions.txt section 17)
 
 
 =============================================================================

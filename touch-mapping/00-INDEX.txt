@@ -58,6 +58,8 @@ MAPPING COMPLETE (2026-12-10) - WHAT TO BUILD, IN ORDER
    c. Loading screen + goodbye screen ignore taps (G13, 09)
    d. Lists cannot be scrolled by dragging (G10, 06 N4)
    e. Item actions are only text -> buttons (G11, 06 C2)
+   f. Menu rows too small to hit with a finger -> big rows + bigger text
+      + "Menu size" setting (06 N6, 01 section 17)
    f. Text boxes: phone keyboard / number pad hook (07)
    g. Save when the app goes to the background (G5)
 2. ONE-LINE OPTION DEFAULTS for Android:
@@ -71,7 +73,7 @@ MAPPING COMPLETE (2026-12-10) - WHAT TO BUILD, IN ORDER
    navigation handling (01 section 11)
 4. THE REST: 15 raw prompts as popups (03 part B, building blocks 03 D),
    hold-to-confirm (G8), key names -> button icons in all text incl. the
-   tutorial (G4), finger-sized rows everywhere (06 N6), mode buttons in
+   tutorial (G4), mode buttons in
    menus (06), doll editor (06 D), our own keyboard (designed by the user)
 
 

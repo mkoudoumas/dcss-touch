@@ -254,7 +254,25 @@ FAVOURITE ITEMS (replaces the "quick slots" idea)               (2026-12-11)
     "+0 daggers").
     A greyed-out favourite can be removed with long press -> Favourite.
   - Favourites are saved WITH THE CHARACTER (each character has its own).
-  - Still to decide: how many favourites.
+  - NO LIMIT on favourites. It is up to the player to keep the list
+    useful (expected in practice: about 3-8).
+
+
+17. BIG, EASY TO HIT MENUS                                       (2026-12-11)
+-----------------------------------------------------------------------------
+Problem (from the user): reading is fine, but hitting the right line in
+a menu with a finger is hard - rows and text are sized for a mouse.
+DECIDED:
+  - EVERY menu row, list entry and button gets bigger: rows at least
+    56 dp high (above Android's 48 dp minimum) with a small gap between
+    rows, and bigger menu text to match.
+  - The whole row is the touch area, not just the text.
+  - All lists scroll by dragging a finger, with fling (already MUST-DO,
+    06-menus.txt N4), so bigger rows never cost us anything: the list
+    just gets longer.
+  - A "Menu size" setting (burger -> Game -> settings) lets the player
+    make menus even bigger or a bit smaller.
+  - This is moved UP to the must-do list (00-INDEX.txt build order 1).
 
 SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   - TAP a spell in the Spells list -> its DESCRIPTION; the bottom bar
