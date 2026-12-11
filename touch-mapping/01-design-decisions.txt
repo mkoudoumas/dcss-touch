@@ -309,6 +309,23 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   - LONG PRESS a spell in the favourite spells menu (safety) -> its
     DESCRIPTION with Cast / Favourite / Close.
 
+19. HOW THE TOUCH UI IS BUILT - "THE MIX"                        (2026-12-11)
+-----------------------------------------------------------------------------
+  - Things ON THE MAP or INSIDE THE GAME'S OWN MENUS are built in the
+    game's C++ code: aiming path, look highlight, which tile a tap hits,
+    bigger menu rows (section 17).
+  - Everything AROUND the game - CONTINUE bar, top bar, bottom bar,
+    burger menu, popups, long-press menus - is made of normal ANDROID
+    buttons laid over the game picture (same method as the existing
+    on-screen keyboard), styled to match the game's dark look.
+  - Reasons: real phone touch handling (tap vs swipe, safety delays,
+    vibration, ripple, phone font size), and less clash with future
+    DCSS updates.
+  - Bridge: the game calls Android through syscalls.cc (jni_* functions
+    -> static methods in SDLActivity.java); Android sends keys back to the
+    game (SDLActivity.onNativeKeyDown / onNativeKeyUp).
+  - First piece built this way: the CONTINUE bar (DCSSContinueBar.java).
+
 15. OPEN QUESTIONS (not decided yet)
 -----------------------------------------------------------------------------
   - Portrait only, or landscape too? (leaning portrait first)
