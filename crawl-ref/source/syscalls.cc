@@ -34,6 +34,7 @@
 #include <android/asset_manager.h>
 #include <android/asset_manager_jni.h>
 #include <jni.h>
+#include <SDL.h>
 
 extern "C"
 {
@@ -79,6 +80,82 @@ bool jni_keyboard_control(int action)
     jboolean shown = env->CallStaticBooleanMethod(sdlClass, mid, action);
 
     return shown;
+}
+
+// Touch UI: Android sends text to the game as if it was typed (used by the
+// popup buttons). SDL_PushEvent is safe to call from the Android UI thread.
+extern "C" JNIEXPORT void JNICALL
+Java_org_libsdl_app_SDLActivity_nativeSendText(
+    JNIEnv* env, jclass /*thiz*/, jstring text)
+{
+    const char *utf = env->GetStringUTFChars(text, nullptr);
+    if (!utf)
+        return;
+    SDL_Event ev;
+    SDL_zero(ev);
+    ev.type = SDL_TEXTINPUT;
+    strncpy(ev.text.text, utf, sizeof(ev.text.text) - 1);
+    env->ReleaseStringUTFChars(text, utf);
+    SDL_PushEvent(&ev);
+}
+
+static jobjectArray _jni_string_array(JNIEnv *env,
+                                      const std::vector<std::string> &strs)
+{
+    jclass strClass = env->FindClass("java/lang/String");
+    jobjectArray arr = env->NewObjectArray(strs.size(), strClass, nullptr);
+    for (size_t i = 0; i < strs.size(); ++i)
+    {
+        jstring js = env->NewStringUTF(strs[i].c_str());
+        env->SetObjectArrayElement(arr, i, js);
+        env->DeleteLocalRef(js);
+    }
+    env->DeleteLocalRef(strClass);
+    return arr;
+}
+
+void jni_choice_popup_show(const std::string &title,
+                           const std::vector<std::string> &labels,
+                           const std::vector<std::string> &sends,
+                           const std::string &cancel_label,
+                           const std::string &cancel_send)
+{
+    JNIEnv *env = Android_JNI_GetEnv();
+    jclass sdlClass = env->FindClass("org/libsdl/app/SDLActivity");
+    if (!sdlClass)
+        return;
+    jmethodID mid = env->GetStaticMethodID(sdlClass, "jniChoicePopupShow",
+        "(Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;"
+        "Ljava/lang/String;Ljava/lang/String;)V");
+    if (mid)
+    {
+        jstring jtitle = env->NewStringUTF(title.c_str());
+        jobjectArray jlabels = _jni_string_array(env, labels);
+        jobjectArray jsends = _jni_string_array(env, sends);
+        jstring jcancel = env->NewStringUTF(cancel_label.c_str());
+        jstring jcancel_send = env->NewStringUTF(cancel_send.c_str());
+        env->CallStaticVoidMethod(sdlClass, mid, jtitle, jlabels, jsends,
+                                  jcancel, jcancel_send);
+        env->DeleteLocalRef(jtitle);
+        env->DeleteLocalRef(jlabels);
+        env->DeleteLocalRef(jsends);
+        env->DeleteLocalRef(jcancel);
+        env->DeleteLocalRef(jcancel_send);
+    }
+    env->DeleteLocalRef(sdlClass);
+}
+
+void jni_choice_popup_hide()
+{
+    JNIEnv *env = Android_JNI_GetEnv();
+    jclass sdlClass = env->FindClass("org/libsdl/app/SDLActivity");
+    if (!sdlClass)
+        return;
+    jmethodID mid = env->GetStaticMethodID(sdlClass, "jniChoicePopupHide",
+                                           "()V");
+    if (mid)
+        env->CallStaticVoidMethod(sdlClass, mid);
+    env->DeleteLocalRef(sdlClass);
 }
 
 // Touch UI: tell Android that a --more-- pause started (waiting = true) or

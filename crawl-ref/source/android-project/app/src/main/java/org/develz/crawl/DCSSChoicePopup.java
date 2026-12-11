@@ -1,0 +1,188 @@
+package org.develz.crawl;
+
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.SystemClock;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+/*
+ * Touch UI: button choice popup (touch-mapping/03-prompts.txt part D,
+ * building block 1). Used for prompts that wait for one key, e.g. the
+ * level-up stat choice and Nemelex card choice.
+ *
+ *  - Darkens the whole screen; taps outside the popup do nothing.
+ *  - Buttons ignore taps for READY_DELAY_MS after the popup appears, and a
+ *    touch only counts if the finger went down after that, so a player who
+ *    is tapping fast in a fight cannot pick something by accident.
+ *  - It stays up until the game hides it, so a wrong key can never leave
+ *    the player without buttons.
+ */
+public class DCSSChoicePopup extends FrameLayout {
+
+    public interface Sender {
+        void send(String text);
+    }
+
+    private static final long READY_DELAY_MS = 500;
+    private static final long REPEAT_GUARD_MS = 400;
+
+    private static final int COLOR_PANEL = Color.parseColor("#171717");
+    private static final int COLOR_BUTTON = Color.parseColor("#268868");
+    private static final int COLOR_CANCEL = Color.parseColor("#404040");
+
+    private final Sender sender;
+    private final LinearLayout panel;
+    private final TextView titleView;
+    private final LinearLayout buttons;
+    private long readyAt = 0;
+    private long lastSendAt = 0;
+    private String cancelSend = null;
+
+    public DCSSChoicePopup(Context context, Sender sender) {
+        super(context);
+        this.sender = sender;
+        setBackgroundColor(Color.argb(170, 0, 0, 0));
+        setClickable(true); // swallow taps outside the panel
+        setVisibility(View.GONE);
+
+        panel = new LinearLayout(context);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(16);
+        panel.setPadding(pad, pad, pad, pad);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(COLOR_PANEL);
+        bg.setCornerRadius(dp(12));
+        bg.setStroke(dp(1), Color.parseColor("#404040"));
+        panel.setBackground(bg);
+        panel.setClickable(true);
+
+        titleView = new TextView(context);
+        titleView.setTextColor(Color.WHITE);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        titleView.setGravity(Gravity.CENTER);
+        titleView.setPadding(0, 0, 0, dp(12));
+        panel.addView(titleView);
+
+        buttons = new LinearLayout(context);
+        buttons.setOrientation(LinearLayout.VERTICAL);
+        ScrollView scroll = new ScrollView(context);
+        scroll.addView(buttons);
+        panel.addView(scroll);
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        lp.setMargins(dp(20), dp(20), dp(20), dp(20));
+        addView(panel, lp);
+    }
+
+    /** Show the popup. Must be called on the UI thread. */
+    public void showPopup(String title, String[] labels, String[] sends,
+                          String cancelLabel, String cancelSend) {
+        titleView.setText(title);
+        titleView.setVisibility(title.isEmpty() ? View.GONE : View.VISIBLE);
+        buttons.removeAllViews();
+        for (int i = 0; i < labels.length && i < sends.length; i++)
+            buttons.addView(makeButton(labels[i], sends[i], COLOR_BUTTON));
+        if (cancelLabel != null && !cancelLabel.isEmpty()) {
+            this.cancelSend = cancelSend;
+            buttons.addView(makeButton(cancelLabel, cancelSend, COLOR_CANCEL));
+        } else {
+            this.cancelSend = null;
+        }
+        readyAt = SystemClock.uptimeMillis() + READY_DELAY_MS;
+        lastSendAt = 0;
+        setVisibility(View.VISIBLE);
+        bringToFront();
+        // Fade the buttons in while they are not ready yet
+        buttons.setAlpha(0.4f);
+        buttons.animate().alpha(1f).setDuration(READY_DELAY_MS).start();
+    }
+
+    /** Hide the popup. Must be called on the UI thread. */
+    public void hidePopup() {
+        buttons.animate().cancel();
+        setVisibility(View.GONE);
+        buttons.removeAllViews();
+        cancelSend = null;
+    }
+
+    public boolean isOpen() {
+        return getVisibility() == View.VISIBLE;
+    }
+
+    /** Back gesture: cancel if the popup has a Cancel button. */
+    public void onBack() {
+        if (cancelSend != null)
+            trySend(cancelSend, this);
+    }
+
+    private boolean isReady() {
+        return isOpen() && SystemClock.uptimeMillis() >= readyAt;
+    }
+
+    private void trySend(String text, View v) {
+        long now = SystemClock.uptimeMillis();
+        if (!isReady() || now - lastSendAt < REPEAT_GUARD_MS)
+            return;
+        lastSendAt = now;
+        v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        sender.send(text);
+    }
+
+    private TextView makeButton(String label, String send, int color) {
+        TextView b = new TextView(getContext());
+        b.setText(label);
+        b.setTextColor(Color.WHITE);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(dp(56));
+        b.setPadding(dp(12), dp(8), dp(12), dp(8));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(dp(8));
+        b.setBackground(bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(6), 0, dp(6));
+        b.setLayoutParams(lp);
+        final boolean[] armed = {false};
+        b.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    armed[0] = isReady();
+                    v.setAlpha(armed[0] ? 0.7f : 1f);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    v.setAlpha(1f);
+                    boolean inside = event.getX() >= 0 && event.getX() <= v.getWidth()
+                            && event.getY() >= 0 && event.getY() <= v.getHeight();
+                    if (armed[0] && inside)
+                        trySend(send, v);
+                    armed[0] = false;
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    v.setAlpha(1f);
+                    armed[0] = false;
+                    return true;
+                default:
+                    return true;
+            }
+        });
+        return b;
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+}

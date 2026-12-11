@@ -42,6 +42,9 @@
 #include "mon-project.h"
 #include "mon-util.h"
 #include "mutation.h"
+#ifdef __ANDROID__
+#include "syscalls.h"
+#endif
 #include "notes.h"
 #include "output.h"
 #include "prompt.h"
@@ -966,6 +969,12 @@ bool draw_three()
 
     int selected = -1;
     bool need_prompt_redraw = true;
+#ifdef __ANDROID__
+    // Touch UI (03-prompts P2): one button per card + "Describe the cards".
+    // No Cancel (the game does not allow one). Hidden while the card
+    // descriptions are shown.
+    unique_ptr<touch_choice_popup> popup;
+#endif
     while (true)
     {
         if (need_prompt_redraw)
@@ -977,6 +986,20 @@ bool draw_three()
                     << msg::nocap << (static_cast<char>(i + 'a')) << " - "
                     << card_name((card_type)draws[i].get_int()) << endl;
             }
+#ifdef __ANDROID__
+            vector<string> labels, sends;
+            for (int i = 0; i < draws.size(); ++i)
+            {
+                labels.push_back(uppercase_first(
+                    card_name((card_type)draws[i].get_int())));
+                sends.push_back(string(1, static_cast<char>(i + 'a')));
+            }
+            labels.push_back("Describe the cards");
+            sends.push_back("?");
+            popup.reset();
+            popup = make_unique<touch_choice_popup>(
+                "You draw... choose one card", labels, sends);
+#endif
             need_prompt_redraw = false;
         }
         const int keyin = toalower(get_ch());
@@ -986,6 +1009,9 @@ bool draw_three()
 
         if (keyin == '?')
         {
+#ifdef __ANDROID__
+            popup.reset();
+#endif
             _describe_cards(draws);
             redraw_screen();
             update_screen();

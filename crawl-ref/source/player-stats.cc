@@ -22,6 +22,9 @@
 #include "stat-type.h"
 #include "state.h"
 #include "stringutil.h"
+#ifdef __ANDROID__
+#include "syscalls.h"
+#endif
 #include "tag-version.h"
 #include "transform.h"
 
@@ -97,6 +100,22 @@ bool attribute_increase()
         ? "Increase (S)trength, (I)ntelligence, or (D)exterity? "
         : "Increase (s)trength, (i)ntelligence, or (d)exterity? ");
     mouse_control mc(MOUSE_MODE_PROMPT);
+
+#ifdef __ANDROID__
+    // Touch UI (03-prompts P1): three big buttons, no Cancel (the game does
+    // not allow one). Each button sends the capital letter.
+    const vector<string> stat_labels =
+    {
+        make_stringf("Strength   %d \u2192 %d", innate_stat(STAT_STR),
+                     innate_stat(STAT_STR) + statgain),
+        make_stringf("Intelligence   %d \u2192 %d", innate_stat(STAT_INT),
+                     innate_stat(STAT_INT) + statgain),
+        make_stringf("Dexterity   %d \u2192 %d", innate_stat(STAT_DEX),
+                     innate_stat(STAT_DEX) + statgain),
+    };
+    touch_choice_popup popup(stat_gain_message + "\nChoose one:",
+                             stat_labels, { "S", "I", "D" });
+#endif
 
     bool tried_lua = false;
     int keyin;
