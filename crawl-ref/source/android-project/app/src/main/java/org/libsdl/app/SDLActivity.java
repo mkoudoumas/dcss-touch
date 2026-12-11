@@ -33,6 +33,7 @@ import androidx.appcompat.app.AppCompatActivity;
 // CRAWL HACK: Custom keyboard
 import org.develz.crawl.DCSSChoicePopup;
 import org.develz.crawl.DCSSContinueBar;
+import org.develz.crawl.DCSSPlayScreen;
 import org.develz.crawl.DCSSTextEntryBar;
 import org.develz.crawl.DCSSKeyboard;
 import org.develz.crawl.DCSSKeyboardExtra;
@@ -75,6 +76,8 @@ public class SDLActivity extends AppCompatActivity {
     // Touch UI: button choice popup
     protected static DCSSChoicePopup mChoicePopup;
     protected static DCSSTextEntryBar mTextEntryBar;
+    protected static DCSSPlayScreen mPlayScreen;
+    protected static DCSSChoicePopup mMenuPopup;
     // Touch UI: "Menu size" setting in percent (100 = normal)
     protected static int menuSizePercent = 100;
     protected static int keyboardOption;
@@ -159,6 +162,8 @@ public class SDLActivity extends AppCompatActivity {
         mContinueBar = null;
         mChoicePopup = null;
         mTextEntryBar = null;
+        mPlayScreen = null;
+        mMenuPopup = null;
         keyboardOption = 0;
         extraKeyboardOption = 0;
         keyboardSize = 0;
@@ -313,6 +318,33 @@ public class SDLActivity extends AppCompatActivity {
         mContinueBar.setLayoutParams(barLParams);
         mLayout.addView(mContinueBar);
 
+        // Touch UI part 3: the play screen (top bar, map swipes, bottom bar).
+        // Added first so every popup / bar below is drawn on top of it.
+        mPlayScreen = new DCSSPlayScreen(this, new DCSSPlayScreen.Host() {
+            @Override
+            public void send(String text) {
+                sendGameInput(text);
+            }
+
+            @Override
+            public void openMenu() {
+                showBurgerMenu();
+            }
+        });
+        mPlayScreen.setLayoutParams(new RelativeLayout.LayoutParams(
+                RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
+        mLayout.addView(mPlayScreen);
+
+        // Touch UI: the burger menu. "\u0001" = just close it.
+        mMenuPopup = new DCSSChoicePopup(this, text -> {
+            mMenuPopup.hidePopup();
+            if (!text.startsWith("\u0001"))
+                sendGameInput(text);
+        });
+        mMenuPopup.setLayoutParams(new RelativeLayout.LayoutParams(
+                RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
+        mLayout.addView(mMenuPopup);
+
         // Touch UI: button choice popup, covers the whole screen when open
         mChoicePopup = new DCSSChoicePopup(this, SDLActivity::sendGameInput);
         mChoicePopup.setLayoutParams(new RelativeLayout.LayoutParams(
@@ -394,9 +426,17 @@ public class SDLActivity extends AppCompatActivity {
         // CRAWL HACK: Full screen
         // Once UI flags have been cleared (for example, by navigating away from the activity),
         // your app needs to reset them if you want to hide the bars again
+        // Touch UI (01-design-decisions section 11): immersive full screen,
+        // so a swipe from the bottom edge only shows the system bars and
+        // cannot go home by accident while playing.
         if (fullScreen) {
             View decorView = getWindow().getDecorView();
-            int uiOptions = View.SYSTEM_UI_FLAG_FULLSCREEN;
+            int uiOptions = View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
             decorView.setSystemUiVisibility(uiOptions);
         }
 
@@ -468,6 +508,13 @@ public class SDLActivity extends AppCompatActivity {
         int keyCode = event.getKeyCode();
 
         // CRAWL HACK: Remap hardware keys
+        // Touch UI: back closes the burger menu
+        if (keyCode == KeyEvent.KEYCODE_BACK && mMenuPopup != null
+                && mMenuPopup.isOpen()) {
+            if (event.getAction() == KeyEvent.ACTION_UP)
+                mMenuPopup.onBack();
+            return true;
+        }
         // Touch UI: with a choice popup open, back = its Cancel button (if
         // it has one), otherwise nothing.
         if (keyCode == KeyEvent.KEYCODE_BACK && mChoicePopup != null
@@ -954,6 +1001,63 @@ public class SDLActivity extends AppCompatActivity {
 
     public static int jniMenuSizePercent() {
         return menuSizePercent;
+    }
+
+    // Touch UI part 3: called by the game (JNI, game thread). Height of the
+    // top / bottom bar in pixels; the game leaves that much room.
+    public static int jniTouchBarPx(boolean top) {
+        if (mSingleton == null || mPlayScreen == null)
+            return 0;
+        return DCSSPlayScreen.barPx(mSingleton, top);
+    }
+
+    // Touch UI part 3: where the game put the map and the log strip.
+    public static void jniTouchLayout(int mapTop, int mapBottom, int msgTop, int msgBottom) {
+        if (mSingleton == null)
+            return;
+        mSingleton.runOnUiThread(() -> {
+            if (mPlayScreen != null)
+                mPlayScreen.setGameLayout(mapTop, mapBottom, msgTop, msgBottom);
+        });
+    }
+
+    // Touch UI part 3: the game shows the plain map (true) or a menu /
+    // nothing to play (false).
+    public static void jniPlayScreen(boolean active) {
+        if (mSingleton == null)
+            return;
+        mSingleton.runOnUiThread(() -> {
+            if (mPlayScreen != null)
+                mPlayScreen.setActive(active);
+            if (!active && mMenuPopup != null && mMenuPopup.isOpen())
+                mMenuPopup.hidePopup();
+        });
+    }
+
+    // Touch UI part 3: new numbers for the top bar.
+    public static void jniStats(String stats) {
+        if (mSingleton == null)
+            return;
+        mSingleton.runOnUiThread(() -> {
+            if (mPlayScreen != null)
+                mPlayScreen.setStats(stats);
+        });
+    }
+
+    // Touch UI part 3: the burger menu (01-design-decisions section 3):
+    // free things that do not take a turn. Sends the game's own keys.
+    static void showBurgerMenu() {
+        if (mMenuPopup == null)
+            return;
+        String[] labels = {
+            "Character overview", "Skills", "Abilities & mutations",
+            "Religion", "Message history", "Dungeon overview",
+            "Known items", "Help", "Game menu (save, quit, options)"
+        };
+        String[] sends = {
+            "%", "m", "A", "^", "\u0010", "\u000f", "\\", "?", "~"
+        };
+        mMenuPopup.showPopup("Menu", labels, sends, "Close", "\u0001", false);
     }
 
     // Touch UI: called by the game (JNI) while it reads typed text.

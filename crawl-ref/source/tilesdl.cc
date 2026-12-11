@@ -864,6 +864,65 @@ void TilesFramework::do_layout()
                 m_region_tile->grid_height_to_pixels(
                             max(Options.view_max_height, ENV_SHOW_DIAMETER));
 
+#ifdef __ANDROID__
+    // Touch UI part 3 (01-design-decisions section 2): top to bottom
+    //   [Android top bar] map [TOUCH_MSG_LINES message lines] [bottom bar]
+    // The old side panel (stats + tabs) is replaced by the Android bars. The
+    // game still draws into it, so it keeps its normal size, just off
+    // screen (a zero size would make the stat drawing fail).
+    if (true)
+    {
+        const int TOUCH_MSG_LINES = 4;
+        const int bar_top =
+            display_density.device_to_logical(jni_touch_bar_px(true));
+        const int bar_bottom =
+            display_density.device_to_logical(jni_touch_bar_px(false));
+        const int offscreen = m_windowsz.x * 4;
+
+        // old side panel sizes, as in the small layout below
+        m_region_tab->set_small_layout(true, m_windowsz);
+        m_region_tab->resize_to_fit(m_windowsz.x, m_windowsz.y);
+        sidebar_pw = m_region_tab->grid_width_to_pixels(m_region_tab->ox) / 32
+                        + m_region_stat->font().max_width(9);
+        m_stat_x_divider = m_windowsz.x - sidebar_pw;
+
+        const int msg_h = m_region_msg->grid_height_to_pixels(TOUCH_MSG_LINES);
+        const int tile_iw = m_windowsz.x;
+        const int tile_ih = max(m_region_tile->dy * 3,
+                                m_windowsz.y - bar_top - bar_bottom - msg_h);
+        const int tile_ow = round_up_to_multiple(tile_iw, m_region_tile->dx*2)
+                            + m_region_tile->dx;
+        const int tile_oh = round_up_to_multiple(tile_ih, m_region_tile->dy*2)
+                            + m_region_tile->dy;
+        m_region_tile->resize_to_fit(tile_ow, tile_oh);
+        m_region_tile->place(-(tile_ow - tile_iw)/2,
+                             bar_top - (tile_oh - tile_ih)/2, 0);
+        m_region_tile->tile_iw = tile_iw;
+        m_region_tile->tile_ih = tile_ih;
+
+        VColour overlay_col = Options.tile_overlay_col;
+        m_region_msg->set_overlay(false, overlay_col);
+        m_region_msg->resize_to_fit(m_windowsz.x, msg_h);
+        m_region_msg->place(0, bar_top + tile_ih, 0);
+
+        m_stat_col = m_stat_x_divider;
+        m_region_tab->resize_to_fit(m_stat_x_divider + m_region_tab->ox*2,
+                                    m_windowsz.y - m_tab_margin);
+        m_region_tab->place(offscreen, 0);
+        m_region_stat->resize_to_fit(sidebar_pw, m_windowsz.y);
+        m_region_stat->place(offscreen, 0, 0);
+        m_region_stat->resize(m_region_stat->mx, min_stat_height);
+        layout_statcol();
+        m_region_stat->place(offscreen, 0, 0);
+
+        touch_report_layout(
+            display_density.logical_to_device(bar_top),
+            display_density.logical_to_device(bar_top + tile_ih),
+            display_density.logical_to_device(m_region_msg->sy),
+            display_density.logical_to_device(m_region_msg->ey));
+    }
+    else
+#endif
     if (use_small_layout)
     {
         //   * dungeon view, on left, is full height of screen and square
@@ -911,6 +970,7 @@ void TilesFramework::do_layout()
         m_stat_x_divider = m_windowsz.x - sidebar_pw - map_stat_margin;
     }
 
+#ifndef __ANDROID__
     // Then, the optimal situation without the overlay - we can fit both
     // Options.view_max_height and at least Options.msg_min_height in the space.
 
@@ -1003,6 +1063,7 @@ void TilesFramework::do_layout()
     m_region_stat->resize(m_region_stat->mx, min_stat_height);
 
     layout_statcol();
+#endif
 
     m_region_crt->place(0, 0, 0);
     m_region_crt->resize_to_fit(m_windowsz.x, m_windowsz.y);
@@ -1024,10 +1085,18 @@ void TilesFramework::do_layout()
     crawl_view.hudsz.x = m_region_stat->mx;
     crawl_view.hudsz.y = m_region_stat->my;
     crawl_view.init_view();
+#ifdef __ANDROID__
+    touch_update_play_screen(); // map mode on / off goes through here
+#endif
 }
 
 bool TilesFramework::is_using_small_layout()
 {
+#ifdef __ANDROID__
+    // Touch UI part 3: the old side panel is always off screen; keep it in
+    // its compact form so nothing of it is placed on the map.
+    return true;
+#endif
     if (Options.tile_use_small_layout == maybe_bool::maybe
         && m_stat_font && m_msg_font)
     {

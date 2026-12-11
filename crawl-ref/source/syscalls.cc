@@ -30,8 +30,14 @@
 #ifdef __ANDROID__
 #define HAVE_STAT
 #include "delay.h"
+#include "output.h"
 #include "player.h"
+#include "skills.h"
 #include "state.h"
+#include "status.h"
+#include "stringutil.h"
+#include "tilesdl.h"
+#include "ui.h"
 #include <errno.h>
 #include <android/asset_manager.h>
 #include <android/asset_manager_jni.h>
@@ -222,6 +228,110 @@ void jni_choice_popup_hide()
     if (mid)
         env->CallStaticVoidMethod(sdlClass, mid);
     env->DeleteLocalRef(sdlClass);
+}
+
+// Touch UI part 3: the play screen (see syscalls.h).
+static jclass _sdl_class(JNIEnv *env)
+{
+    return env->FindClass("org/libsdl/app/SDLActivity");
+}
+
+int jni_touch_bar_px(bool top)
+{
+    JNIEnv *env = Android_JNI_GetEnv();
+    jclass cls = _sdl_class(env);
+    if (!cls)
+        return 0;
+    jint px = 0;
+    jmethodID mid = env->GetStaticMethodID(cls, "jniTouchBarPx", "(Z)I");
+    if (mid)
+        px = env->CallStaticIntMethod(cls, mid, (jboolean) top);
+    env->DeleteLocalRef(cls);
+    return max(0, (int) px);
+}
+
+void touch_report_layout(int map_top, int map_bottom, int msg_top,
+                         int msg_bottom)
+{
+    JNIEnv *env = Android_JNI_GetEnv();
+    jclass cls = _sdl_class(env);
+    if (!cls)
+        return;
+    jmethodID mid = env->GetStaticMethodID(cls, "jniTouchLayout", "(IIII)V");
+    if (mid)
+        env->CallStaticVoidMethod(cls, mid, map_top, map_bottom, msg_top,
+                                  msg_bottom);
+    env->DeleteLocalRef(cls);
+}
+
+void touch_update_play_screen()
+{
+    static int shown = -1;
+    const bool active = crawl_state.need_save
+                        && !crawl_state.updating_scores
+                        && !crawl_state.saving_game
+                        && !ui::has_layout()
+                        && !tiles.get_map_display();
+    if ((int) active == shown)
+        return;
+    shown = active;
+
+    JNIEnv *env = Android_JNI_GetEnv();
+    jclass cls = _sdl_class(env);
+    if (!cls)
+        return;
+    jmethodID mid = env->GetStaticMethodID(cls, "jniPlayScreen", "(Z)V");
+    if (mid)
+        env->CallStaticVoidMethod(cls, mid, (jboolean) active);
+    env->DeleteLocalRef(cls);
+}
+
+// Stats for the top bar, one field per line:
+//   hp, hp max, mp, mp max (0 = no MP bar), XL, % to next XL (-1 = max),
+//   AC, EV, SH, Str, Int, Dex, place, gold, then one line per status light:
+//   "<colour 0-15> <text>".
+void touch_push_stats()
+{
+    if (!crawl_state.need_save || !you.on_current_level)
+        return;
+    const bool no_mp = you.has_mutation(MUT_HP_CASTING);
+    string s = make_stringf("%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n%d\n",
+        you.hp, you.hp_max,
+        no_mp ? 0 : you.magic_points, no_mp ? 0 : you.max_magic_points,
+        you.experience_level,
+        you.experience_level >= you.get_max_xl() ? -1 : get_exp_progress(),
+        you.armour_class_scaled(1), you.evasion_scaled(1),
+        player_displayed_shield_class(),
+        you.stat(STAT_STR, false), you.stat(STAT_INT, false),
+        you.stat(STAT_DEX, false));
+    s += level_id::current().describe() + "\n";
+    s += make_stringf("%d", you.gold);
+    for (status_iterator si; si; ++si)
+    {
+        status_info inf;
+        if (fill_status_info(*si, inf) && !inf.light_text.empty())
+            s += make_stringf("\n%d %s", (int) inf.light_colour,
+                              inf.light_text.c_str());
+    }
+
+    static string last;
+    if (s == last)
+        return;
+    last = s;
+
+    JNIEnv *env = Android_JNI_GetEnv();
+    jclass cls = _sdl_class(env);
+    if (!cls)
+        return;
+    jmethodID mid = env->GetStaticMethodID(cls, "jniStats",
+                                           "(Ljava/lang/String;)V");
+    if (mid)
+    {
+        jstring js = env->NewStringUTF(s.c_str());
+        env->CallStaticVoidMethod(cls, mid, js);
+        env->DeleteLocalRef(js);
+    }
+    env->DeleteLocalRef(cls);
 }
 
 // Touch UI: text entry (see syscalls.h). Tells Android which input to show:

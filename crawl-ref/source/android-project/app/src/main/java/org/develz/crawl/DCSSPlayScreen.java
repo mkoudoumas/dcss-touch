@@ -1,0 +1,477 @@
+package org.develz.crawl;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/*
+ * Touch UI part 3: the play screen (touch-mapping/01-design-decisions.txt
+ * sections 1, 2, 5 G1, 8, 10, 18). Laid over the game picture, only while
+ * the game shows the plain map (the game says when: jniPlayScreen).
+ *
+ *   TOP BAR    : HP / MP / XP bars, stat line, place + gold, status effects,
+ *                Look, Map and burger (menu) buttons.
+ *   MAP        : swipe = move one step (8 directions, 45 degree slices),
+ *                an arrow shows the direction while the finger is down,
+ *                sliding back to the start cancels. Tap = nothing yet
+ *                (select a tile comes later), never an action.
+ *   LOG STRIP  : tap = message history (Ctrl-P).
+ *   BOTTOM BAR : Inventory, Spells, Abilities, Fire, Explore, Fight, Wait.
+ *
+ * The game leaves room for the bars (it asks their height through
+ * SDLActivity.jniTouchBarPx) and reports where it put the map and the log
+ * (setGameLayout).
+ */
+public class DCSSPlayScreen extends FrameLayout {
+
+    public interface Host {
+        /** Type text into the game, see SDLActivity.sendGameInput. */
+        void send(String text);
+        /** Open the burger menu. */
+        void openMenu();
+    }
+
+    public static final int TOP_BAR_DP = 104;
+    public static final int BOTTOM_BAR_DP = 64;
+
+    private static final int SWIPE_MIN_DP = 28;
+    private static final int COLOR_BAR = Color.parseColor("#141414");
+    private static final int COLOR_BUTTON = Color.parseColor("#242424");
+
+    // DCSS colour numbers 0-15 (BLACK ... WHITE) for status effects
+    private static final int[] DCSS_COLOURS = {
+        Color.parseColor("#000000"), Color.parseColor("#3c5adc"),
+        Color.parseColor("#3cb43c"), Color.parseColor("#2aa8a8"),
+        Color.parseColor("#c83232"), Color.parseColor("#a040c0"),
+        Color.parseColor("#b07030"), Color.parseColor("#bbbbbb"),
+        Color.parseColor("#777777"), Color.parseColor("#6f8cff"),
+        Color.parseColor("#6ee06e"), Color.parseColor("#5ee6e6"),
+        Color.parseColor("#ff6060"), Color.parseColor("#e070ff"),
+        Color.parseColor("#ffe050"), Color.parseColor("#ffffff"),
+    };
+
+    private final Host host;
+    private final LinearLayout topBar;
+    private final LinearLayout bottomBar;
+    private final StatBar hpBar;
+    private final StatBar mpBar;
+    private final StatBar xpBar;
+    private final TextView statLine;
+    private final TextView statusLine;
+
+    // where the game put things, in pixels of this view
+    private int mapTop = -1, mapBottom = -1, msgTop = -1, msgBottom = -1;
+
+    // swipe state
+    private boolean tracking = false;
+    private float downX, downY, curX, curY;
+    private int swipeDir = -1;
+    private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path arrowPath = new Path();
+
+    public DCSSPlayScreen(Context context, Host host) {
+        super(context);
+        this.host = host;
+        setWillNotDraw(false);
+        setVisibility(View.GONE);
+        arrowPaint.setColor(Color.argb(200, 255, 255, 255));
+        arrowPaint.setStrokeWidth(dp(6));
+        arrowPaint.setStrokeCap(Paint.Cap.ROUND);
+        arrowPaint.setStyle(Paint.Style.STROKE);
+
+        // ---- top bar ----
+        topBar = new LinearLayout(context);
+        topBar.setOrientation(LinearLayout.VERTICAL);
+        topBar.setBackgroundColor(COLOR_BAR);
+        topBar.setPadding(dp(6), dp(4), dp(6), dp(4));
+        topBar.setClickable(true);
+
+        LinearLayout row1 = new LinearLayout(context);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        row1.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout bars = new LinearLayout(context);
+        bars.setOrientation(LinearLayout.VERTICAL);
+        hpBar = new StatBar(context, Color.parseColor("#2fa84f"), "HP");
+        mpBar = new StatBar(context, Color.parseColor("#3a6fd8"), "MP");
+        xpBar = new StatBar(context, Color.parseColor("#c8a23a"), "XL");
+        bars.addView(hpBar, barParams());
+        bars.addView(mpBar, barParams());
+        bars.addView(xpBar, barParams());
+        row1.addView(bars, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        row1.addView(topButton(R.drawable.dcss_cmd_look, "Look", v -> send("x")));
+        row1.addView(topButton(R.drawable.dcss_cmd_display_map, "Map", v -> send("X")));
+        row1.addView(topButton(0, "☰", v -> host.openMenu()));
+        topBar.addView(row1);
+
+        statLine = new TextView(context);
+        statLine.setTextColor(Color.parseColor("#dddddd"));
+        statLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        statLine.setTypeface(Typeface.MONOSPACE);
+        statLine.setSingleLine(true);
+        statLine.setEllipsize(TextUtils.TruncateAt.END);
+        topBar.addView(statLine);
+
+        statusLine = new TextView(context);
+        statusLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        statusLine.setTypeface(Typeface.DEFAULT_BOLD);
+        statusLine.setSingleLine(true);
+        statusLine.setEllipsize(TextUtils.TruncateAt.END);
+        topBar.addView(statusLine);
+
+        addView(topBar, new FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, dp(TOP_BAR_DP), Gravity.TOP));
+
+        // ---- bottom bar ----
+        bottomBar = new LinearLayout(context);
+        bottomBar.setOrientation(LinearLayout.HORIZONTAL);
+        bottomBar.setBackgroundColor(COLOR_BAR);
+        bottomBar.setPadding(dp(2), dp(3), dp(2), dp(3));
+        bottomBar.setClickable(true);
+        bottomBar.addView(bottomButton(R.drawable.dcss_cmd_inventory, "Items", "i", null));
+        bottomBar.addView(bottomButton(R.drawable.dcss_cmd_cast_spell, "Spells", "z", null));
+        bottomBar.addView(bottomButton(R.drawable.dcss_cmd_ability, "Abilities", "a", null));
+        // Fire: tap = fire the quivered item, long press = choose what to fire
+        bottomBar.addView(bottomButton(R.drawable.dcss_cmd_fire, "Fire", "f", "Q"));
+        bottomBar.addView(bottomButton(R.drawable.dcss_cmd_explore, "Explore", "o", null));
+        bottomBar.addView(bottomButton(R.drawable.dcss_cmd_autofight, "Fight", "\t", null));
+        bottomBar.addView(bottomButton(R.drawable.dcss_cmd_waiting, "Wait", "s", null));
+        addView(bottomBar, new FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, dp(BOTTOM_BAR_DP), Gravity.BOTTOM));
+    }
+
+    /** Height of a bar in pixels (what the game leaves free). */
+    public static int barPx(Context context, boolean top) {
+        float density = context.getResources().getDisplayMetrics().density;
+        return Math.round((top ? TOP_BAR_DP : BOTTOM_BAR_DP) * density);
+    }
+
+    /** Where the game put the map and the log, in screen pixels. */
+    public void setGameLayout(int mapTop, int mapBottom, int msgTop, int msgBottom) {
+        this.mapTop = mapTop;
+        this.mapBottom = mapBottom;
+        this.msgTop = msgTop;
+        this.msgBottom = msgBottom;
+        updateGestureExclusion();
+    }
+
+    /** Show / hide the whole play screen. Must be called on the UI thread. */
+    public void setActive(boolean active) {
+        if (!active)
+            cancelSwipe();
+        setVisibility(active ? View.VISIBLE : View.GONE);
+    }
+
+    /** New stats from the game (see touch_push_stats in syscalls.cc). */
+    public void setStats(String stats) {
+        String[] f = stats.split("\n", -1);
+        if (f.length < 14)
+            return;
+        int hp = num(f[0]), hpMax = num(f[1]), mp = num(f[2]), mpMax = num(f[3]);
+        int xl = num(f[4]), xp = num(f[5]);
+        hpBar.set(hp, hpMax, "HP " + hp + "/" + hpMax);
+        hpBar.setFill(hp * 4 <= hpMax ? Color.parseColor("#c83232")
+                      : hp * 2 <= hpMax ? Color.parseColor("#c8a23a")
+                      : Color.parseColor("#2fa84f"));
+        mpBar.setVisibility(mpMax > 0 ? View.VISIBLE : View.GONE);
+        mpBar.set(mp, mpMax, "MP " + mp + "/" + mpMax);
+        xpBar.set(Math.max(xp, 0), 100, xp < 0 ? "XL " + xl : "XL " + xl + "  " + xp + "%");
+        statLine.setText("AC " + f[6] + " EV " + f[7] + " SH " + f[8]
+                + "  Str " + f[9] + " Int " + f[10] + " Dex " + f[11]
+                + "  " + f[12] + "  $" + f[13]);
+
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        for (int i = 14; i < f.length; i++) {
+            int space = f[i].indexOf(' ');
+            if (space < 0)
+                continue;
+            int colour = num(f[i].substring(0, space));
+            String text = f[i].substring(space + 1);
+            if (sb.length() > 0)
+                sb.append("  ");
+            int start = sb.length();
+            sb.append(text);
+            int c = DCSS_COLOURS[Math.max(0, Math.min(15, colour & 15))];
+            if (c == Color.BLACK)
+                c = Color.LTGRAY;
+            sb.setSpan(new ForegroundColorSpan(c), start, sb.length(),
+                       Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        statusLine.setText(sb);
+    }
+
+    // ---- touches on the map and the log strip ----
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        float x = event.getX(), y = event.getY();
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                tracking = true;
+                downX = curX = x;
+                downY = curY = y;
+                swipeDir = -1;
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (!tracking)
+                    return true;
+                curX = x;
+                curY = y;
+                swipeDir = direction(curX - downX, curY - downY);
+                invalidate();
+                return true;
+            case MotionEvent.ACTION_UP:
+                if (!tracking)
+                    return true;
+                tracking = false;
+                int dir = direction(x - downX, y - downY);
+                invalidate();
+                if (dir >= 0) {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    send(DIR_KEYS[dir]);
+                } else if (msgTop >= 0 && downY >= msgTop && downY <= msgBottom) {
+                    // tap on the log strip: message history
+                    send("\u0010");
+                }
+                // a tap on the map does nothing yet (select a tile: later)
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                cancelSwipe();
+                return true;
+            default:
+                // a second finger cancels the swipe
+                if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN)
+                    cancelSwipe();
+                return true;
+        }
+    }
+
+    private void cancelSwipe() {
+        tracking = false;
+        swipeDir = -1;
+        invalidate();
+    }
+
+    // right, down-right, down, down-left, left, up-left, up, up-right
+    private static final String[] DIR_KEYS = {"l", "n", "j", "b", "h", "y", "k", "u"};
+
+    /** 8-way direction of a swipe, or -1 if it is too short. */
+    private int direction(float dx, float dy) {
+        if (Math.hypot(dx, dy) < dp(SWIPE_MIN_DP))
+            return -1;
+        double angle = Math.toDegrees(Math.atan2(dy, dx)); // screen y is down
+        int slice = (int) Math.round(angle / 45.0);
+        return ((slice % 8) + 8) % 8;
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        if (!tracking || swipeDir < 0)
+            return;
+        // arrow from the touch point in the chosen direction
+        double a = Math.toRadians(swipeDir * 45.0);
+        float len = dp(56);
+        float ex = downX + (float) Math.cos(a) * len;
+        float ey = downY + (float) Math.sin(a) * len;
+        canvas.drawLine(downX, downY, ex, ey, arrowPaint);
+        float head = dp(16);
+        arrowPath.reset();
+        arrowPath.moveTo(ex + (float) Math.cos(a + 2.6) * head, ey + (float) Math.sin(a + 2.6) * head);
+        arrowPath.lineTo(ex, ey);
+        arrowPath.lineTo(ex + (float) Math.cos(a - 2.6) * head, ey + (float) Math.sin(a - 2.6) * head);
+        canvas.drawPath(arrowPath, arrowPaint);
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        if (changed)
+            updateGestureExclusion();
+    }
+
+    // Keep Android's edge back gesture off the map, so a swipe that starts
+    // near the edge moves instead of going back (01-design-decisions 11).
+    private void updateGestureExclusion() {
+        if (Build.VERSION.SDK_INT < 29 || getWidth() == 0)
+            return;
+        int top = mapTop >= 0 ? mapTop : dp(TOP_BAR_DP);
+        int bottom = mapBottom >= 0 ? mapBottom : getHeight() - dp(BOTTOM_BAR_DP);
+        int edge = dp(48);
+        List<Rect> rects = new ArrayList<>();
+        rects.add(new Rect(0, top, edge, bottom));
+        rects.add(new Rect(getWidth() - edge, top, getWidth(), bottom));
+        setSystemGestureExclusionRects(rects);
+    }
+
+    // ---- helpers ----
+
+    private void send(String text) {
+        host.send(text);
+    }
+
+    private LinearLayout.LayoutParams barParams() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(18));
+        lp.setMargins(0, dp(1), dp(4), dp(1));
+        return lp;
+    }
+
+    private View topButton(int icon, String label, View.OnClickListener click) {
+        View v;
+        if (icon != 0) {
+            ImageView iv = new ImageView(getContext());
+            iv.setImageDrawable(pixelArt(icon));
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            iv.setPadding(dp(6), dp(6), dp(6), dp(6));
+            iv.setContentDescription(label);
+            v = iv;
+        } else {
+            TextView tv = new TextView(getContext());
+            tv.setText(label);
+            tv.setTextColor(Color.WHITE);
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
+            tv.setGravity(Gravity.CENTER);
+            v = tv;
+        }
+        v.setBackground(rounded(COLOR_BUTTON));
+        v.setOnClickListener(x -> {
+            x.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            click.onClick(x);
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(52), dp(52));
+        lp.setMargins(dp(3), 0, 0, 0);
+        v.setLayoutParams(lp);
+        return v;
+    }
+
+    private View bottomButton(int icon, String label, String tap, String longPress) {
+        LinearLayout b = new LinearLayout(getContext());
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(rounded(COLOR_BUTTON));
+        ImageView iv = new ImageView(getContext());
+        iv.setImageDrawable(pixelArt(icon));
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        b.addView(iv, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        TextView tv = new TextView(getContext());
+        tv.setText(label);
+        tv.setTextColor(Color.parseColor("#cccccc"));
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        tv.setSingleLine(true);
+        tv.setGravity(Gravity.CENTER);
+        b.addView(tv, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        b.setContentDescription(label);
+        b.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            send(tap);
+        });
+        if (longPress != null) {
+            b.setOnLongClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                send(longPress);
+                return true;
+            });
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+        lp.setMargins(dp(2), 0, dp(2), 0);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    /** Game tile art, scaled up without blurring. */
+    private BitmapDrawable pixelArt(int res) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inScaled = false;
+        Bitmap bmp = BitmapFactory.decodeResource(getResources(), res, o);
+        BitmapDrawable d = new BitmapDrawable(getResources(), bmp);
+        d.setFilterBitmap(false);
+        d.setAntiAlias(false);
+        return d;
+    }
+
+    private GradientDrawable rounded(int color) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(8));
+        return g;
+    }
+
+    private static int num(String s) {
+        try {
+            return Integer.parseInt(s.trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    /** A filled bar with a text label on it (HP, MP, XP). */
+    private static class StatBar extends View {
+        private final Paint back = new Paint();
+        private final Paint fill = new Paint();
+        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float frac = 0;
+        private String label;
+
+        StatBar(Context context, int color, String label) {
+            super(context);
+            this.label = label;
+            back.setColor(Color.parseColor("#333333"));
+            fill.setColor(color);
+            text.setColor(Color.WHITE);
+            text.setTypeface(Typeface.DEFAULT_BOLD);
+            text.setTextSize(12 * context.getResources().getDisplayMetrics().scaledDensity);
+        }
+
+        void set(int value, int max, String label) {
+            frac = max > 0 ? Math.max(0f, Math.min(1f, value / (float) max)) : 0f;
+            this.label = label;
+            invalidate();
+        }
+
+        void setFill(int color) {
+            fill.setColor(color);
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
+            c.drawRect(0, 0, w, h, back);
+            c.drawRect(0, 0, w * frac, h, fill);
+            float ty = h / 2f - (text.descent() + text.ascent()) / 2f;
+            c.drawText(label, h / 3f, ty, text);
+        }
+    }
+}

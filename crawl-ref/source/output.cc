@@ -55,6 +55,9 @@
 #include "viewchar.h"
 #include "view.h"
 #include "xom.h"
+#ifdef __ANDROID__
+#include "syscalls.h"
+#endif
 
 
 static bool _is_using_small_layout()
@@ -1634,6 +1637,11 @@ void print_stats()
 
     if (you.redraw_status_lights)
         _print_status_lights(12 - rows_hidden);
+
+#ifdef __ANDROID__
+    touch_push_stats(); // Touch UI: the top bar (sends only changes)
+    touch_update_play_screen();
+#endif
 
 #ifndef USE_TILE_LOCAL
     assert_valid_cursor_pos();

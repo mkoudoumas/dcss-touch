@@ -3220,6 +3220,9 @@ void pop_cutoff()
 void push_layout(shared_ptr<Widget> root, KeymapContext km)
 {
     ui_root.push_child(std::move(root), km);
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    touch_update_play_screen(); // a menu covers the map: hide the bars
+#endif
 #ifdef USE_TILE_WEB
     ui_root.sync_state();
 #endif
@@ -3228,6 +3231,9 @@ void push_layout(shared_ptr<Widget> root, KeymapContext km)
 void pop_layout()
 {
     ui_root.pop_child();
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    touch_update_play_screen();
+#endif
 #ifdef USE_TILE_LOCAL
     ui_root.update_hover_path();
 #else

@@ -68,6 +68,22 @@ struct touch_choice_popup
     touch_choice_popup &operator=(const touch_choice_popup&) = delete;
 };
 
+// Touch UI part 3: the play screen (01-design-decisions sections 1, 2, 8,
+// 18). Android draws a top bar and a bottom bar over the game picture and
+// handles swipes on the map; the game leaves room for the bars.
+//   jni_touch_bar_px: height of the top (true) / bottom (false) bar in
+//     DEVICE pixels, 0 when there are no bars.
+//   touch_report_layout: where the game put the map and message lines,
+//     in device pixels, so Android knows where swipes and log taps go.
+//   touch_update_play_screen: show the bars and swipe area only while the
+//     game shows the plain map screen (in a game, no menu / popup open).
+//   touch_push_stats: send the top bar numbers (only when they changed).
+int jni_touch_bar_px(bool top);
+void touch_report_layout(int map_top, int map_bottom, int msg_top,
+                         int msg_bottom);
+void touch_update_play_screen();
+void touch_push_stats();
+
 // Touch UI saving (01-design-decisions section 7, must-do 1h).
 // touch_background_save: save now, keep playing; called on the GAME thread
 // when the app goes to the background. Does nothing when saving is not
