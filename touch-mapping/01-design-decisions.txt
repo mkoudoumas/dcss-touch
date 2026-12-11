@@ -232,11 +232,21 @@ Change letter...) go under a "More..." button.
 RULE (applies everywhere): the bottom bar always shows what you can do
 RIGHT NOW (same idea as the aiming bar and the CONTINUE bar).
 
+FAVOURITE ITEMS (replaces the "quick slots" idea)               (2026-12-11)
+  - LONG PRESS the Inventory button -> FAVOURITES menu (only the items
+    you marked as favourite).
+  - To mark one: open the item's description -> "Favourite" button in
+    the bottom bar (tap again to remove it).
+  - Still to decide: what a tap in the favourites menu does, how many
+    favourites, what happens when a favourite item is used up.
+  - Spells: a similar favourite system is being discussed (see 15).
+
 15. OPEN QUESTIONS (not decided yet)
 -----------------------------------------------------------------------------
   - Portrait only, or landscape too? (leaning portrait first)
   - Targeting flow for spells / ranged attacks (proposal: valid targets
     highlighted, tap to pick, big Confirm button)
-  - Quick slots (2-4 custom buttons for favourite spell/potion/wand)?
-    (bottom bar is full at 7 - would need another place)
+  - Quick slots -> DECIDED as FAVOURITES on long press Inventory (16).
+    Favourite SPELLS too? And does a tap in the spell menu cast at once
+    or open the description first? (being discussed 2026-12-11)
   - New items found by the mapping are listed in 00-INDEX.txt "GAPS"
