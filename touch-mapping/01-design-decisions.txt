@@ -237,8 +237,15 @@ FAVOURITE ITEMS (replaces the "quick slots" idea)               (2026-12-11)
     you marked as favourite).
   - To mark one: open the item's description -> "Favourite" button in
     the bottom bar (tap again to remove it).
-  - Still to decide: what a tap in the favourites menu does, how many
-    favourites, what happens when a favourite item is used up.
+  - TAP an item in the favourites menu -> USE IT RIGHT AWAY (drink,
+    read, evoke -> aiming if needed). For items with an on/off action
+    (weapons, armour, jewellery) it does the main one: wield / wear /
+    put on, or unwield / take off / remove if already equipped.
+  - LONG PRESS an item in the favourites menu (safety) -> its
+    DESCRIPTION with the normal item bottom bar (all actions, Favourite
+    to remove it, Close).
+  - Still to decide: how many favourites, what happens when a
+    favourite item is used up.
 
 SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   - TAP a spell in the Spells list -> its DESCRIPTION; the bottom bar
@@ -248,6 +255,8 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   - TAP a spell in the favourite spells menu -> CAST RIGHT AWAY (then
     aiming if needed). You already know what it does, since you
     favourited it from its description.
+  - LONG PRESS a spell in the favourite spells menu (safety) -> its
+    DESCRIPTION with Cast / Favourite / Close.
 
 15. OPEN QUESTIONS (not decided yet)
 -----------------------------------------------------------------------------
