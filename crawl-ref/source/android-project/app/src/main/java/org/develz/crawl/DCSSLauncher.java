@@ -59,6 +59,10 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
     // Full screen
     private boolean fullScreen;
 
+    // Touch UI: vibrate on danger (--more-- pauses)
+    SwitchCompat vibrateDangerSwitch;
+    private boolean vibrateDanger;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
 
@@ -81,6 +85,7 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
         keyboardOption = preferences.getInt("keyboard", defaultKeyboard);
         extraKeyboardOption = preferences.getInt("extra_keyboard", 0);
         fullScreen = preferences.getBoolean("full_screen", true);
+        vibrateDanger = preferences.getBoolean("vibrate_danger", true);
 
         // Density is the relationship between px and dp
         density = getResources().getDisplayMetrics().density;
@@ -116,6 +121,14 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
         fullScreenSwitch.setChecked(fullScreen);
         fullScreenSwitch.setOnCheckedChangeListener(this);
 
+        // Vibrate on danger switch
+        vibrateDangerSwitch = findViewById(R.id.vibrateDanger);
+        vibrateDangerSwitch.setChecked(vibrateDanger);
+        vibrateDangerSwitch.setOnCheckedChangeListener((button, checked) -> {
+            vibrateDanger = checked;
+            preferences.edit().putBoolean("vibrate_danger", vibrateDanger).apply();
+        });
+
         // Create the init file if needed
         initFile = new File(getExternalFilesDir(null)+INIT_FILE);
         resetInitFile(false);
@@ -143,6 +156,7 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
         intent.putExtra("extra_keyboard", extraKeyboardOption);
         intent.putExtra("keyboard_size", Math.round(keyboardSizePx));
         intent.putExtra("full_screen", fullScreen);
+        intent.putExtra("vibrate_danger", vibrateDanger);
         startActivity(intent);
     }
 

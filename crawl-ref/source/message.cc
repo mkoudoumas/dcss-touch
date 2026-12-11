@@ -28,6 +28,9 @@
 #include "sound.h"
 #include "state.h"
 #include "stringutil.h"
+#ifdef __ANDROID__
+#include "syscalls.h"
+#endif
 #include "tiles-build-specific.h"
 #include "tag-version.h"
 #include "unwind.h"
@@ -1883,6 +1886,21 @@ static void readkey_more(bool user_forced)
 #endif
     mouse_control mc(MOUSE_MODE_MORE);
 
+#ifdef __ANDROID__
+    // Touch UI: show the CONTINUE bar while we wait, and hide it however we
+    // leave (including exceptions). Taps on the map do not continue here:
+    // only the CONTINUE bar (which sends Enter) or the back gesture do, so a
+    // hurried tap or swipe cannot skip a warning (08-more-and-pauses P1).
+    struct continue_bar
+    {
+        continue_bar(bool forced) { jni_more_prompt(true, forced); }
+        ~continue_bar() { jni_more_prompt(false, false); }
+    } bar(user_forced);
+    const bool accept_click = false;
+#else
+    const bool accept_click = !user_forced;
+#endif
+
     do
     {
         keypress = getch_ck();
@@ -1896,7 +1914,7 @@ static void readkey_more(bool user_forced)
     while (keypress != ' ' && keypress != '\r' && keypress != '\n'
            && keypress != CK_NUMPAD_ENTER
            && !key_is_escape(keypress)
-           && (user_forced || keypress != CK_MOUSE_CLICK));
+           && (!accept_click || keypress != CK_MOUSE_CLICK));
 
     if (key_is_escape(keypress))
         set_more_autoclear(true);

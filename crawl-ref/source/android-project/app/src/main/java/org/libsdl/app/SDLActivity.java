@@ -31,6 +31,7 @@ import android.content.pm.ActivityInfo;
 import androidx.appcompat.app.AppCompatActivity;
 
 // CRAWL HACK: Custom keyboard
+import org.develz.crawl.DCSSContinueBar;
 import org.develz.crawl.DCSSKeyboard;
 import org.develz.crawl.DCSSKeyboardExtra;
 import org.develz.crawl.R;
@@ -67,6 +68,8 @@ public class SDLActivity extends AppCompatActivity {
     protected static SDLSurface mSurface;
     protected static DCSSKeyboard mKeyboard;
     protected static DCSSKeyboardExtra mKeyboardExtra;
+    // Touch UI: CONTINUE bar for --more-- pauses
+    protected static DCSSContinueBar mContinueBar;
     protected static int keyboardOption;
     protected static int extraKeyboardOption;
     protected static int keyboardSize;
@@ -146,6 +149,7 @@ public class SDLActivity extends AppCompatActivity {
         mSurface = null;
         mKeyboard = null;
         mKeyboardExtra = null;
+        mContinueBar = null;
         keyboardOption = 0;
         extraKeyboardOption = 0;
         keyboardSize = 0;
@@ -287,6 +291,21 @@ public class SDLActivity extends AppCompatActivity {
         keyLParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
         keyboardsLayout.setLayoutParams(keyLParams);
         mLayout.addView(keyboardsLayout);
+
+        // Touch UI: CONTINUE bar for --more-- pauses, on top of everything
+        boolean vibrateDanger = intent.getBooleanExtra("vibrate_danger", true);
+        mContinueBar = new DCSSContinueBar(this, vibrateDanger);
+        mContinueBar.setListener(() -> {
+            SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_ENTER);
+            SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_ENTER);
+        });
+        int barHeight = Math.round(72 * getResources().getDisplayMetrics().density);
+        RelativeLayout.LayoutParams barLParams = new RelativeLayout.LayoutParams(
+                RelativeLayout.LayoutParams.MATCH_PARENT, barHeight);
+        barLParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        mContinueBar.setLayoutParams(barLParams);
+        mLayout.addView(mContinueBar);
+
         setContentView(mLayout);
         // CRAWL HACK: Custom keyboard (END)
 
@@ -419,8 +438,17 @@ public class SDLActivity extends AppCompatActivity {
         int keyCode = event.getKeyCode();
 
         // CRAWL HACK: Remap hardware keys
+        // Touch UI: at a --more-- pause, back continues this ONE pause
+        // (= Enter), never Esc (which would skip all further warnings).
+        // While the bar is still filling, back does nothing.
+        if (keyCode == KeyEvent.KEYCODE_BACK && mContinueBar != null
+                && mContinueBar.getVisibility() == View.VISIBLE) {
+            if (event.getAction() == KeyEvent.ACTION_UP)
+                mContinueBar.fire();
+            return true;
+        }
         // Use back key as escape
-        if (keyCode == KeyEvent.KEYCODE_BACK) {
+        else if (keyCode == KeyEvent.KEYCODE_BACK) {
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
                 SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_ESCAPE);
             } else {
@@ -856,6 +884,21 @@ public class SDLActivity extends AppCompatActivity {
             mSingleton.commandHandler.post(new ShowTextInputTask((int)mSurface.getX(), (int)mSurface.getY(), mSurface.getWidth(), mSurface.getHeight()));
         }
         return mScreenKeyboardShown;
+    }
+
+    // Touch UI: called by the game (JNI) when a --more-- pause starts
+    // (waiting = true) or ends. forced = danger pause.
+    public static void jniMorePrompt(boolean waiting, boolean forced) {
+        if (mSingleton == null)
+            return;
+        mSingleton.runOnUiThread(() -> {
+            if (mContinueBar == null)
+                return;
+            if (waiting)
+                mContinueBar.showBar(forced);
+            else
+                mContinueBar.hideBar();
+        });
     }
 
     // CRAWL HACK: Function to force a screen update

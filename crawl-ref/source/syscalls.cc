@@ -80,6 +80,23 @@ bool jni_keyboard_control(int action)
 
     return shown;
 }
+
+// Touch UI: tell Android that a --more-- pause started (waiting = true) or
+// ended, so it can show or hide the CONTINUE bar. forced = danger pause.
+void jni_more_prompt(bool waiting, bool forced)
+{
+    JNIEnv *env = Android_JNI_GetEnv();
+    jclass sdlClass = env->FindClass("org/libsdl/app/SDLActivity");
+
+    if (!sdlClass)
+        return;
+
+    jmethodID mid =
+        env->GetStaticMethodID(sdlClass, "jniMorePrompt", "(ZZ)V");
+    if (mid)
+        env->CallStaticVoidMethod(sdlClass, mid, waiting, forced);
+    env->DeleteLocalRef(sdlClass);
+}
 #endif
 
 bool lock_file(int fd, bool write, bool wait)
