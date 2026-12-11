@@ -77,6 +77,9 @@
 #include "tutorial.h"
 #include "view.h"
 #include "xom.h"
+#ifdef __ANDROID__
+#include "syscalls.h"
+#endif
 
 void maybe_melt_player_enchantments(beam_type flavour, int damage)
 {
@@ -1694,6 +1697,9 @@ void player_die(kill_method_type death_type, mid_t source, int dam,
 
     // Prevent bogus notes.
     activate_notes(false);
+#ifdef __ANDROID__
+    touch_set_dying(true); // no background save during the death messages
+#endif
     _print_endgame_messages(se);
     end_game(se);
 }

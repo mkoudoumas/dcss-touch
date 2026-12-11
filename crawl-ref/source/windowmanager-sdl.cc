@@ -1017,6 +1017,16 @@ int SDLWrapper::wait_event(wm_event *event, int timeout)
         event->type = WME_QUIT;
         break;
 
+#ifdef __ANDROID__
+    // Touch UI (must-do 1h): the app is going to the background (home
+    // button, call, screen off, app switch). Android may kill it at any
+    // moment now, so save while we still run. SDL sends this before it
+    // freezes this thread, and we are on the game thread, so it is safe.
+    case SDL_APP_WILLENTERBACKGROUND:
+        touch_background_save();
+        return 0;
+#endif
+
     // I leave these as the same, because the original tilesdl does, too
     case SDL_USEREVENT:
         event->type = WME_CUSTOMEVENT;

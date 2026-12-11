@@ -68,6 +68,17 @@ struct touch_choice_popup
     touch_choice_popup &operator=(const touch_choice_popup&) = delete;
 };
 
+// Touch UI saving (01-design-decisions section 7, must-do 1h).
+// touch_background_save: save now, keep playing; called on the GAME thread
+// when the app goes to the background. Does nothing when saving is not
+// safe (no game, changing level, already saving, player dying).
+void touch_background_save();
+// The player is dying: from now on, never save in the background (a save
+// made during the death messages could be loaded back alive).
+void touch_set_dying(bool dying);
+// Quiet autosave: called at the end of every turn.
+void touch_turn_autosave();
+
 // Touch UI (07-text-entry.txt, must-do 1g): while the game reads typed
 // text, Android shows the phone keyboard (words) or our number pad
 // (numbers), plus OK / Cancel. Text boxes can nest, so this is a stack

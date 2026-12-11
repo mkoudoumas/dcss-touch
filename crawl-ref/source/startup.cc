@@ -271,6 +271,9 @@ static void _post_init(bool newc)
     macro_init();
 
     crawl_state.need_save = crawl_state.game_started = true;
+#ifdef __ANDROID__
+    touch_set_dying(false);
+#endif
     crawl_state.last_type = crawl_state.type;
     crawl_state.marked_as_won = false;
 

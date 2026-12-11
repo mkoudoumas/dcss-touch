@@ -2732,6 +2732,9 @@ void world_reacts()
             save_level(level_id::current());
             save_game(false);
         }
+#ifdef __ANDROID__
+        touch_turn_autosave();
+#endif
     }
     // End of a turn.
     //

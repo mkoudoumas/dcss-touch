@@ -29,7 +29,9 @@
 
 #ifdef __ANDROID__
 #define HAVE_STAT
+#include "delay.h"
 #include "player.h"
+#include "state.h"
 #include <errno.h>
 #include <android/asset_manager.h>
 #include <android/asset_manager_jni.h>
@@ -43,13 +45,51 @@ extern "C"
 
 AAssetManager *_android_asset_manager = nullptr; // XXX
 
-// Used to save the game on SDLActivity.onPause
+// Old hook: SDLActivity.onPause used to call this on Android's UI thread,
+// at the same time as the game thread kept running (risky). Saving now
+// happens on the game thread (touch_background_save). Kept so the Java
+// native method still links.
 extern "C" JNIEXPORT void JNICALL
 Java_org_libsdl_app_SDLActivity_nativeSaveGame(
-    JNIEnv* env, jclass thiz)
+    JNIEnv* /*env*/, jclass /*thiz*/)
 {
-    if (you.save)
-        save_game(false);
+}
+
+static bool _touch_dying = false;
+
+void touch_set_dying(bool dying)
+{
+    _touch_dying = dying;
+}
+
+void touch_background_save()
+{
+    if (_touch_dying || !you.save || !crawl_state.need_save
+        || crawl_state.saving_game || crawl_state.updating_scores
+        || !you.on_current_level || you.entering_level
+        || crawl_state.disables[DIS_SAVE_CHECKPOINTS])
+    {
+        return;
+    }
+    save_game(false);
+}
+
+// Quiet autosave every TOUCH_AUTOSAVE_TURNS player turns, skipped while
+// resting / exploring / travelling (it catches up when that stops).
+static const int TOUCH_AUTOSAVE_TURNS = 50;
+
+void touch_turn_autosave()
+{
+    static int last_turn = -1;
+    if (last_turn < 0 || you.num_turns < last_turn)
+        last_turn = you.num_turns; // new or loaded game
+    if (you.num_turns - last_turn < TOUCH_AUTOSAVE_TURNS
+        || you_are_delayed())
+    {
+        return;
+    }
+    last_turn = you.num_turns;
+    touch_background_save();
 }
 
 int jni_ref_display_size()

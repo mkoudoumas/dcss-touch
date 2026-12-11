@@ -353,8 +353,9 @@ public class SDLActivity extends AppCompatActivity {
     protected void onPause() {
         Log.v(TAG, "onPause()");
 
-        // CRAWL HACK: Save game
-        SDLActivity.nativeSaveGame();
+        // Touch UI: the game now saves itself on its own thread when SDL
+        // tells it the app is going to the background (must-do 1h), so the
+        // old save from this (UI) thread is gone.
 
         super.onPause();
         mNextNativeState = NativeState.PAUSED;
