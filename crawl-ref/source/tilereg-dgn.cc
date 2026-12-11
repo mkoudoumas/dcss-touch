@@ -466,6 +466,17 @@ static bool _handle_distant_monster(monster* mon, unsigned char mod)
     return false;
 }
 
+bool DungeonRegion::touch_grid(int px, int py, coord_def &gc)
+{
+    if (!inside(px, py))
+        return false;
+    int cx, cy;
+    if (!mouse_pos(px, py, cx, cy))
+        return false;
+    gc = coord_def(cx + m_cx_to_gx, cy + m_cy_to_gy);
+    return map_bounds(gc);
+}
+
 int DungeonRegion::handle_mouse(wm_mouse_event &event)
 {
     tiles.clear_text_tags(TAG_CELL_DESC);

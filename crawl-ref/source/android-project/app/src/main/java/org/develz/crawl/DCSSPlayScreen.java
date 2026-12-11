@@ -12,6 +12,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
+import android.view.ViewConfiguration;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -54,6 +55,8 @@ public class DCSSPlayScreen extends FrameLayout {
         void send(String text);
         /** Open the burger menu. */
         void openMenu();
+        /** A touch on the map: 0 tap, 1 long press, 2 tap on the info strip. */
+        void mapTouch(int kind, int x, int y);
     }
 
     public static final int TOP_BAR_DP = 104;
@@ -83,6 +86,7 @@ public class DCSSPlayScreen extends FrameLayout {
     private final StatBar xpBar;
     private final TextView statLine;
     private final TextView statusLine;
+    private final TextView infoStrip;
 
     // where the game put things, in pixels of this view
     private int mapTop = -1, mapBottom = -1, msgTop = -1, msgBottom = -1;
@@ -91,6 +95,8 @@ public class DCSSPlayScreen extends FrameLayout {
     private boolean tracking = false;
     private float downX, downY, curX, curY;
     private int swipeDir = -1;
+    private boolean onMap = false;
+    private final Runnable longPress = this::onLongPress;
     private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path arrowPath = new Path();
 
@@ -147,6 +153,24 @@ public class DCSSPlayScreen extends FrameLayout {
         addView(topBar, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, dp(TOP_BAR_DP), Gravity.TOP));
 
+        // ---- info strip: what is on the selected tile (tap = examine) ----
+        infoStrip = new TextView(context);
+        infoStrip.setTextColor(Color.WHITE);
+        infoStrip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        infoStrip.setMaxLines(3);
+        infoStrip.setEllipsize(TextUtils.TruncateAt.END);
+        infoStrip.setPadding(dp(12), dp(8), dp(12), dp(8));
+        infoStrip.setBackgroundColor(Color.argb(215, 20, 20, 20));
+        infoStrip.setVisibility(View.GONE);
+        infoStrip.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            host.mapTouch(2, 0, 0);
+        });
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP);
+        ilp.topMargin = dp(TOP_BAR_DP);
+        addView(infoStrip, ilp);
+
         // ---- bottom bar ----
         bottomBar = new LinearLayout(context);
         bottomBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -182,8 +206,10 @@ public class DCSSPlayScreen extends FrameLayout {
 
     /** Show / hide the whole play screen. Must be called on the UI thread. */
     public void setActive(boolean active) {
-        if (!active)
+        if (!active) {
             cancelSwipe();
+            setTileInfo("");
+        }
         setVisibility(active ? View.VISIBLE : View.GONE);
     }
 
@@ -225,6 +251,21 @@ public class DCSSPlayScreen extends FrameLayout {
         statusLine.setText(sb);
     }
 
+    /** Info strip text for the selected tile; "" hides it. */
+    public void setTileInfo(String text) {
+        if (text == null || text.isEmpty()) {
+            infoStrip.setVisibility(View.GONE);
+            return;
+        }
+        SpannableStringBuilder sb = new SpannableStringBuilder(text);
+        int start = sb.length();
+        sb.append("   \u24D8 tap for details");
+        sb.setSpan(new ForegroundColorSpan(Color.parseColor("#9a9a9a")), start,
+                   sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        infoStrip.setText(sb);
+        infoStrip.setVisibility(View.VISIBLE);
+    }
+
     // ---- touches on the map and the log strip ----
 
     @Override
@@ -236,6 +277,10 @@ public class DCSSPlayScreen extends FrameLayout {
                 downX = curX = x;
                 downY = curY = y;
                 swipeDir = -1;
+                onMap = mapTop >= 0 && y >= mapTop && y < mapBottom;
+                removeCallbacks(longPress);
+                if (onMap)
+                    postDelayed(longPress, ViewConfiguration.getLongPressTimeout());
                 return true;
             case MotionEvent.ACTION_MOVE:
                 if (!tracking)
@@ -243,12 +288,15 @@ public class DCSSPlayScreen extends FrameLayout {
                 curX = x;
                 curY = y;
                 swipeDir = direction(curX - downX, curY - downY);
+                if (swipeDir >= 0)
+                    removeCallbacks(longPress); // it is a swipe
                 invalidate();
                 return true;
             case MotionEvent.ACTION_UP:
                 if (!tracking)
                     return true;
                 tracking = false;
+                removeCallbacks(longPress);
                 int dir = direction(x - downX, y - downY);
                 invalidate();
                 if (dir >= 0) {
@@ -257,8 +305,10 @@ public class DCSSPlayScreen extends FrameLayout {
                 } else if (msgTop >= 0 && downY >= msgTop && downY <= msgBottom) {
                     // tap on the log strip: message history
                     send("\u0010");
+                } else if (onMap) {
+                    // tap on the map: select the tile (never an action)
+                    host.mapTouch(0, Math.round(downX), Math.round(downY));
                 }
-                // a tap on the map does nothing yet (select a tile: later)
                 return true;
             case MotionEvent.ACTION_CANCEL:
                 cancelSwipe();
@@ -271,7 +321,17 @@ public class DCSSPlayScreen extends FrameLayout {
         }
     }
 
+    private void onLongPress() {
+        if (!tracking || swipeDir >= 0)
+            return;
+        tracking = false; // the lift does nothing now
+        invalidate();
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        host.mapTouch(1, Math.round(downX), Math.round(downY));
+    }
+
     private void cancelSwipe() {
+        removeCallbacks(longPress);
         tracking = false;
         swipeDir = -1;
         invalidate();
@@ -332,6 +392,8 @@ public class DCSSPlayScreen extends FrameLayout {
     // ---- helpers ----
 
     private void send(String text) {
+        // anything you do clears the selected tile
+        infoStrip.setVisibility(View.GONE);
         host.send(text);
     }
 

@@ -607,6 +607,16 @@ static unsigned int _timer_callback(unsigned int ticks, void *param)
     return 0;
 }
 
+#ifdef __ANDROID__
+bool TilesFramework::touch_to_grid(int x, int y, coord_def &gc)
+{
+    return m_region_tile
+           && m_region_tile->touch_grid(display_density.apply_game_scale(x),
+                                        display_density.apply_game_scale(y),
+                                        gc);
+}
+#endif
+
 int TilesFramework::getch_ck()
 {
     wm_event event;
@@ -633,6 +643,18 @@ int TilesFramework::getch_ck()
     {
         if (crawl_state.seen_hups)
             return ESCAPE;
+
+#ifdef __ANDROID__
+        // A tap / long press on the map: only handled while the game waits
+        // for a command (main.cc _touch_map), dropped anywhere else.
+        if (touch_map_pending())
+        {
+            if (mouse_control::current_mode() == MOUSE_MODE_COMMAND)
+                return CK_TOUCH_MAP;
+            int k, x, y;
+            touch_map_take(k, x, y);
+        }
+#endif
 
         unsigned int ticks = 0;
 

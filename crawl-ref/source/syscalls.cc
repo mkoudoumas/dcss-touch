@@ -44,6 +44,7 @@
 #include <jni.h>
 #include <SDL.h>
 #include <atomic>
+#include <mutex>
 
 extern "C"
 {
@@ -257,6 +258,62 @@ Java_org_libsdl_app_SDLActivity_nativeSetBottomReserve(
     ev.type = SDL_WINDOWEVENT;
     ev.window.event = SDL_WINDOWEVENT_EXPOSED;
     SDL_PushEvent(&ev);
+}
+
+static std::mutex _touch_map_lock;
+static struct { bool set; int kind, x, y; Uint32 when; } _touch_map_req;
+
+extern "C" JNIEXPORT void JNICALL
+Java_org_libsdl_app_SDLActivity_nativeMapTouch(
+    JNIEnv* /*env*/, jclass /*thiz*/, jint kind, jint x, jint y)
+{
+    {
+        std::lock_guard<std::mutex> l(_touch_map_lock);
+        _touch_map_req = { true, (int) kind, (int) x, (int) y, SDL_GetTicks() };
+    }
+    // wake the game up
+    SDL_Event ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = SDL_WINDOWEVENT;
+    ev.window.event = SDL_WINDOWEVENT_EXPOSED;
+    SDL_PushEvent(&ev);
+}
+
+bool touch_map_pending()
+{
+    std::lock_guard<std::mutex> l(_touch_map_lock);
+    return _touch_map_req.set;
+}
+
+bool touch_map_take(int &kind, int &x, int &y)
+{
+    std::lock_guard<std::mutex> l(_touch_map_lock);
+    if (!_touch_map_req.set)
+        return false;
+    _touch_map_req.set = false;
+    if (SDL_GetTicks() - _touch_map_req.when > 1500)
+        return false;
+    kind = _touch_map_req.kind;
+    x = _touch_map_req.x;
+    y = _touch_map_req.y;
+    return true;
+}
+
+void jni_tile_info(const std::string &text)
+{
+    JNIEnv *env = Android_JNI_GetEnv();
+    jclass cls = _sdl_class(env);
+    if (!cls)
+        return;
+    jmethodID mid = env->GetStaticMethodID(cls, "jniTileInfo",
+                                           "(Ljava/lang/String;)V");
+    if (mid)
+    {
+        jstring js = env->NewStringUTF(text.c_str());
+        env->CallStaticVoidMethod(cls, mid, js);
+        env->DeleteLocalRef(js);
+    }
+    env->DeleteLocalRef(cls);
 }
 
 int jni_touch_bar_px(bool top)

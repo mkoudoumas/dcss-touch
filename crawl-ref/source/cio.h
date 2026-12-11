@@ -315,6 +315,7 @@ enum KEYS
 
     CK_NO_KEY, // so that the handle_mouse loop can be broken from early (for
               // popups), and otherwise for keys to ignore
+    CK_TOUCH_MAP, // Android: a tap / long press on the map is waiting
 
     // SDL only, both fairly arbitrary
     // ugh

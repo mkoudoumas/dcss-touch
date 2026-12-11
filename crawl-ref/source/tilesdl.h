@@ -156,6 +156,10 @@ public:
     void load_dungeon(const crawl_view_buffer &vbuf, const coord_def &gc);
     void load_dungeon(const coord_def &gc);
     int getch_ck();
+#ifdef __ANDROID__
+    // Touch UI: the map cell under a point in device pixels
+    bool touch_to_grid(int x, int y, coord_def &gc);
+#endif
     void resize();
     void resize_event(int w, int h);
     void layout_statcol();

@@ -34,6 +34,8 @@ public:
     virtual void on_resize() override;
     void config_glyph_font();
     virtual bool inside(int px, int py) override;
+    // Touch UI: the map cell under a screen point (game-scaled pixels)
+    bool touch_grid(int px, int py, coord_def &gc);
 
     void load_dungeon(const crawl_view_buffer &vbuf, const coord_def &gc);
     void place_cursor(cursor_type type, const coord_def &gc);

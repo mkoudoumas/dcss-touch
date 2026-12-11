@@ -335,6 +335,12 @@ public class SDLActivity extends AppCompatActivity {
             public void openMenu() {
                 showBurgerMenu();
             }
+
+            @Override
+            public void mapTouch(int kind, int x, int y) {
+                if (!mBrokenLibraries)
+                    nativeMapTouch(kind, x, y);
+            }
         });
         mPlayScreen.setLayoutParams(new RelativeLayout.LayoutParams(
                 RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
@@ -825,6 +831,8 @@ public class SDLActivity extends AppCompatActivity {
     public static native void nativeSaveGame();
     // Touch UI: bottom pixels covered by our bars (game menus stay above)
     public static native void nativeSetBottomReserve(int px);
+    // Touch UI: a tap (0) / long press (1) / info strip tap (2) on the map
+    public static native void nativeMapTouch(int kind, int x, int y);
 
     /**
      * This method is called by SDL using JNI.
@@ -1051,6 +1059,16 @@ public class SDLActivity extends AppCompatActivity {
         mSingleton.runOnUiThread(() -> {
             if (mPlayScreen != null)
                 mPlayScreen.setGameLayout(mapTop, mapBottom, msgTop, msgBottom);
+        });
+    }
+
+    // Touch UI: info strip text for the selected map tile ("" hides it)
+    public static void jniTileInfo(final String text) {
+        if (mSingleton == null)
+            return;
+        mSingleton.runOnUiThread(() -> {
+            if (mPlayScreen != null)
+                mPlayScreen.setTileInfo(text);
         });
     }
 

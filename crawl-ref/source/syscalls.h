@@ -83,6 +83,18 @@ int jni_touch_bar_px(bool top);
 // (Close bar, item action bar, number pad), in device pixels. Game menus
 // and popups are laid out above it, so nothing is ever hidden under a bar.
 int touch_bottom_reserve_px();
+
+// Touch UI: taps and long presses on the map (01-design-decisions 1).
+// Android hands them over with nativeMapTouch; the game picks them up when
+// it is waiting for a command (getch_ck returns CK_TOUCH_MAP).
+//   kind 0 = tap (select the tile, info strip)
+//   kind 1 = long press (action menu)
+//   kind 2 = tap on the info strip (examine the selected tile)
+// x, y are in device pixels. Old requests (> 1.5 s) are dropped.
+bool touch_map_pending();
+bool touch_map_take(int &kind, int &x, int &y);
+// Text for the info strip over the map; "" hides it.
+void jni_tile_info(const std::string &text);
 void touch_report_layout(int map_top, int map_bottom, int msg_top,
                          int msg_bottom);
 void touch_update_play_screen();

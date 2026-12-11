@@ -2773,6 +2773,265 @@ static command_type _get_next_cmd()
     return _keycode_to_command(keyin);
 }
 
+#ifdef __ANDROID__
+// Touch UI: tap = select a tile + info strip, long press = action menu
+// (01-design-decisions 1, 02-commands LP-xxx). Runs while the game waits
+// for a command, so the actions behave like the keys they stand for.
+
+static coord_def _touch_selected; // (0,0) = nothing selected
+
+static command_type _touch_dir_cmd(command_type first, const coord_def &d)
+{
+    // order in command-type.h: LEFT DOWN UP RIGHT UP_LEFT DOWN_LEFT
+    // UP_RIGHT DOWN_RIGHT
+    int i;
+    if (d.x < 0)
+        i = d.y < 0 ? 4 : d.y > 0 ? 5 : 0;
+    else if (d.x > 0)
+        i = d.y < 0 ? 6 : d.y > 0 ? 7 : 3;
+    else
+        i = d.y > 0 ? 1 : 2;
+    return static_cast<command_type>(first + i);
+}
+
+static string _touch_tile_info(const coord_def &gc)
+{
+    const map_cell &cell = env.map_knowledge(gc);
+    const bool visible = you.see_cell(gc);
+    if (!visible && !cell.seen())
+        return "Unexplored";
+
+    vector<string> parts;
+    if (gc == you.pos())
+        parts.push_back("You");
+    else if (const monster_info *mi = cell.monsterinfo())
+        parts.push_back(get_monster_equipment_desc(*mi, DESC_WEAPON, DESC_A));
+
+    vector<string> items;
+    if (gc == you.pos())
+    {
+        for (const item_def *it : item_list_on_square(you.visible_igrd(gc)))
+            items.push_back(it->name(DESC_A));
+    }
+    else if (const item_def *top = cell.item())
+    {
+        for (const item_def &it : item_list_in_stash(gc))
+            items.push_back(it.name(DESC_A));
+        if (items.empty())
+            items.push_back(top->name(DESC_A));
+    }
+    if (items.size() == 1)
+        parts.push_back(items[0]);
+    else if (items.size() > 1)
+    {
+        const int more = (int) items.size() - 1;
+        parts.push_back(make_stringf("%s and %d more item%s", items[0].c_str(),
+                                     more, more == 1 ? "" : "s"));
+    }
+
+    if (cell.feat() != DNGN_FLOOR || parts.empty())
+        parts.push_back(feature_description_at(gc, false, DESC_A));
+
+    if (visible)
+        if (cloud_struct *cloud = cloud_at(gc))
+            parts.push_back(cloud->cloud_name(true));
+
+    string text = uppercase_first(comma_separated_line(parts.begin(),
+                                                       parts.end(), ", ", ", "));
+    if (!visible)
+        text += " (remembered)";
+    return text;
+}
+
+static void _touch_select(const coord_def &gc)
+{
+    if (gc == _touch_selected)
+    {
+        // tap the selected tile again: unselect it
+        _touch_selected = coord_def();
+        tiles.place_cursor(CURSOR_MOUSE, NO_CURSOR);
+        jni_tile_info("");
+    }
+    else
+    {
+        _touch_selected = gc;
+        tiles.place_cursor(CURSOR_MOUSE, gc);
+        jni_tile_info(_touch_tile_info(gc));
+    }
+    tiles.redraw();
+}
+
+static void _touch_unselect()
+{
+    if (_touch_selected.origin())
+        return;
+    _touch_selected = coord_def();
+    tiles.place_cursor(CURSOR_MOUSE, NO_CURSOR);
+    jni_tile_info("");
+}
+
+enum touch_action_type { TA_CMD, TA_TRAVEL, TA_EXAMINE, TA_OPEN, TA_CLOSE };
+
+struct touch_option
+{
+    string label;
+    touch_action_type type;
+    command_type cmd;
+};
+
+static string _touch_stairs_label(dungeon_feature_type feat, command_type cmd)
+{
+    if (feat_is_altar(feat))
+        return "Pray at the altar";
+    if (feat == DNGN_ENTER_SHOP)
+        return "Enter the shop";
+    if (feat == DNGN_TRANSPORTER)
+        return "Use the transporter";
+    if (feat_is_portal_entrance(feat) || feat_is_branch_entrance(feat))
+        return "Enter";
+    if (feat_is_portal_exit(feat) || feat_is_branch_exit(feat))
+        return "Leave";
+    return cmd == CMD_GO_UPSTAIRS ? "Go up" : "Go down";
+}
+
+static void _touch_action_menu(const coord_def &gc)
+{
+    const map_cell &cell = env.map_knowledge(gc);
+    const bool visible = you.see_cell(gc);
+    const bool seen = visible || cell.seen();
+    const dungeon_feature_type feat = cell.feat();
+    const coord_def delta = gc - you.pos();
+    const bool adjacent = delta.rdist() == 1;
+
+    vector<touch_option> opts;
+    string title = _touch_tile_info(gc);
+    _touch_unselect(); // the menu replaces the info strip
+
+    if (gc == you.pos())
+    {
+        if (you.visible_igrd(gc) != NON_ITEM)
+            opts.push_back({"Pick up", TA_CMD, CMD_PICKUP});
+        const command_type stairs = feat_stair_direction(feat);
+        if (stairs != CMD_NO_CMD)
+            opts.push_back({_touch_stairs_label(feat, stairs), TA_CMD, stairs});
+        opts.push_back({"Wait a turn", TA_CMD, CMD_WAIT});
+        opts.push_back({"Rest until healed", TA_CMD, CMD_REST});
+        opts.push_back({"Swap weapons", TA_CMD, CMD_WEAPON_SWAP});
+        opts.push_back({"Shout / command allies", TA_CMD, CMD_SHOUT});
+        opts.push_back({"Examine", TA_EXAMINE, CMD_NO_CMD});
+    }
+    else
+    {
+        const monster_info *mi = visible ? cell.monsterinfo() : nullptr;
+        if (adjacent)
+        {
+            if (mi && mi->attitude == ATT_HOSTILE)
+                opts.push_back({"Attack", TA_CMD,
+                                _touch_dir_cmd(CMD_ATTACK_LEFT, delta)});
+            else if (mi)
+                opts.push_back({"Swap places", TA_CMD,
+                                _touch_dir_cmd(CMD_MOVE_LEFT, delta)});
+            else
+            {
+                if (feat_is_closed_door(feat))
+                    opts.push_back({"Open the door", TA_OPEN, CMD_NO_CMD});
+                else if (feat_is_open_door(feat)
+                         && you.visible_igrd(gc) == NON_ITEM)
+                {
+                    opts.push_back({"Close the door", TA_CLOSE, CMD_NO_CMD});
+                }
+                if (feat_is_traversable(feat))
+                {
+                    opts.push_back({"Step here", TA_CMD,
+                                    _touch_dir_cmd(CMD_MOVE_LEFT, delta)});
+                    // invisible monsters (gap G2)
+                    opts.push_back({"Attack this square", TA_CMD,
+                                    _touch_dir_cmd(CMD_ATTACK_LEFT, delta)});
+                }
+            }
+        }
+        else if (seen && (feat_is_traversable(feat)
+                          || feat_is_closed_door(feat)))
+        {
+            opts.push_back({"Travel here", TA_TRAVEL, CMD_NO_CMD});
+        }
+        if (seen)
+            opts.push_back({"Examine", TA_EXAMINE, CMD_NO_CMD});
+    }
+
+    if (opts.empty())
+        return;
+
+    vector<string> labels, sends;
+    for (size_t i = 0; i < opts.size(); i++)
+    {
+        labels.push_back(opts[i].label);
+        sends.push_back(string(1, (char) ('a' + i)));
+    }
+
+    int chosen = -1;
+    {
+        // not MOUSE_MODE_COMMAND: no new map touches while the menu is open
+        mouse_control mc(MOUSE_MODE_PROMPT);
+        touch_choice_popup popup(title, labels, sends, "Cancel", "\x1b");
+        while (true)
+        {
+            const int key = getchm();
+            if (key == CK_REDRAW)
+            {
+                redraw_screen();
+                update_screen();
+                continue;
+            }
+            if (key_is_escape(key) || crawl_state.seen_hups)
+                break;
+            if (key >= 'a' && key < 'a' + (int) opts.size())
+            {
+                chosen = key - 'a';
+                break;
+            }
+        }
+    }
+    if (chosen < 0)
+        return;
+
+    _touch_unselect();
+    const touch_option &opt = opts[chosen];
+    switch (opt.type)
+    {
+    case TA_CMD:     macro_buf_add_cmd(opt.cmd);   break;
+    case TA_TRAVEL:  start_travel(gc);             break;
+    case TA_EXAMINE: full_describe_square(gc);     break;
+    case TA_OPEN:    open_door_action(delta);      break;
+    case TA_CLOSE:   close_door_action(delta);     break;
+    }
+}
+
+static void _touch_map()
+{
+    int kind, x, y;
+    if (!touch_map_take(kind, x, y))
+        return;
+    if (kind == 2)
+    {
+        if (!_touch_selected.origin())
+        {
+            const coord_def gc = _touch_selected;
+            _touch_unselect();
+            full_describe_square(gc);
+        }
+        return;
+    }
+    coord_def gc;
+    if (!tiles.touch_to_grid(x, y, gc))
+        return;
+    if (kind == 0)
+        _touch_select(gc);
+    else
+        _touch_action_menu(gc);
+}
+#endif
+
 // We handle the synthetic keys, key_to_command() handles the
 // real ones.
 static command_type _keycode_to_command(keycode_type key)
@@ -2787,6 +3046,9 @@ static command_type _keycode_to_command(keycode_type key)
     {
 #ifdef USE_TILE
     case CK_MOUSE_CMD:    return CMD_NEXT_CMD;
+#endif
+#ifdef __ANDROID__
+    case CK_TOUCH_MAP:    _touch_map(); return CMD_NEXT_CMD;
 #endif
 
     case KEY_MACRO_DISABLE_MORE: return CMD_DISABLE_MORE;

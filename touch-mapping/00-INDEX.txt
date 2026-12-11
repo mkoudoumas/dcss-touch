@@ -98,8 +98,14 @@ MAPPING COMPLETE (2026-12-10) - WHAT TO BUILD, IN ORDER
    (Items Spells Abilities Fire Explore Fight Wait), swipe to move,
    log tap = history, burger menu, bars hide under game menus,
    immersive full screen. Item action bar (1e) seen working from Items.
-   STILL TO DO in part 3: tap = select tile + info strip, long-press
-   interaction menus, look mode (pan/zoom), aiming bar, map screen bar
+   BATCH 2 BUILT 2026-12-11, checked on the emulator by Claude: tap a
+   tile = yellow box + info strip (tap the strip = examine), long press =
+   action menu: yourself (pick up, stairs/altar/shop, wait, rest, swap
+   weapons, shout, examine), next to you (attack / swap places / open or
+   close door / step here / attack this square), far tiles (travel here,
+   examine). Not yet: "travel there and pick up" in one step, fire /
+   spells at a monster from its menu (comes with the aiming bar).
+   STILL TO DO in part 3: look mode (pan/zoom), aiming bar, map screen bar
    + travel menu, pull-down stats panel, swipe-and-hold to run,
    Close button on game menus (e.g. end-of-game inventory).
 4. THE REST: 15 raw prompts as popups (03 part B, building blocks 03 D),
