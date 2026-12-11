@@ -60,8 +60,8 @@ MAPPING COMPLETE (2026-12-10) - WHAT TO BUILD, IN ORDER
    e. Item actions are only text -> buttons (G11, 06 C2)
    f. Menu rows too small to hit with a finger -> big rows + bigger text
       + "Menu size" setting (06 N6, 01 section 17)
-   f. Text boxes: phone keyboard / number pad hook (07)
-   g. Save when the app goes to the background (G5)
+   g. Text boxes: phone keyboard / number pad hook (07)
+   h. Save when the app goes to the background (G5)
 2. ONE-LINE OPTION DEFAULTS for Android:
    spell_menu = true (03 P3), item prompts open the list (03 part A),
    show_more = false (08 W4), tile_skip_title = true (09 E2),
