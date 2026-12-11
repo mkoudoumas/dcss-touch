@@ -244,8 +244,17 @@ FAVOURITE ITEMS (replaces the "quick slots" idea)               (2026-12-11)
   - LONG PRESS an item in the favourites menu (safety) -> its
     DESCRIPTION with the normal item bottom bar (all actions, Favourite
     to remove it, Close).
-  - Still to decide: how many favourites, what happens when a
-    favourite item is used up.
+  - USED UP / NOT CARRIED: the favourite STAYS in the menu, GREYED OUT
+    (cannot be tapped). When you pick up that kind of item again it
+    becomes active again by itself.
+    How it works: potions, scrolls, wands, other consumables and
+    gadgets are remembered by KIND (e.g. "potion of heal wounds"), so
+    any one of that kind counts. Weapons, armour and jewellery are
+    remembered as THAT exact item (many items share a name, e.g. two
+    "+0 daggers").
+    A greyed-out favourite can be removed with long press -> Favourite.
+  - Favourites are saved WITH THE CHARACTER (each character has its own).
+  - Still to decide: how many favourites.
 
 SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   - TAP a spell in the Spells list -> its DESCRIPTION; the bottom bar
