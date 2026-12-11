@@ -34,6 +34,9 @@
 #endif
 #include "ui.h"
 #include "unwind.h"
+#ifdef __ANDROID__
+#include "syscalls.h"
+#endif
 
 using namespace ui;
 
@@ -958,6 +961,9 @@ int SkillMenu::read_skill_target(skill_type sk)
                                             skill_name(sk)));
     progress->set_tag("skill_target");
 
+#ifdef __ANDROID__
+    touch_number_input touch_numbers(true); // targets like 12.5
+#endif
     edit_result r = progress->edit(&prefill, _keyfun_target_input);
 
     const char *result_buf = r.text.c_str();

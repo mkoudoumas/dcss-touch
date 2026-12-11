@@ -1663,6 +1663,9 @@ bool Menu::title_prompt(char linebuf[], int bufsz, const char* prompt, string he
 #endif
     m_filter = new resumable_line_reader(linebuf, bufsz);
     m_filter->set_prompt(prompt);
+#if defined(USE_TILE_LOCAL) && defined(__ANDROID__)
+    touch_text_entry touch_keyboard_shown;
+#endif
     // ugly to use a member variable for this, maybe generalize to a feature
     // of line_reader?
     _title_prompt_help_tag = help_tag;

@@ -184,6 +184,70 @@ void jni_choice_popup_hide()
     env->DeleteLocalRef(sdlClass);
 }
 
+// Touch UI: text entry (see syscalls.h). Tells Android which input to show:
+// jniTextEntry(mode) with a touch_entry_mode value (0 = hide).
+static void _jni_text_entry(touch_entry_mode mode)
+{
+    JNIEnv *env = Android_JNI_GetEnv();
+    jclass sdlClass = env->FindClass("org/libsdl/app/SDLActivity");
+    if (!sdlClass)
+        return;
+    jmethodID mid = env->GetStaticMethodID(sdlClass, "jniTextEntry", "(I)V");
+    if (mid)
+        env->CallStaticVoidMethod(sdlClass, mid, (jint) mode);
+    env->DeleteLocalRef(sdlClass);
+}
+
+static touch_entry_mode _touch_number_hint = touch_entry_mode::none;
+static std::vector<std::pair<const void *, touch_entry_mode>> _touch_entries;
+
+static void _touch_entry_update()
+{
+    static touch_entry_mode shown = touch_entry_mode::none;
+    const touch_entry_mode want = _touch_entries.empty()
+                                  ? touch_entry_mode::none
+                                  : _touch_entries.back().second;
+    if (want == shown)
+        return;
+    shown = want;
+    _jni_text_entry(want);
+}
+
+void touch_text_entry_begin(const void *owner)
+{
+    touch_text_entry_end(owner); // never twice for one owner
+    const touch_entry_mode mode = _touch_number_hint != touch_entry_mode::none
+                                  ? _touch_number_hint
+                                  : touch_entry_mode::text;
+    _touch_entries.emplace_back(owner, mode);
+    _touch_entry_update();
+}
+
+void touch_text_entry_end(const void *owner)
+{
+    for (auto it = _touch_entries.begin(); it != _touch_entries.end(); ++it)
+    {
+        if (it->first == owner)
+        {
+            _touch_entries.erase(it);
+            _touch_entry_update();
+            return;
+        }
+    }
+}
+
+touch_number_input::touch_number_input(bool decimal)
+    : m_prev(_touch_number_hint)
+{
+    _touch_number_hint = decimal ? touch_entry_mode::decimal
+                                 : touch_entry_mode::number;
+}
+
+touch_number_input::~touch_number_input()
+{
+    _touch_number_hint = m_prev;
+}
+
 // Touch UI: tell Android that a --more-- pause started (waiting = true) or
 // ended, so it can show or hide the CONTINUE bar. forced = danger pause.
 void jni_more_prompt(bool waiting, bool forced)

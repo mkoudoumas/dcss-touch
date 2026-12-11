@@ -70,6 +70,9 @@
 #include "unwind.h"
 #include "view.h"
 #include "zot.h"
+#ifdef __ANDROID__
+#include "syscalls.h"
+#endif
 
 #define AUTO_REST_STATUS_POS "autorest_status_pos"
 
@@ -2863,6 +2866,9 @@ static level_pos _prompt_travel_depth(const level_id &id, bool remember_targ)
              _get_trans_travel_dest(target, true).c_str());
 
         char buf[100];
+#ifdef __ANDROID__
+        touch_number_input touch_numbers;
+#endif
         const int response =
             cancellable_get_line(buf, sizeof buf, nullptr,
                                  _travel_depth_keyfilter, "", "travel_depth");

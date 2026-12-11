@@ -429,6 +429,11 @@ protected:
     char            *cur;
     int             length;
     int             pos;
+#ifdef __ANDROID__
+    // Touch UI: show the phone keyboard / number pad while reading. Off for
+    // readers that are fed keys from elsewhere (resumable_line_reader).
+    bool            touch_keyboard = true;
+#endif
 };
 
 #ifdef USE_TILE_LOCAL
@@ -452,7 +457,13 @@ protected:
 class resumable_line_reader : public line_reader
 {
 public:
-    resumable_line_reader(char *buf, size_t sz) : line_reader(buf, sz, sz) { read_line(); };
+    resumable_line_reader(char *buf, size_t sz) : line_reader(buf, sz, sz)
+    {
+#ifdef __ANDROID__
+        touch_keyboard = false; // Menu::title_prompt shows it instead
+#endif
+        read_line();
+    };
     int putkey(int ch) { return process_key_core(ch); };
 protected:
     virtual int getkey() override { return CK_NO_KEY; };

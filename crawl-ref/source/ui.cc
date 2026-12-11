@@ -36,6 +36,10 @@
 # include "view.h"
 #endif
 
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+# include "syscalls.h"
+#endif
+
 #ifdef USE_TILE_WEB
 # include <unordered_map>
 #endif
@@ -1891,6 +1895,13 @@ TextEntry::TextEntry() : m_line_reader(m_buffer, sizeof(m_buffer))
 #endif
 }
 
+#ifdef __ANDROID__
+TextEntry::~TextEntry()
+{
+    touch_text_entry_end(this);
+}
+#endif
+
 void TextEntry::_render()
 {
     const bool has_focus = ui::get_focused_widget() == this;
@@ -2022,6 +2033,13 @@ bool TextEntry::on_event(const Event& event)
     {
     case Event::Type::FocusIn:
     case Event::Type::FocusOut:
+#ifdef __ANDROID__
+        // Touch UI: phone keyboard while this text box has focus
+        if (event.type() == Event::Type::FocusIn)
+            touch_text_entry_begin(this);
+        else
+            touch_text_entry_end(this);
+#endif
         set_cursor_enabled(event.type() == Event::Type::FocusIn);
         _expose();
         return true;

@@ -1095,6 +1095,9 @@ class TextEntry : public Widget
 {
 public:
     TextEntry();
+#ifdef __ANDROID__
+    ~TextEntry();
+#endif
     virtual void _render() override;
     virtual SizeReq _get_preferred_size(Direction dim, int prosp_width) override;
     virtual void _allocate_region() override;

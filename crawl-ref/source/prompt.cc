@@ -24,6 +24,9 @@
 #endif
 #include "viewchar.h"
 #include "ui.h"
+#ifdef __ANDROID__
+#include "syscalls.h"
+#endif
 
 namespace ui
 {
@@ -319,7 +322,15 @@ int prompt_for_quantity(const char *prompt)
 {
     msgwin_prompt(prompt);
 
-    int ch = getch_ck();
+    int ch;
+    {
+#ifdef __ANDROID__
+        // Touch UI: the first digit is read here, before the text box
+        touch_number_input touch_numbers;
+        touch_text_entry touch_pad;
+#endif
+        ch = getch_ck();
+    }
     if (ch == CK_ENTER || ch == ';')
         return -1;
     else if (ch == CK_ESCAPE || ch == CK_REDRAW)
@@ -342,6 +353,9 @@ int prompt_for_int(const char *prompt, bool nonneg, const string &prefill)
 {
     char specs[80];
 
+#ifdef __ANDROID__
+    touch_number_input touch_numbers;
+#endif
     int getline_ret = msgwin_get_line(prompt, specs, sizeof(specs), nullptr,
                                             prefill);
 
@@ -361,6 +375,9 @@ double prompt_for_float(const char* prompt)
 {
     char specs[80];
 
+#ifdef __ANDROID__
+    touch_number_input touch_numbers(true);
+#endif
     int getline_ret = msgwin_get_line(prompt, specs, sizeof(specs));
 
     if (specs[0] == '\0' || getline_ret == CK_ESCAPE)

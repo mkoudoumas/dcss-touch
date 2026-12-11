@@ -33,6 +33,7 @@ import androidx.appcompat.app.AppCompatActivity;
 // CRAWL HACK: Custom keyboard
 import org.develz.crawl.DCSSChoicePopup;
 import org.develz.crawl.DCSSContinueBar;
+import org.develz.crawl.DCSSTextEntryBar;
 import org.develz.crawl.DCSSKeyboard;
 import org.develz.crawl.DCSSKeyboardExtra;
 import org.develz.crawl.R;
@@ -73,6 +74,7 @@ public class SDLActivity extends AppCompatActivity {
     protected static DCSSContinueBar mContinueBar;
     // Touch UI: button choice popup
     protected static DCSSChoicePopup mChoicePopup;
+    protected static DCSSTextEntryBar mTextEntryBar;
     // Touch UI: "Menu size" setting in percent (100 = normal)
     protected static int menuSizePercent = 100;
     protected static int keyboardOption;
@@ -156,6 +158,7 @@ public class SDLActivity extends AppCompatActivity {
         mKeyboardExtra = null;
         mContinueBar = null;
         mChoicePopup = null;
+        mTextEntryBar = null;
         keyboardOption = 0;
         extraKeyboardOption = 0;
         keyboardSize = 0;
@@ -315,6 +318,22 @@ public class SDLActivity extends AppCompatActivity {
         mChoicePopup.setLayoutParams(new RelativeLayout.LayoutParams(
                 RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
         mLayout.addView(mChoicePopup);
+
+        // Touch UI: OK / Cancel bar and number pad for text boxes
+        mTextEntryBar = new DCSSTextEntryBar(this, new DCSSTextEntryBar.Listener() {
+            @Override
+            public void send(String text) {
+                sendGameInput(text);
+            }
+
+            @Override
+            public void showKeyboard() {
+                showPhoneKeyboard(true);
+            }
+        });
+        mTextEntryBar.setLayoutParams(new RelativeLayout.LayoutParams(
+                RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
+        mLayout.addView(mTextEntryBar);
 
         setContentView(mLayout);
         // CRAWL HACK: Custom keyboard (END)
@@ -917,6 +936,9 @@ public class SDLActivity extends AppCompatActivity {
         } else if (text.equals("\r")) {
             SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_ENTER);
             SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_ENTER);
+        } else if (text.equals("\b")) {
+            SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_DEL);
+            SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_DEL);
         } else {
             nativeSendText(text);
         }
@@ -931,6 +953,48 @@ public class SDLActivity extends AppCompatActivity {
 
     public static int jniMenuSizePercent() {
         return menuSizePercent;
+    }
+
+    // Touch UI: called by the game (JNI) while it reads typed text.
+    // mode: 0 = none, 1 = words (phone keyboard), 2 = number pad,
+    // 3 = number pad with a decimal point (see DCSSTextEntryBar).
+    public static void jniTextEntry(int mode) {
+        if (mSingleton == null)
+            return;
+        mSingleton.runOnUiThread(() -> {
+            if (mTextEntryBar == null)
+                return;
+            int old = mTextEntryBar.getMode();
+            mTextEntryBar.setMode(mode);
+            if (mode == DCSSTextEntryBar.MODE_TEXT)
+                showPhoneKeyboard(true);
+            else if (old == DCSSTextEntryBar.MODE_TEXT)
+                showPhoneKeyboard(false);
+        });
+    }
+
+    // Touch UI: open / close the phone's own keyboard (Gboard etc.) for a
+    // text box, whatever the "Virtual keyboard" setting is. Must run on the
+    // UI thread.
+    static void showPhoneKeyboard(boolean show) {
+        if (mTextEdit == null)
+            return;
+        InputMethodManager imm = (InputMethodManager)
+                SDL.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (show) {
+            mTextEdit.setFocusable(true);
+            mTextEdit.setFocusableInTouchMode(true);
+            mTextEdit.setVisibility(View.VISIBLE);
+            mTextEdit.requestFocus();
+            imm.restartInput(mTextEdit);
+            imm.showSoftInput(mTextEdit, InputMethodManager.SHOW_FORCED);
+        } else {
+            imm.hideSoftInputFromWindow(mTextEdit.getWindowToken(), 0);
+            if (keyboardOption != 3) {
+                mTextEdit.setFocusableInTouchMode(false);
+                mTextEdit.setFocusable(false);
+            }
+        }
     }
 
     // Touch UI: called by the game (JNI) to show / hide a choice popup

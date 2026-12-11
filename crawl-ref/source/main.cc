@@ -2894,6 +2894,9 @@ static int _get_num_and_char(const char* prompt, char* buf, int buf_len)
 {
     if (prompt != nullptr)
         msgwin_prompt(prompt);
+#ifdef __ANDROID__
+    touch_number_input touch_numbers;
+#endif
     auto ret = cancellable_get_line(buf, buf_len, nullptr, keyfun_num_and_char, "", "repeat");
     msgwin_reply(buf);
     return ret;

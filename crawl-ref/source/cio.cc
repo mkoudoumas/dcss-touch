@@ -24,6 +24,9 @@
 #include "windowmanager.h"
 #endif
 #include "ui.h"
+#ifdef __ANDROID__
+#include "syscalls.h"
+#endif
 
 // only used in fake shift/ctrl handling, I guess this is to really make sure
 // they work?
@@ -600,6 +603,9 @@ int line_reader::getkey()
 
 int line_reader::read_line_core(bool reset_cursor)
 {
+#ifdef __ANDROID__
+    touch_text_entry touch_keyboard_shown(touch_keyboard);
+#endif
     length = strlen(buffer);
     int width = strwidth(buffer);
 

@@ -67,6 +67,46 @@ struct touch_choice_popup
     touch_choice_popup(const touch_choice_popup&) = delete;
     touch_choice_popup &operator=(const touch_choice_popup&) = delete;
 };
+
+// Touch UI (07-text-entry.txt, must-do 1g): while the game reads typed
+// text, Android shows the phone keyboard (words) or our number pad
+// (numbers), plus OK / Cancel. Text boxes can nest, so this is a stack
+// keyed by an owner pointer; the top entry decides what is shown.
+enum class touch_entry_mode { none = 0, text = 1, number = 2, decimal = 3 };
+void touch_text_entry_begin(const void *owner);
+void touch_text_entry_end(const void *owner);
+
+// Scoped text box: the phone keyboard (or the number pad, see below) is
+// shown while this lives.
+struct touch_text_entry
+{
+    explicit touch_text_entry(bool active = true) : m_active(active)
+    {
+        if (m_active)
+            touch_text_entry_begin(this);
+    }
+    ~touch_text_entry()
+    {
+        if (m_active)
+            touch_text_entry_end(this);
+    }
+    touch_text_entry(const touch_text_entry&) = delete;
+    touch_text_entry &operator=(const touch_text_entry&) = delete;
+private:
+    bool m_active;
+};
+
+// Scoped hint: text boxes that START while this lives only take numbers,
+// so they get our number pad instead of the phone keyboard.
+struct touch_number_input
+{
+    explicit touch_number_input(bool decimal = false);
+    ~touch_number_input();
+    touch_number_input(const touch_number_input&) = delete;
+    touch_number_input &operator=(const touch_number_input&) = delete;
+private:
+    touch_entry_mode m_prev;
+};
 #endif
 
 #ifndef CRAWL_HAVE_FDATASYNC
