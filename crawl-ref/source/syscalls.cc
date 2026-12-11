@@ -264,25 +264,33 @@ void touch_report_layout(int map_top, int map_bottom, int msg_top,
     env->DeleteLocalRef(cls);
 }
 
+// Screen modes for Android: 0 = nothing of ours (main menu, character
+// creation...), 1 = the play screen, 2 = a game menu / popup is open in a
+// game or at its end: Android shows a Close bar (sends Esc), so no screen
+// depends on the back gesture.
 void touch_update_play_screen()
 {
     static int shown = -1;
-    const bool active = crawl_state.need_save
-                        && !crawl_state.updating_scores
-                        && !crawl_state.saving_game
-                        && !ui::has_layout()
-                        && !tiles.get_map_display();
-    if ((int) active == shown)
+    const bool in_game = crawl_state.need_save || crawl_state.updating_scores;
+    int mode = 0;
+    if (in_game && ui::has_layout())
+        mode = 2;
+    else if (crawl_state.need_save && !crawl_state.updating_scores
+             && !crawl_state.saving_game && !tiles.get_map_display())
+    {
+        mode = 1;
+    }
+    if (mode == shown)
         return;
-    shown = active;
+    shown = mode;
 
     JNIEnv *env = Android_JNI_GetEnv();
     jclass cls = _sdl_class(env);
     if (!cls)
         return;
-    jmethodID mid = env->GetStaticMethodID(cls, "jniPlayScreen", "(Z)V");
+    jmethodID mid = env->GetStaticMethodID(cls, "jniScreenMode", "(I)V");
     if (mid)
-        env->CallStaticVoidMethod(cls, mid, (jboolean) active);
+        env->CallStaticVoidMethod(cls, mid, (jint) mode);
     env->DeleteLocalRef(cls);
 }
 

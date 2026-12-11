@@ -20,6 +20,9 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.Space;
 import android.widget.TextView;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.os.*;
 import android.util.Log;
 import android.util.SparseArray;
@@ -77,6 +80,7 @@ public class SDLActivity extends AppCompatActivity {
     protected static DCSSChoicePopup mChoicePopup;
     protected static DCSSTextEntryBar mTextEntryBar;
     protected static DCSSPlayScreen mPlayScreen;
+    protected static TextView mCloseBar;
     protected static DCSSChoicePopup mMenuPopup;
     // Touch UI: "Menu size" setting in percent (100 = normal)
     protected static int menuSizePercent = 100;
@@ -163,6 +167,7 @@ public class SDLActivity extends AppCompatActivity {
         mChoicePopup = null;
         mTextEntryBar = null;
         mPlayScreen = null;
+        mCloseBar = null;
         mMenuPopup = null;
         keyboardOption = 0;
         extraKeyboardOption = 0;
@@ -334,6 +339,28 @@ public class SDLActivity extends AppCompatActivity {
         mPlayScreen.setLayoutParams(new RelativeLayout.LayoutParams(
                 RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
         mLayout.addView(mPlayScreen);
+
+        // Touch UI: Close bar under every game menu / popup (sends Esc), so
+        // no screen depends on the back gesture (01-design-decisions 11).
+        // Our own popups with their own Close button are drawn over it.
+        mCloseBar = new TextView(this);
+        mCloseBar.setText("Close");
+        mCloseBar.setTextColor(Color.WHITE);
+        mCloseBar.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        mCloseBar.setTypeface(Typeface.DEFAULT_BOLD);
+        mCloseBar.setGravity(Gravity.CENTER);
+        mCloseBar.setBackgroundColor(Color.parseColor("#2a2a2a"));
+        mCloseBar.setVisibility(View.GONE);
+        mCloseBar.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            sendGameInput("\u001b");
+        });
+        RelativeLayout.LayoutParams closeParams = new RelativeLayout.LayoutParams(
+                RelativeLayout.LayoutParams.MATCH_PARENT,
+                Math.round(56 * getResources().getDisplayMetrics().density));
+        closeParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        mCloseBar.setLayoutParams(closeParams);
+        mLayout.addView(mCloseBar);
 
         // Touch UI: the burger menu. "\u0001" = just close it.
         mMenuPopup = new DCSSChoicePopup(this, text -> {
@@ -1021,15 +1048,17 @@ public class SDLActivity extends AppCompatActivity {
         });
     }
 
-    // Touch UI part 3: the game shows the plain map (true) or a menu /
-    // nothing to play (false).
-    public static void jniPlayScreen(boolean active) {
+    // Touch UI part 3: what the game shows. 0 = nothing of ours, 1 = the
+    // plain map (play screen), 2 = a game menu / popup (Close bar).
+    public static void jniScreenMode(int mode) {
         if (mSingleton == null)
             return;
         mSingleton.runOnUiThread(() -> {
             if (mPlayScreen != null)
-                mPlayScreen.setActive(active);
-            if (!active && mMenuPopup != null && mMenuPopup.isOpen())
+                mPlayScreen.setActive(mode == 1);
+            if (mCloseBar != null)
+                mCloseBar.setVisibility(mode == 2 ? View.VISIBLE : View.GONE);
+            if (mode != 1 && mMenuPopup != null && mMenuPopup.isOpen())
                 mMenuPopup.hidePopup();
         });
     }
