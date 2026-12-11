@@ -569,6 +569,15 @@ static int _find_save(const vector<player_save_info>& chars, const string& name)
     return -1;
 }
 
+#ifdef __ANDROID__
+static touch_after_game _touch_after_game = touch_after_game::none;
+
+void touch_set_after_game(touch_after_game choice)
+{
+    _touch_after_game = choice;
+}
+#endif
+
 static bool _game_defined(const newgame_def& ng)
 {
     return ng.type != NUM_GAME_TYPE
@@ -1066,6 +1075,30 @@ bool startup_step()
          && Options.name_bypasses_menu
          && is_good_name(choice.name, false);
 
+#ifdef __ANDROID__
+    // Touch UI (09 S22): the goodbye screen's buttons
+    const touch_after_game after_game = _touch_after_game;
+    _touch_after_game = touch_after_game::none;
+    if (after_game == touch_after_game::main_menu)
+    {
+        crawl_state.bypassed_startup_menu = false;
+        crawl_state.last_type = GAME_TYPE_UNSPECIFIED;
+        _show_startup_menu(choice, defaults);
+        crawl_state.type = choice.type;
+    }
+    else if (after_game == touch_after_game::play_again
+             && crawl_state.last_type != GAME_TYPE_TUTORIAL
+             && crawl_state.last_type != GAME_TYPE_SPRINT
+             && _game_defined(defaults))
+    {
+        // Same as the main menu's Tab "quick-start last combo"
+        crawl_state.bypassed_startup_menu = false;
+        choice = defaults;
+        forget_weapon_if_random(choice);
+        crawl_state.type = choice.type;
+    }
+    else
+#endif
     if (crawl_state.last_type == GAME_TYPE_TUTORIAL
         || crawl_state.last_type == GAME_TYPE_SPRINT)
     {

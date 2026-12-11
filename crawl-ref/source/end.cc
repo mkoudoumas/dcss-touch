@@ -43,6 +43,7 @@
 
 #ifdef __ANDROID__
 #include <android/log.h>
+#include "syscalls.h"
 #endif
 
 using namespace ui;
@@ -404,7 +405,26 @@ NORETURN void end_game(scorefile_entry &se)
 
     auto popup = make_shared<ui::Popup>(std::move(vbox));
     bool done = false;
+#ifdef __ANDROID__
+    // Touch UI (09 S22): "Back to main menu" / "Play again" buttons. The
+    // Play again button sends 'P'; any other key closes it like "Back to
+    // main menu".
+    popup->on_keydown_event([&](const KeyEvent& ev) {
+        touch_set_after_game(ev.key() == 'P'
+                             ? touch_after_game::play_again
+                             : touch_after_game::main_menu);
+        return done = true;
+    });
+    unique_ptr<touch_choice_popup> buttons;
+    if (!crawl_state.seen_hups && !crawl_state.disables[DIS_CONFIRMATIONS])
+    {
+        buttons = make_unique<touch_choice_popup>("",
+            vector<string>{ "Play again", "Back to main menu" },
+            vector<string>{ "P", "\r" }, "", "\r", true);
+    }
+#else
     popup->on_keydown_event([&](const KeyEvent&) { return done = true; });
+#endif
 
     if (!crawl_state.seen_hups && !crawl_state.disables[DIS_CONFIRMATIONS])
     {

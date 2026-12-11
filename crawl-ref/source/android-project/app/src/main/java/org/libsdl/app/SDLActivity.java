@@ -921,12 +921,13 @@ public class SDLActivity extends AppCompatActivity {
 
     // Touch UI: called by the game (JNI) to show / hide a choice popup
     public static void jniChoicePopupShow(String title, String[] labels, String[] sends,
-                                          String cancelLabel, String cancelSend) {
+                                          String cancelLabel, String cancelSend,
+                                          boolean docked) {
         if (mSingleton == null)
             return;
         mSingleton.runOnUiThread(() -> {
             if (mChoicePopup != null)
-                mChoicePopup.showPopup(title, labels, sends, cancelLabel, cancelSend);
+                mChoicePopup.showPopup(title, labels, sends, cancelLabel, cancelSend, docked);
         });
     }
 

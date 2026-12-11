@@ -30,15 +30,18 @@ void jni_more_prompt(bool waiting, bool forced);
 
 // Touch UI: button choice popup (touch-mapping/03-prompts.txt part D, 1).
 // Each button sends its text to the game as if typed; "\x1b" sends Esc and
-// "\r" sends Enter. cancel_label empty = no Cancel button (and the back
-// gesture does nothing). The popup stays until jni_choice_popup_hide().
+// "\r" sends Enter. cancel_label empty = no Cancel button. The back gesture
+// sends cancel_send (empty = back does nothing). docked = no dimming, buttons in a strip at the
+// bottom of the screen so the game screen stays visible. The popup stays
+// until jni_choice_popup_hide().
 #include <string>
 #include <vector>
 void jni_choice_popup_show(const std::string &title,
                            const std::vector<std::string> &labels,
                            const std::vector<std::string> &sends,
                            const std::string &cancel_label = "",
-                           const std::string &cancel_send = "\x1b");
+                           const std::string &cancel_send = "",
+                           bool docked = false);
 void jni_choice_popup_hide();
 
 // Shows the popup while in scope, hides it however the scope is left.
@@ -48,9 +51,11 @@ struct touch_choice_popup
                        const std::vector<std::string> &labels,
                        const std::vector<std::string> &sends,
                        const std::string &cancel_label = "",
-                       const std::string &cancel_send = "\x1b")
+                       const std::string &cancel_send = "",
+                       bool docked = false)
     {
-        jni_choice_popup_show(title, labels, sends, cancel_label, cancel_send);
+        jni_choice_popup_show(title, labels, sends, cancel_label, cancel_send,
+                              docked);
     }
     ~touch_choice_popup() { jni_choice_popup_hide(); }
     touch_choice_popup(const touch_choice_popup&) = delete;

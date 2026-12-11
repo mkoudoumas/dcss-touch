@@ -118,7 +118,8 @@ void jni_choice_popup_show(const std::string &title,
                            const std::vector<std::string> &labels,
                            const std::vector<std::string> &sends,
                            const std::string &cancel_label,
-                           const std::string &cancel_send)
+                           const std::string &cancel_send,
+                           bool docked)
 {
     JNIEnv *env = Android_JNI_GetEnv();
     jclass sdlClass = env->FindClass("org/libsdl/app/SDLActivity");
@@ -126,7 +127,7 @@ void jni_choice_popup_show(const std::string &title,
         return;
     jmethodID mid = env->GetStaticMethodID(sdlClass, "jniChoicePopupShow",
         "(Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;"
-        "Ljava/lang/String;Ljava/lang/String;)V");
+        "Ljava/lang/String;Ljava/lang/String;Z)V");
     if (mid)
     {
         jstring jtitle = env->NewStringUTF(title.c_str());
@@ -135,7 +136,7 @@ void jni_choice_popup_show(const std::string &title,
         jstring jcancel = env->NewStringUTF(cancel_label.c_str());
         jstring jcancel_send = env->NewStringUTF(cancel_send.c_str());
         env->CallStaticVoidMethod(sdlClass, mid, jtitle, jlabels, jsends,
-                                  jcancel, jcancel_send);
+                                  jcancel, jcancel_send, (jboolean) docked);
         env->DeleteLocalRef(jtitle);
         env->DeleteLocalRef(jlabels);
         env->DeleteLocalRef(jsends);

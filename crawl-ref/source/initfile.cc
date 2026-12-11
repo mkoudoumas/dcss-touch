@@ -846,7 +846,12 @@ const vector<GameOption*> game_options::build_options_list()
         new StringGameOption(ON_SET_NAME(tile_tag_pref), "auto", false,
             [this]() { tile_tag_pref = _str_to_tag_pref(tile_tag_pref_option); }),
 
+#ifdef __ANDROID__
+        // Touch UI (09 E2): no "press any key to start" screen on Android
+        new BoolGameOption(SIMPLE_NAME(tile_skip_title), true),
+#else
         new BoolGameOption(SIMPLE_NAME(tile_skip_title), false),
+#endif
         new BoolGameOption(SIMPLE_NAME(tile_menu_icons), true),
         new BoolGameOption(SIMPLE_NAME(tile_filter_scaling), false),
         new BoolGameOption(SIMPLE_NAME(tile_force_overlay), false),

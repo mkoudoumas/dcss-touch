@@ -87,18 +87,25 @@ public class DCSSChoicePopup extends FrameLayout {
 
     /** Show the popup. Must be called on the UI thread. */
     public void showPopup(String title, String[] labels, String[] sends,
-                          String cancelLabel, String cancelSend) {
+                          String cancelLabel, String cancelSend, boolean docked) {
+        // Docked: no dimming, panel along the bottom, game screen visible
+        setBackgroundColor(docked ? Color.TRANSPARENT : Color.argb(170, 0, 0, 0));
+        // Docked: taps above the panel reach the game (e.g. to scroll)
+        setClickable(!docked);
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
+        lp.gravity = docked ? Gravity.BOTTOM : Gravity.CENTER;
+        int m = docked ? 0 : dp(20);
+        lp.setMargins(m, m, m, m);
+        panel.setLayoutParams(lp);
         titleView.setText(title);
         titleView.setVisibility(title.isEmpty() ? View.GONE : View.VISIBLE);
         buttons.removeAllViews();
         for (int i = 0; i < labels.length && i < sends.length; i++)
             buttons.addView(makeButton(labels[i], sends[i], COLOR_BUTTON));
-        if (cancelLabel != null && !cancelLabel.isEmpty()) {
-            this.cancelSend = cancelSend;
+        if (cancelLabel != null && !cancelLabel.isEmpty())
             buttons.addView(makeButton(cancelLabel, cancelSend, COLOR_CANCEL));
-        } else {
-            this.cancelSend = null;
-        }
+        // The back gesture sends cancelSend, with or without a Cancel button
+        this.cancelSend = (cancelSend == null || cancelSend.isEmpty()) ? null : cancelSend;
         readyAt = SystemClock.uptimeMillis() + READY_DELAY_MS;
         lastSendAt = 0;
         setVisibility(View.VISIBLE);
@@ -120,7 +127,7 @@ public class DCSSChoicePopup extends FrameLayout {
         return getVisibility() == View.VISIBLE;
     }
 
-    /** Back gesture: cancel if the popup has a Cancel button. */
+    /** Back gesture: sends cancelSend, if there is one. */
     public void onBack() {
         if (cancelSend != null)
             trySend(cancelSend, this);

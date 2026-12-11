@@ -85,6 +85,10 @@ void loading_screen_close()
     bool done = Options.tile_skip_title
         || crawl_state.test || crawl_state.script;
     popup->on_keydown_event([&](const KeyEvent&) { return done = true; });
+#ifdef __ANDROID__
+    // Touch UI (09 S1): a tap closes it too
+    popup->on_mousedown_event([&](const MouseEvent&) { return done = true; });
+#endif
     if (!done)
         loading_screen_update_msg(load_complete_msg);
     while (!done && !crawl_state.seen_hups)
