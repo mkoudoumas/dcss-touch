@@ -2969,6 +2969,26 @@ bool UIRoot::touch_drag(const Event& event)
         return false; // deliver the press as usual
     }
 
+    // Android's touch code only sends a press for a tap (when the finger
+    // lifts), never at the start of a drag. A phone has no hovering mouse,
+    // so movement means a finger is down: start the drag from here.
+    if (!m_touch_down && type == Event::Type::MouseMove)
+    {
+        m_touch_down = true;
+        m_touch_dragging = false;
+        m_touch_start_y = mev.y();
+        m_touch_scroller.reset();
+        Widget *w = hover_path.empty() ? nullptr : hover_path.back();
+        for (; w; w = w->_get_parent())
+            if (auto s = dynamic_cast<Scroller*>(w))
+            {
+                m_touch_scroller = s->get_shared();
+                m_touch_start_scroll = s->get_scroll();
+                break;
+            }
+        return false;
+    }
+
     if (!m_touch_down)
         return false;
 

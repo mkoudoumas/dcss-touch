@@ -330,7 +330,8 @@ void touch_push_stats()
         you.hp, you.hp_max,
         no_mp ? 0 : you.magic_points, no_mp ? 0 : you.max_magic_points,
         you.experience_level,
-        you.experience_level >= you.get_max_xl() ? -1 : get_exp_progress(),
+        you.experience_level >= you.get_max_xl() ? -1
+            : min(get_exp_progress(), 100), // over 100 while a level-up is pending
         you.armour_class_scaled(1), you.evasion_scaled(1),
         player_displayed_shield_class(),
         you.stat(STAT_STR, false), you.stat(STAT_INT, false),
