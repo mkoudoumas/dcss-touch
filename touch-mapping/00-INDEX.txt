@@ -17,8 +17,9 @@ RESUME HERE (last session ended 2026-12-13)
   AIMING BAR built 2026-12-13 and checked on the emulator with the game's
   look cursor (x): bar shows, tap moves the cursor, drag pans, More...
   menu, Target yourself, long press = describe, Cancel restores the view.
-  Look mode is pushed (f1ad005); the aiming bar commits are local only
-  (push needs the user's OK).
+  Look mode and aiming bar are pushed (b4bc9bb). MAP SCREEN BAR built
+  2026-12-13 and checked on the emulator with the user's Hunter (see
+  section 3); commit is local until the user OKs a push.
 
   Test next (needs the user's game or a real situation):
     - AIMING: tested 2026-12-13 with the user's Deep Elf Hunter test
@@ -27,6 +28,11 @@ RESUME HERE (last session ended 2026-12-13)
       and killed it, the last target is remembered. Still untested:
       Prev / Next with 2+ monsters, "Cast a spell at it" (needs a
       caster), "Fire anyway (out of range)".
+    - MAP SCREEN: pinch on the level map was tested only through a
+      temporary button (emulator pinch events stopped reaching the app
+      this session, in look mode too); try a real pinch. Untested:
+      Lvl up / down with a second level, "Down one level" / "Up one
+      level", "Find an item...", "Add a level note", Restore level map.
     - look mode on a real phone: does drag / pinch FEEL right? (the map
       moves in whole tiles, zoom goes in steps of about 10%)
     - long press a monster next to you -> Attack / Swap places
@@ -36,7 +42,10 @@ RESUME HERE (last session ended 2026-12-13)
   Build next, in this order (part 3, see section 3 below):
     1. (done 2026-12-13) look mode
     2. (done 2026-12-13) aiming bar + "Fire at" / "Cast a spell at it"
-    3. map screen bar + travel menu (05-map-screen.txt)
+    3. (done 2026-12-13) map screen bar + travel menu. Still open from
+       05 section C: make the game's "Where to?" list touch-friendly
+       (Up / Down / Last target / Altars buttons, waypoints without the
+       * key) - the number pad for the depth already exists.
     4. pull-down stats panel, swipe-and-hold to run
     5. "travel there and pick up" in one step; Close button on the
        end-of-game inventory list
@@ -49,7 +58,11 @@ RESUME HERE (last session ended 2026-12-13)
   start it with emulator.exe -avd Medium_Phone_API_37.0 if adb sees no
   device. Pinch on the emulator: "adb emu event send" with ABS_MT_SLOT /
   ABS_MT_TRACKING_ID / ABS_MT_POSITION_X/Y (0-32767) and EV_SYN:0:0
-  (the name SYN_REPORT is refused). Install on
+  (the name SYN_REPORT is refused; add ABS_MT_PRESSURE:200 on the down
+  events). On 2026-12-13 these events reached the emulator's touch device
+  (getevent shows them) but NOT the app, so pinch could not be tested;
+  restarting the emulator may help. Reinstalling the APK kills the game
+  without saving: save first (burger > Game menu > Save). Install on
   the emulator with adb, drive it with taps and screenshots before asking
   the user to test. Never "git add -A" (the jni junctions would be added).
 
@@ -176,8 +189,26 @@ MAPPING COMPLETE (2026-12-10) - WHAT TO BUILD, IN ORDER
    looking also "Travel there". Long press on a hostile / neutral monster
    in play: "Fire at it", "Cast a spell at it" (sets the previous target,
    then f / z, so aiming opens with it targeted).
-   STILL TO DO in part 3: map screen bar
-   + travel menu, pull-down stats panel, swipe-and-hold to run,
+   MAP SCREEN BAR BUILT 2026-12-13 (05-map-screen A): screen mode 4 =
+   the level map is on top (viewmap.cc touch_levelmap_on_top); the bottom
+   bar becomes Close / Lvl up / Lvl down / Go to... / More... / TRAVEL.
+   Map: drag pans (the view may leave the cursor; any key or button
+   follows the cursor again), pinch zooms the map's own scale
+   (tile_map_scale, separate from play zoom), tap moves the cursor and
+   shows what is there (no jump), long press = tile menu: Travel here,
+   Describe, Exclude from travel / Change exclusion size, Exclusion
+   size... (just this square, radius 1-8), Add waypoint... (0-9, says
+   which one it replaces). TRAVEL = the game's "." (if the cursor is on
+   you, the first tap jumps to the last destination, the second goes).
+   Recenter (top bar) = cursor back to you. More...: Show on map... (you,
+   stairs, portals, traps, altars, waypoints, exclusions, remembered
+   items; each use = next one), Where would explore go?, Add a level
+   note, Clear all exclusions (asks), Clear travel trail, Forget level map
+   (asks), Restore level map, Help. TRAVEL MENU (Go to..., long press
+   TRAVEL, long press the top bar Map button): Down one level, Up one
+   level, Last destination, Go to level..., Find an item... (from the map
+   it closes the map first, then uses the game's G / Ctrl-F).
+   STILL TO DO in part 3: pull-down stats panel, swipe-and-hold to run,
    Close button on game menus (e.g. end-of-game inventory).
 4. THE REST: 15 raw prompts as popups (03 part B, building blocks 03 D),
    hold-to-confirm (G8), key names -> button icons in all text incl. the

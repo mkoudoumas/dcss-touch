@@ -46,6 +46,10 @@ import java.util.List;
  *                Cancel / Prev / Next / Options / FIRE replace the bottom
  *                bar; the map then works like look mode (tap = move the
  *                target, long press = describe, drag / pinch = pan / zoom).
+ *   MAP BAR    : while the level map is up (05-map-screen.txt): Close,
+ *                Level up / down, Go to... (travel menu), More..., TRAVEL
+ *                (long press = travel menu). Tap = cursor, long press =
+ *                tile menu (the game's), drag / pinch = pan / zoom.
  *   MAP        : swipe = move one step (8 directions, 45 degree slices),
  *                an arrow shows the direction while the finger is down,
  *                sliding back to the start cancels. Tap = nothing yet
@@ -105,6 +109,8 @@ public class DCSSPlayScreen extends FrameLayout {
     private final LinearLayout aimBar;
     private final View fireButton;
     private boolean aimMode = false;
+    private boolean mapMode = false;
+    private final LinearLayout mapBar;
     private int aimFlags = 0;
     // aim flags from the game (syscalls.h jni_aim_info)
     public static final int AIM_LOOKING = 1, AIM_SELF = 2, AIM_QUIVER = 4,
@@ -162,7 +168,12 @@ public class DCSSPlayScreen extends FrameLayout {
         bars.addView(xpBar, barParams());
         row1.addView(bars, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        recentreButton = topButton(0, "\u25CE", v -> host.look(2, 0, 0));
+        recentreButton = topButton(0, "\u25CE", v -> {
+            if (mapMode)
+                host.send("@"); // the level map: cursor back to you
+            else
+                host.look(2, 0, 0);
+        });
         recentreButton.setContentDescription("Recenter");
         recentreButton.setVisibility(View.GONE);
         row1.addView(recentreButton);
@@ -170,6 +181,11 @@ public class DCSSPlayScreen extends FrameLayout {
                                v -> setLookMode(!lookMode));
         row1.addView(lookButton);
         mapButton = topButton(R.drawable.dcss_cmd_display_map, "Map", v -> send("X"));
+        mapButton.setOnLongClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            showTravelMenu(false);
+            return true;
+        });
         row1.addView(mapButton);
         row1.addView(topButton(0, "☰", v -> host.openMenu()));
         topBar.addView(row1);
@@ -229,7 +245,7 @@ public class DCSSPlayScreen extends FrameLayout {
                 new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override
             public boolean onScale(ScaleGestureDetector d) {
-                if (!lookMode)
+                if (!lookMode && !mapMode)
                     return false;
                 scaling = true;
                 zoomPending *= d.getScaleFactor();
@@ -275,6 +291,28 @@ public class DCSSPlayScreen extends FrameLayout {
         aimBar.setVisibility(View.GONE);
         addView(aimBar, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, dp(BOTTOM_BAR_DP), Gravity.BOTTOM));
+
+        // ---- map bar (replaces the bottom bar on the level map) ----
+        mapBar = new LinearLayout(context);
+        mapBar.setOrientation(LinearLayout.HORIZONTAL);
+        mapBar.setBackgroundColor(COLOR_BAR);
+        mapBar.setPadding(dp(2), dp(3), dp(2), dp(3));
+        mapBar.setClickable(true);
+        mapBar.addView(aimButton("Close", COLOR_BUTTON, 1f, v -> host.send("\u001b")));
+        mapBar.addView(aimButton("Lvl \u25B2", COLOR_BUTTON, 1f, v -> host.send("[")));
+        mapBar.addView(aimButton("Lvl \u25BC", COLOR_BUTTON, 1f, v -> host.send("]")));
+        mapBar.addView(aimButton("Go to\u2026", COLOR_BUTTON, 1.1f, v -> showTravelMenu(true)));
+        mapBar.addView(aimButton("More\u2026", COLOR_BUTTON, 1.1f, v -> showMapOptions()));
+        View travel = aimButton("TRAVEL", Color.parseColor("#2e7d4f"), 1.5f, v -> host.send("."));
+        travel.setOnLongClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            showTravelMenu(true);
+            return true;
+        });
+        mapBar.addView(travel);
+        mapBar.setVisibility(View.GONE);
+        addView(mapBar, new FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, dp(BOTTOM_BAR_DP), Gravity.BOTTOM));
     }
 
     /** Height of a bar in pixels (what the game leaves free). */
@@ -297,11 +335,14 @@ public class DCSSPlayScreen extends FrameLayout {
         aimFlags = flags;
     }
 
-    /** The game's aiming screen opened / closed (screen mode 3). */
-    public void setAimMode(boolean on) {
-        if (on == aimMode)
+    /** The game's aiming screen (screen mode 3) / level map (mode 4)
+     *  opened or closed. */
+    public void setBarMode(boolean aim, boolean map) {
+        if (aim == aimMode && map == mapMode)
             return;
-        aimMode = on;
+        aimMode = aim;
+        mapMode = map;
+        boolean on = aim || map;
         cancelSwipe();
         if (on) {
             setLookMode(false);
@@ -310,15 +351,69 @@ public class DCSSPlayScreen extends FrameLayout {
         boolean looking = (aimFlags & AIM_LOOKING) != 0;
         fireButton.setVisibility(looking ? View.GONE : View.VISIBLE);
         bottomBar.setVisibility(on ? View.GONE : View.VISIBLE);
-        aimBar.setVisibility(on ? View.VISIBLE : View.GONE);
+        aimBar.setVisibility(aim ? View.VISIBLE : View.GONE);
+        mapBar.setVisibility(map ? View.VISIBLE : View.GONE);
         lookButton.setVisibility(on ? View.GONE : View.VISIBLE);
         mapButton.setVisibility(on ? View.GONE : View.VISIBLE);
         recentreButton.setVisibility(on || lookMode ? View.VISIBLE : View.GONE);
-        lookHint.setText(!on ? "LOOK: drag to move the map, pinch to zoom"
+        lookHint.setText(map ? "MAP: drag, pinch, hold a tile for options"
+                         : !aim ? "LOOK: drag to move the map, pinch to zoom"
                          : looking ? "LOOK: tap a tile to see what is there"
                          : "AIM: tap a target, then FIRE");
         updateLookHint();
     }
+
+    /** The travel menu (05-map-screen.txt A): from the map bar it closes
+     *  the map first, then uses the game's travel command (G). */
+    private void showTravelMenu(boolean fromMap) {
+        String pre = fromMap ? ESC_THEN : "";
+        host.showChoices("Travel", new String[] {
+            "Down one level", "Up one level", "Last destination",
+            "Go to level\u2026", "Find an item\u2026",
+        }, new String[] {
+            pre + "G>", pre + "G<", pre + "G\t", pre + "G", pre + "\u0006",
+        });
+    }
+
+    private void showMapOptions() {
+        host.showChoices("Map", new String[] {
+            "Show on map\u2026", "Where would explore go?", "Add a level note",
+            "Clear all exclusions", "Clear travel trail",
+            "Forget level map", "Restore level map", "Help",
+        }, new String[] {
+            SHOW_MENU, "o", "!",
+            ASK + "Clear every travel exclusion on this level?|Clear them|\u0005",
+            "\u0003",
+            ASK + "Forget the map of this level? (Restore level map brings it back.)|Forget it|\u0006",
+            "\u0015", "?",
+        });
+    }
+
+    /** Menu choices that start with \u0001 are ours, not keys for the game
+     *  (SDLActivity's menu popup hands them here). */
+    public void onMenuSentinel(String text) {
+        if (text.equals(DIRECTION_MENU)) {
+            String[][] d = directionChoices();
+            host.showChoices("Fire in a direction", d[0], d[1]);
+        } else if (text.equals(SHOW_MENU)) {
+            // the map's "find" keys: each use jumps to the next one
+            host.showChoices("Show on map", new String[] {
+                "You", "Up stairs", "Down stairs", "Portals", "Traps",
+                "Altars", "Waypoints", "Exclusions", "Remembered items",
+            }, new String[] {"@", "<", ">", "\\", "^", "_", "W", "E", "I"});
+        } else if (text.startsWith(ASK)) {
+            // question|button|key: ask before sending the key
+            String[] p = text.substring(ASK.length()).split("\\|", 3);
+            host.showChoices(p[0], new String[] {p[1]}, new String[] {p[2]});
+        } else if (text.startsWith(ESC_THEN)) {
+            host.send("\u001b");
+            host.send(text.substring(ESC_THEN.length()));
+        }
+    }
+
+    public static final String SHOW_MENU = "\u0001show";
+    public static final String ESC_THEN = "\u0001esc";
+    public static final String ASK = "\u0001ask";
 
     private void showAimOptions() {
         List<String> labels = new ArrayList<>();
@@ -379,14 +474,15 @@ public class DCSSPlayScreen extends FrameLayout {
         lookMode = on;
         cancelSwipe();
         lookButton.setBackground(rounded(on ? Color.parseColor("#e8c040") : COLOR_BUTTON));
-        recentreButton.setVisibility(on || aimMode ? View.VISIBLE : View.GONE);
+        recentreButton.setVisibility(on || aimMode || mapMode ? View.VISIBLE : View.GONE);
         updateLookHint();
         if (!on)
             host.look(2, 0, 0);
     }
 
     private void updateLookHint() {
-        lookHint.setVisibility((lookMode || aimMode) && infoStrip.getVisibility() != View.VISIBLE
+        lookHint.setVisibility((lookMode || aimMode || mapMode)
+                               && infoStrip.getVisibility() != View.VISIBLE
                                ? View.VISIBLE : View.GONE);
     }
 
@@ -458,7 +554,7 @@ public class DCSSPlayScreen extends FrameLayout {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (lookMode || aimMode)
+        if (lookMode || aimMode || mapMode)
             return lookTouch(event);
         float x = event.getX(), y = event.getY();
         switch (event.getActionMasked()) {
@@ -570,7 +666,7 @@ public class DCSSPlayScreen extends FrameLayout {
                 if (panning || scaling)
                     return true;
                 if (msgTop >= 0 && downY >= msgTop && downY <= msgBottom) {
-                    if (!aimMode)
+                    if (!aimMode && !mapMode)
                         send("\u0010");
                 }
                 else if (onMap)

@@ -387,12 +387,11 @@ public class SDLActivity extends AppCompatActivity {
         // Touch UI: the burger menu. "\u0001" = just close it.
         mMenuPopup = new DCSSChoicePopup(this, text -> {
             mMenuPopup.hidePopup();
-            if (text.equals(DCSSPlayScreen.DIRECTION_MENU)) {
-                // aiming options: "Fire in a direction..."
-                String[][] d = DCSSPlayScreen.directionChoices();
-                mMenuPopup.showPopup("Fire in a direction", d[0], d[1],
-                                     "Close", "\u0001", false);
-            } else if (!text.startsWith("\u0001"))
+            if (text.startsWith("\u0001")) {
+                // our own sub menus / key sequences (DCSSPlayScreen)
+                if (mPlayScreen != null)
+                    mPlayScreen.onMenuSentinel(text);
+            } else
                 sendGameInput(text);
         });
         mMenuPopup.setLayoutParams(new RelativeLayout.LayoutParams(
@@ -1109,18 +1108,20 @@ public class SDLActivity extends AppCompatActivity {
 
     // Touch UI part 3: what the game shows. 0 = nothing of ours, 1 = the
     // plain map (play screen), 2 = a game menu / popup (Close bar),
-    // 3 = the aiming screen (play screen with the aiming bar).
+    // 3 = the aiming screen (play screen with the aiming bar), 4 = the
+    // level map (play screen with the map bar).
     public static void jniScreenMode(int mode) {
         if (mSingleton == null)
             return;
         mSingleton.runOnUiThread(() -> {
             if (mPlayScreen != null) {
-                mPlayScreen.setAimMode(mode == 3);
-                mPlayScreen.setActive(mode == 1 || mode == 3);
+                mPlayScreen.setBarMode(mode == 3, mode == 4);
+                mPlayScreen.setActive(mode == 1 || mode == 3 || mode == 4);
             }
             if (mCloseBar != null)
                 mCloseBar.setVisibility(mode == 2 ? View.VISIBLE : View.GONE);
-            if (mode != 1 && mode != 3 && mMenuPopup != null && mMenuPopup.isOpen())
+            if (mode != 1 && mode != 3 && mode != 4
+                    && mMenuPopup != null && mMenuPopup.isOpen())
                 mMenuPopup.hidePopup();
         });
     }

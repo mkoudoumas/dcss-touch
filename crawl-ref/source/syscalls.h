@@ -105,6 +105,10 @@ bool touch_look_pending();
 // look pans to it; ui::pump_events calls it.
 bool touch_aim_on_top();
 void touch_aim_handle();
+// Touch UI map screen (05-map-screen.txt): the level map is on top
+// (screen mode 4, map bar); touch_levelmap_handle applies map touches.
+bool touch_levelmap_on_top();
+void touch_levelmap_handle();
 // What the aiming bar may offer, bits: 1 just looking, 2 may target
 // yourself, 4 aiming the quiver, 8 aims at objects, 16 may fire in a
 // direction.

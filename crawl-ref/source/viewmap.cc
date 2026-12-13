@@ -39,6 +39,12 @@
 #include "view.h"
 #include "viewchar.h"
 #include "viewgeom.h"
+#ifdef __ANDROID__
+# include "cio.h"
+# include "exclude.h"
+# include "syscalls.h"
+# include "tilesdl.h"
+#endif
 
 #ifndef USE_TILE_LOCAL
 /**
@@ -757,6 +763,27 @@ static map_view_state _init_view_state(const map_control_state& state)
 }
 #endif
 
+#ifdef __ANDROID__
+// Touch UI: a list of buttons, returns the index chosen or -1 (cancel).
+static int _touch_pick(const string &title, const vector<string> &labels)
+{
+    vector<string> sends;
+    for (size_t i = 0; i < labels.size(); i++)
+        sends.push_back(string(1, (char) ('a' + i)));
+    touch_choice_popup popup(title, labels, sends, "Cancel", "\x1b");
+    while (true)
+    {
+        const int key = getchm();
+        if (key == CK_REDRAW)
+            continue;
+        if (key_is_escape(key) || crawl_state.seen_hups)
+            return -1;
+        if (key >= 'a' && key < 'a' + (int) labels.size())
+            return key - 'a';
+    }
+}
+#endif
+
 class UIMapView : public ui::Widget
 {
 public:
@@ -786,7 +813,16 @@ public:
 
     void _render() override
     {
-#ifdef USE_TILE
+#ifdef __ANDROID__
+        // Touch UI: the view can be dragged away from the cursor
+        tiles.load_dungeon(touch_centre());
+        tiles.place_cursor(CURSOR_MAP, m_state.lpos.pos);
+        if (m_state.lpos != m_described_pos)
+        {
+            _describe_cell(m_state);
+            m_described_pos = m_state.lpos;
+        }
+#elif defined(USE_TILE)
         tiles.load_dungeon(m_state.lpos.pos);
         if (m_state.lpos != m_described_pos)
         {
@@ -895,6 +931,9 @@ public:
 
     void process_command(command_type cmd)
     {
+#ifdef __ANDROID__
+        m_touch_view.reset(); // keys / buttons: the view follows the cursor
+#endif
         auto ret = process_map_command(cmd, m_state);
         // reentry happens if during the process, something else called in to
         // set_lpos. E.g. this can happen via a describe popup. If this
@@ -971,6 +1010,108 @@ public:
         return m_state.map_alive;
     }
 
+#ifdef __ANDROID__
+    // Touch UI map screen (05-map-screen.txt A). The view centre can differ
+    // from the cursor: dragging moves the view, a tap moves the cursor
+    // without moving the view (no jump), keys move both.
+    coord_def touch_centre() const
+    {
+        return m_touch_view.origin() ? m_state.lpos.pos : m_touch_view;
+    }
+
+    void touch_pan(const coord_def &step, bool relaid)
+    {
+        if (step.origin() && !relaid)
+            return;
+        coord_def c = touch_centre() + step;
+        c.x = max(X_BOUND_1, min(X_BOUND_2, c.x));
+        c.y = max(Y_BOUND_1, min(Y_BOUND_2, c.y));
+        m_touch_view = c;
+        _expose();
+    }
+
+    void touch_select(const coord_def &gc)
+    {
+        if (!map_bounds(gc))
+            return;
+        m_touch_view = touch_centre();
+        m_state.lpos.pos = gc;
+        clamp_lpos();
+        _expose();
+    }
+
+    // long press: tile menu
+    void touch_menu(const coord_def &gc)
+    {
+        touch_select(gc);
+        const coord_def pos = m_state.lpos.pos;
+        const bool here = m_state.on_level;
+        vector<string> labels;
+        vector<int> what;
+        labels.push_back("Travel here");          what.push_back(0);
+        labels.push_back("Describe");             what.push_back(1);
+        if (here && is_map_persistent())
+        {
+            labels.push_back(is_exclude_root(pos) ? "Change exclusion size"
+                                                  : "Exclude from travel");
+            what.push_back(2);
+            labels.push_back("Exclusion size\u2026"); what.push_back(3);
+        }
+        if (here)
+        {
+            labels.push_back("Add waypoint\u2026"); what.push_back(4);
+        }
+
+        const string title = env.map_knowledge(pos).known()
+            ? uppercase_first(feature_description_at(pos, false, DESC_A))
+            : "Unexplored square";
+        const int c = _touch_pick(title, labels);
+        if (c < 0)
+            return;
+        switch (what[c])
+        {
+        case 0: process_command(CMD_MAP_GOTO_TARGET); break;
+        case 1: process_command(CMD_MAP_DESCRIBE); break;
+        case 2: process_command(CMD_MAP_EXCLUDE_AREA); break;
+        case 3:
+        {
+            vector<string> sizes;
+            for (int r = 0; r <= LOS_RADIUS; r++)
+                sizes.push_back(r == 0 ? "Just this square"
+                                       : make_stringf("Radius %d", r));
+            const int r = _touch_pick("Exclusion size", sizes);
+            if (r >= 0)
+            {
+                set_exclude(pos, r);
+                _reset_travel_colours(*m_state.features, m_state.on_level);
+                m_state.feats->init();
+            }
+            break;
+        }
+        case 4:
+        {
+            vector<string> nums;
+            for (int n = 0; n < 10; n++) // the keys 0-9
+            {
+                nums.push_back(travel_cache.is_valid_waypoint(n)
+                    ? make_stringf("%d (replaces the one on %s)", n,
+                          travel_cache.get_waypoint(n).id.describe().c_str())
+                    : make_stringf("%d", n));
+            }
+            const int n = _touch_pick("Waypoint number", nums);
+            if (n >= 0)
+            {
+                travel_cache.set_waypoint(n, pos.x, pos.y);
+                _reset_travel_colours(*m_state.features, m_state.on_level);
+                m_state.feats->init();
+            }
+            break;
+        }
+        }
+        _expose();
+    }
+#endif
+
     bool chose() const
     {
         return m_state.chose;
@@ -1032,6 +1173,9 @@ private:
     coord_def view_ul;
 #endif
 
+#ifdef __ANDROID__
+    coord_def m_touch_view; // (0,0) = follow the cursor
+#endif
 #ifdef USE_TILE_LOCAL
     bool first_run = true;
 
@@ -1040,6 +1184,36 @@ private:
 };
 
 static shared_ptr<UIMapView> map_view = nullptr;
+
+#ifdef __ANDROID__
+bool touch_levelmap_on_top()
+{
+    return map_view && ui::top_layout() == map_view;
+}
+
+void touch_levelmap_handle()
+{
+    if (!touch_levelmap_on_top())
+        return;
+    if (touch_look_pending())
+    {
+        coord_def step;
+        bool recentre, relaid;
+        tiles.touch_look_steps(step, recentre, relaid);
+        map_view->touch_pan(step, relaid);
+    }
+    int kind, x, y;
+    coord_def gc;
+    if (touch_map_take(kind, x, y) && kind != 2
+        && tiles.touch_to_grid(x, y, gc))
+    {
+        if (kind == 1)
+            map_view->touch_menu(gc);
+        else
+            map_view->touch_select(gc);
+    }
+}
+#endif
 
 // show_map() now centers the known map along x or y. This prevents
 // the player from getting "artificial" location clues by using the

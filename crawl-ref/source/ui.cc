@@ -3333,6 +3333,11 @@ void pump_events(int wait_event_timeout)
     // Touch UI: map taps / pans while the aiming screen is on top
     if (touch_aim_on_top() && (touch_map_pending() || touch_look_pending()))
         touch_aim_handle();
+    else if (touch_levelmap_on_top()
+             && (touch_map_pending() || touch_look_pending()))
+    {
+        touch_levelmap_handle();
+    }
 #endif
     int macro_key = macro_buf_get();
 

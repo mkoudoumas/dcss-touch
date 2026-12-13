@@ -161,6 +161,7 @@ public:
     bool touch_to_grid(int x, int y, coord_def &gc);
     // Touch UI look mode: apply pending pan / zoom / recentre
     bool touch_look_apply(bool draw = true);
+    void touch_look_steps(coord_def &step, bool &recentre, bool &relaid);
 #endif
     void resize();
     void resize_event(int w, int h);

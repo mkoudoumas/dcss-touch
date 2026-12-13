@@ -408,7 +408,7 @@ void touch_update_play_screen()
     const bool in_game = crawl_state.need_save || crawl_state.updating_scores;
     int mode = 0;
     if (in_game && ui::has_layout())
-        mode = touch_aim_on_top() ? 3 : 2;
+        mode = touch_aim_on_top() ? 3 : touch_levelmap_on_top() ? 4 : 2;
     else if (crawl_state.need_save && !crawl_state.updating_scores
              && !crawl_state.saving_game && !tiles.get_map_display())
     {

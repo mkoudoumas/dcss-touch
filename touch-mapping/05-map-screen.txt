@@ -172,6 +172,17 @@ Then, for a branch with several levels:
         prompt_for_int) -> same number pad.
 
 
+BUILT 2026-12-13 (sections A and B). Differences from the plan above:
+  - Map bar buttons are Close, Lvl up, Lvl down, Go to..., More...,
+    TRAVEL ("Level < >" became two buttons).
+  - The tile menu has no "cycle size" wording: "Exclude from travel"
+    (or "Change exclusion size" on an existing one) uses the game's
+    cycle, "Exclusion size..." picks the radius from a list.
+  - "Remembered items" in Show on map goes forward only (no "<" arrow
+    for the previous one).
+  - Section C (touch-friendly "Where to?" list) is NOT built yet.
+
+
 =============================================================================
 D. DECISIONS
 =============================================================================

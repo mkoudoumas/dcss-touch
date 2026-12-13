@@ -620,29 +620,27 @@ bool TilesFramework::touch_to_grid(int x, int y, coord_def &gc)
 // syscalls.h touch_look_take). Called while the game waits for a command,
 // or (draw = false) by the aiming screen, which repaints itself. The view centre (crawl_view.vgrdc) stays where it is put until
 // look mode recentres it or the game lays the screen out again.
-bool TilesFramework::touch_look_apply(bool draw)
+// Look gestures as whole map cells: zooms right away (the map screen's
+// own scale while the level map is shown) and returns the pan in cells.
+// relaid = the screen was laid out again (zoom changed).
+void TilesFramework::touch_look_steps(coord_def &step, bool &recentre,
+                                      bool &relaid)
 {
     float px, py, zoom;
-    bool recentre;
     touch_look_take(px, py, zoom, recentre);
-    if (!m_region_tile || !crawl_state.need_save || !you.on_current_level
-        || m_map_mode_enabled)
-    {
-        return false;
-    }
+    step = coord_def();
+    relaid = false;
+    if (!m_region_tile || !crawl_state.need_save)
+        return;
 
     static float rest_x = 0, rest_y = 0; // pan of less than a cell so far
-    coord_def centre = crawl_view.vgrdc;
     if (recentre)
-    {
-        centre = you.pos();
         rest_x = rest_y = 0;
-    }
 
-    bool relaid = false;
     if (zoom > 1.01f || zoom < 0.99f)
     {
-        fixedp<> &scale = Options.tile_viewport_scale;
+        fixedp<> &scale = m_map_mode_enabled ? Options.tile_map_scale
+                                             : Options.tile_viewport_scale;
         const fixedp<> orig = scale;
         // same limits as zoom_dungeon
         const fixedp<> max_zoom = fixedp<>(m_windowsz.y)
@@ -653,7 +651,7 @@ bool TilesFramework::touch_look_apply(bool draw)
                     max(fixedp<>(0.2), fixedp<>(want)));
         if (scale != orig)
         {
-            do_layout(); // this recentres on you, put the centre back below
+            do_layout(); // this recentres the play view, callers fix that
             relaid = true;
         }
     }
@@ -664,11 +662,28 @@ bool TilesFramework::touch_look_apply(bool draw)
     const float game_px = display_density.apply_game_scale(1000) / 1000.0f;
     rest_x -= px * game_px / cell_x;
     rest_y -= py * game_px / cell_y;
-    const int step_x = (int) rest_x; // towards zero
-    const int step_y = (int) rest_y;
-    rest_x -= step_x;
-    rest_y -= step_y;
-    centre += coord_def(step_x, step_y);
+    step.x = (int) rest_x; // towards zero
+    step.y = (int) rest_y;
+    rest_x -= step.x;
+    rest_y -= step.y;
+}
+
+bool TilesFramework::touch_look_apply(bool draw)
+{
+    if (m_map_mode_enabled || !you.on_current_level)
+    {
+        float lx, ly, lz;
+        bool lr;
+        touch_look_take(lx, ly, lz, lr);
+        return false;
+    }
+    const coord_def old_centre = crawl_view.vgrdc;
+    coord_def step;
+    bool recentre, relaid;
+    touch_look_steps(step, recentre, relaid);
+
+    coord_def centre = recentre ? you.pos() : old_centre;
+    centre += step;
     centre.x = max(X_BOUND_1, min(X_BOUND_2, centre.x));
     centre.y = max(Y_BOUND_1, min(Y_BOUND_2, centre.y));
 
