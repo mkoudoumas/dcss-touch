@@ -162,6 +162,13 @@ The "stop here vs fly through" choice (G2):
   forgotten in the invisible-monster case.
 
 
+BUILT 2026-12-13 as proposed, with these details: the Options button is
+labelled "More..."; "Fire in a direction" is a list of 8 directions (not
+arrow buttons around the player - simpler, can change later); the "Fire /
+Stop here" second choice on an empty tile is NOT built (Stop at the target
+square is in More...). See 00-INDEX section 3.
+
+
 =============================================================================
 D. DECISIONS (all decided 2026-12-10)
 =============================================================================

@@ -14,10 +14,17 @@ RESUME HERE (last session ended 2026-12-13)
   move, tap a tile = info strip, long press = action menu), and LOOK MODE
   built 2026-12-13 and checked on the emulator (drag, pinch via emulator
   multi-touch events, recenter, leave = recenter, tap still selects).
-  Everything up to e7466f4 is pushed; the look mode commits are local
-  only (push needs the user's OK).
+  AIMING BAR built 2026-12-13 and checked on the emulator with the game's
+  look cursor (x): bar shows, tap moves the cursor, drag pans, More...
+  menu, Target yourself, long press = describe, Cancel restores the view.
+  Look mode is pushed (f1ad005); the aiming bar commits are local only
+  (push needs the user's OK).
 
   Test next (needs the user's game or a real situation):
+    - AIMING with something to fire / a spell and a monster in view
+      (Blast has nothing quivered): FIRE button, Prev / Next, "Fire in a
+      direction", "Fire anyway", and a monster's long press "Fire at it"
+      / "Cast a spell at it" (should open aiming with it targeted)
     - look mode on a real phone: does drag / pinch FEEL right? (the map
       moves in whole tiles, zoom goes in steps of about 10%)
     - long press a monster next to you -> Attack / Swap places
@@ -26,8 +33,7 @@ RESUME HERE (last session ended 2026-12-13)
 
   Build next, in this order (part 3, see section 3 below):
     1. (done 2026-12-13) look mode
-    2. aiming bar for Fire and spells (04-targeting.txt), plus "Fire at"
-       / spells in a monster's long-press menu
+    2. (done 2026-12-13) aiming bar + "Fire at" / "Cast a spell at it"
     3. map screen bar + travel menu (05-map-screen.txt)
     4. pull-down stats panel, swipe-and-hold to run
     5. "travel there and pick up" in one step; Close button on the
@@ -156,7 +162,19 @@ MAPPING COMPLETE (2026-12-10) - WHAT TO BUILD, IN ORDER
    (the game's cursor look); that stays reachable by keyboard / palette.
    Not built: the "lock" option against accidental pan / zoom (burger
    menu, 01 section 3) - probably not needed now look mode is a toggle.
-   STILL TO DO in part 3: aiming bar, map screen bar
+   AIMING BAR BUILT 2026-12-13 (04-targeting C): screen mode 3 = the
+   game's aiming screen is on top (directn.cc touch_aim_on_top); Android
+   keeps the play screen up and swaps the bottom bar for Cancel / Prev /
+   Next / More... / FIRE (FIRE hidden when just looking). Map: tap = move
+   the target (any tile, never fires), long press = describe, drag /
+   pinch = pan / zoom (undone when aiming ends). More... lists only what
+   applies (jni_aim_info bits): stop at the target, fire anyway, fire in
+   a direction (8 directions list, sends Shift+dir), target yourself,
+   next object, next / choose ammo, list of targets, help; when just
+   looking also "Travel there". Long press on a hostile / neutral monster
+   in play: "Fire at it", "Cast a spell at it" (sets the previous target,
+   then f / z, so aiming opens with it targeted).
+   STILL TO DO in part 3: map screen bar
    + travel menu, pull-down stats panel, swipe-and-hold to run,
    Close button on game menus (e.g. end-of-game inventory).
 4. THE REST: 15 raw prompts as popups (03 part B, building blocks 03 D),
