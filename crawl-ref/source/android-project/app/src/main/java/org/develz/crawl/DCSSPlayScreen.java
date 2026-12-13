@@ -103,6 +103,12 @@ public class DCSSPlayScreen extends FrameLayout {
     private final StatBar xpBar;
     private final TextView statLine;
     private final TextView statusLine;
+    // the pull-down stats panel (01-design-decisions section 18)
+    private View panelDim;
+    private LinearLayout statsPanel;
+    private final TextView[] panelValues = new TextView[9];
+    private TextView panelWeapon, panelQuiver, panelStatus;
+    private StatBar noiseBar;
     private final TextView infoStrip;
     private final View lookButton;
     private final View mapButton;
@@ -154,6 +160,10 @@ public class DCSSPlayScreen extends FrameLayout {
         topBar.setBackgroundColor(COLOR_BAR);
         topBar.setPadding(dp(6), dp(4), dp(6), dp(4));
         topBar.setClickable(true);
+        topBar.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            setPanelOpen(statsPanel.getVisibility() != View.VISIBLE);
+        });
 
         LinearLayout row1 = new LinearLayout(context);
         row1.setOrientation(LinearLayout.HORIZONTAL);
@@ -313,6 +323,155 @@ public class DCSSPlayScreen extends FrameLayout {
         mapBar.setVisibility(View.GONE);
         addView(mapBar, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, dp(BOTTOM_BAR_DP), Gravity.BOTTOM));
+
+        buildStatsPanel(context);
+    }
+
+    // ---- the stats panel: tap the top bar, it slides down over the map ----
+
+    private void buildStatsPanel(Context context) {
+        panelDim = new View(context);
+        panelDim.setBackgroundColor(Color.argb(150, 0, 0, 0));
+        panelDim.setClickable(true);
+        panelDim.setOnClickListener(v -> setPanelOpen(false));
+        panelDim.setVisibility(View.GONE);
+        FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
+        dlp.topMargin = dp(TOP_BAR_DP);
+        addView(panelDim, dlp);
+
+        statsPanel = new LinearLayout(context);
+        statsPanel.setOrientation(LinearLayout.VERTICAL);
+        statsPanel.setBackgroundColor(Color.parseColor("#1c1c1c"));
+        statsPanel.setPadding(dp(12), dp(8), dp(12), 0);
+        statsPanel.setClickable(true); // touches stop here
+        String[][] labels = {
+            {"AC", "EV", "SH"}, {"Str", "Int", "Dex"}, {"Place", "Time", "Gold"},
+        };
+        for (int r = 0; r < 3; r++) {
+            LinearLayout row = new LinearLayout(context);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int c = 0; c < 3; c++) {
+                LinearLayout cell = new LinearLayout(context);
+                cell.setOrientation(LinearLayout.VERTICAL);
+                cell.setPadding(dp(4), dp(4), dp(4), dp(4));
+                TextView label = new TextView(context);
+                label.setText(labels[r][c]);
+                label.setTextColor(Color.parseColor("#9a9a9a"));
+                label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                cell.addView(label);
+                TextView value = new TextView(context);
+                value.setTextColor(Color.WHITE);
+                value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+                value.setTypeface(Typeface.DEFAULT_BOLD);
+                value.setSingleLine(true);
+                value.setEllipsize(TextUtils.TruncateAt.END);
+                cell.addView(value);
+                panelValues[r * 3 + c] = value;
+                row.addView(cell, new LinearLayout.LayoutParams(0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            }
+            statsPanel.addView(row);
+        }
+        panelWeapon = panelLine(context, "Weapon");
+        panelQuiver = panelLine(context, "Quiver");
+
+        TextView noiseLabel = new TextView(context);
+        noiseLabel.setText("Noise");
+        noiseLabel.setTextColor(Color.parseColor("#9a9a9a"));
+        noiseLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        noiseLabel.setPadding(dp(4), dp(8), dp(4), dp(2));
+        statsPanel.addView(noiseLabel);
+        noiseBar = new StatBar(context, Color.LTGRAY, "");
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(18));
+        nlp.setMargins(dp(4), 0, dp(4), 0);
+        statsPanel.addView(noiseBar, nlp);
+
+        panelStatus = new TextView(context);
+        panelStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        panelStatus.setTypeface(Typeface.DEFAULT_BOLD);
+        panelStatus.setPadding(dp(4), dp(10), dp(4), dp(2));
+        statsPanel.addView(panelStatus);
+
+        LinearLayout buttons = new LinearLayout(context);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setPadding(0, dp(10), 0, dp(4));
+        // % = the overview screen (resistances, equipment); @ = combat
+        // numbers and status in the message log
+        buttons.addView(aimButton("Character overview", COLOR_BUTTON, 1.2f, v -> {
+            setPanelOpen(false);
+            host.send("%");
+        }));
+        buttons.addView(aimButton("Combat info", COLOR_BUTTON, 1f, v -> {
+            setPanelOpen(false);
+            host.send("@");
+        }));
+        statsPanel.addView(buttons, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)));
+
+        TextView handle = new TextView(context);
+        handle.setText("\u25B2");
+        handle.setTextColor(Color.parseColor("#9a9a9a"));
+        handle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        handle.setGravity(Gravity.CENTER);
+        handle.setPadding(0, dp(6), 0, dp(8));
+        handle.setOnClickListener(v -> setPanelOpen(false));
+        statsPanel.addView(handle, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        statsPanel.setVisibility(View.GONE);
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP);
+        plp.topMargin = dp(TOP_BAR_DP);
+        addView(statsPanel, plp);
+    }
+
+    private TextView panelLine(Context context, String label) {
+        TextView l = new TextView(context);
+        l.setText(label);
+        l.setTextColor(Color.parseColor("#9a9a9a"));
+        l.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        l.setPadding(dp(4), dp(8), dp(4), 0);
+        statsPanel.addView(l);
+        TextView v = new TextView(context);
+        v.setTextColor(Color.WHITE);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        v.setPadding(dp(4), 0, dp(4), 0);
+        statsPanel.addView(v);
+        return v;
+    }
+
+    /** Open / close the stats panel. */
+    public void setPanelOpen(boolean open) {
+        if (statsPanel == null)
+            return;
+        if (open) {
+            cancelSwipe();
+            setLookMode(false);
+        }
+        int vis = open ? View.VISIBLE : View.GONE;
+        if (statsPanel.getVisibility() == vis)
+            return;
+        if (open) {
+            statsPanel.setTranslationY(-dp(40));
+            statsPanel.setAlpha(0f);
+            statsPanel.setVisibility(View.VISIBLE);
+            statsPanel.animate().translationY(0).alpha(1f).setDuration(150).start();
+        } else {
+            statsPanel.animate().cancel();
+            statsPanel.setVisibility(View.GONE);
+        }
+        panelDim.setVisibility(vis);
+    }
+
+    /** Back button: closes the panel if it is open. */
+    public boolean closePanel() {
+        if (statsPanel == null || statsPanel.getVisibility() != View.VISIBLE)
+            return false;
+        setPanelOpen(false);
+        return true;
     }
 
     /** Height of a bar in pixels (what the game leaves free). */
@@ -344,6 +503,7 @@ public class DCSSPlayScreen extends FrameLayout {
         mapMode = map;
         boolean on = aim || map;
         cancelSwipe();
+        setPanelOpen(false);
         if (on) {
             setLookMode(false);
             setTileInfo("");
@@ -490,6 +650,7 @@ public class DCSSPlayScreen extends FrameLayout {
     public void setActive(boolean active) {
         if (!active) {
             cancelSwipe();
+            setPanelOpen(false);
             setTileInfo("");
         }
         setVisibility(active ? View.VISIBLE : View.GONE);
@@ -498,7 +659,7 @@ public class DCSSPlayScreen extends FrameLayout {
     /** New stats from the game (see touch_push_stats in syscalls.cc). */
     public void setStats(String stats) {
         String[] f = stats.split("\n", -1);
-        if (f.length < 14)
+        if (f.length < 18)
             return;
         int hp = num(f[0]), hpMax = num(f[1]), mp = num(f[2]), mpMax = num(f[3]);
         int xl = num(f[4]), xp = num(f[5]);
@@ -513,8 +674,30 @@ public class DCSSPlayScreen extends FrameLayout {
                 + "  Str " + f[9] + " Int " + f[10] + " Dex " + f[11]
                 + "  " + f[12] + "  $" + f[13]);
 
+        String[] cells = {f[6], f[7], f[8], f[9], f[10], f[11], f[12],
+                          f[14].replaceFirst("^\\S+ ", ""), "$" + f[13]};
+        for (int i = 0; i < 9; i++)
+            panelValues[i].setText(cells[i]);
+        ((TextView) ((LinearLayout) panelValues[7].getParent()).getChildAt(0))
+                .setText(f[14].startsWith("Turns") ? "Turns" : "Time");
+        panelWeapon.setText(f[15]);
+        panelQuiver.setText(f[16]);
+        int noise = num(f[17]);
+        if (noise < 0) {
+            noiseBar.setFill(Color.parseColor("#c060c0"));
+            noiseBar.set(1000, 1000, "Silenced");
+        } else {
+            noiseBar.setFill(noise <= 333 ? Color.parseColor("#9a9a9a")
+                             : noise <= 666 ? Color.parseColor("#d8c040")
+                             : noise < 1000 ? Color.parseColor("#d04040")
+                             : Color.parseColor("#e070e0"));
+            noiseBar.set(noise, 1000, noise <= 333 ? "quiet"
+                         : noise <= 666 ? "may be heard nearby"
+                         : noise < 1000 ? "loud" : "very loud");
+        }
+
         SpannableStringBuilder sb = new SpannableStringBuilder();
-        for (int i = 14; i < f.length; i++) {
+        for (int i = 18; i < f.length; i++) {
             int space = f[i].indexOf(' ');
             if (space < 0)
                 continue;
@@ -531,6 +714,8 @@ public class DCSSPlayScreen extends FrameLayout {
                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         statusLine.setText(sb);
+        panelStatus.setText(sb.length() > 0 ? sb : "No status effects");
+        panelStatus.setTextColor(Color.parseColor("#9a9a9a"));
     }
 
     /** Info strip text for the selected tile; "" hides it. */

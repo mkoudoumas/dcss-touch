@@ -46,7 +46,8 @@ RESUME HERE (last session ended 2026-12-13)
        05 section C: make the game's "Where to?" list touch-friendly
        (Up / Down / Last target / Altars buttons, waypoints without the
        * key) - the number pad for the depth already exists.
-    4. pull-down stats panel, swipe-and-hold to run
+    4. (done 2026-12-13) pull-down stats panel; next: swipe-and-hold
+       to run
     5. "travel there and pick up" in one step; Close button on the
        end-of-game inventory list
   After part 3: part 2 one-line defaults (incl. removing the forced
@@ -208,7 +209,17 @@ MAPPING COMPLETE (2026-12-10) - WHAT TO BUILD, IN ORDER
    TRAVEL, long press the top bar Map button): Down one level, Up one
    level, Last destination, Go to level..., Find an item... (from the map
    it closes the map first, then uses the game's G / Ctrl-F).
-   STILL TO DO in part 3: pull-down stats panel, swipe-and-hold to run,
+   STATS PANEL BUILT 2026-12-13 (01 section 18): tap the top bar -> a
+   panel slides down under it, map dimmed: AC EV SH / Str Int Dex /
+   Place Time(or Turns) Gold, Weapon, Quiver, noise bar (quiet / may be
+   heard nearby / loud / very loud / Silenced), the full status effect
+   list, buttons "Character overview" (%) and "Combat info" (@ - in
+   0.35 this prints attack delay / damage to the log; the design's
+   "Character sheet" + "Resistances" were really the same % screen).
+   Closes on: the handle, the top bar again, the dimmed map, Back, or
+   when a menu / aiming / the map opens. Data: touch_push_stats sends 4
+   more lines (time, weapon, quiver, noise) before the status lines.
+   STILL TO DO in part 3: swipe-and-hold to run,
    Close button on game menus (e.g. end-of-game inventory).
 4. THE REST: 15 raw prompts as popups (03 part B, building blocks 03 D),
    hold-to-confirm (G8), key names -> button icons in all text incl. the

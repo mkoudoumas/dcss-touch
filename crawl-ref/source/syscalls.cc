@@ -29,8 +29,12 @@
 
 #ifdef __ANDROID__
 #define HAVE_STAT
+#include "areas.h"
 #include "delay.h"
+#include "item-name.h"
+#include "options.h"
 #include "output.h"
+#include "quiver.h"
 #include "player.h"
 #include "skills.h"
 #include "state.h"
@@ -460,7 +464,31 @@ void touch_push_stats()
         you.stat(STAT_STR, false), you.stat(STAT_INT, false),
         you.stat(STAT_DEX, false));
     s += level_id::current().describe() + "\n";
-    s += make_stringf("%d", you.gold);
+    s += make_stringf("%d\n", you.gold);
+
+    // the stats panel (01-design-decisions section 18): time, weapon,
+    // quiver, noise (0-1000, -1 = silenced)
+    s += Options.show_game_time
+         ? make_stringf("Time %.1f\n", you.elapsed_time / 10.0)
+         : make_stringf("Turns %d\n", you.num_turns);
+    const item_def *weapon = you.weapon();
+    const item_def *offhand = you.offhand_weapon();
+    string wp;
+    for (const item_def *w : { weapon, offhand })
+    {
+        if (!w)
+            continue;
+        if (!wp.empty())
+            wp += "  /  ";
+        wp += make_stringf("%c) %s", w->slot, w->name(DESC_PLAIN, true).c_str());
+    }
+    if (wp.empty())
+        wp = "-) " + you.unarmed_attack_name();
+    s += replace_all(wp, "\n", " ") + "\n";
+    s += replace_all(quiver::get_secondary_action()->quiver_description()
+                     .tostring(), "\n", " ") + "\n";
+    s += make_stringf("%d",
+                      silenced(you.pos()) ? -1 : you.get_noise_perception(true));
     for (status_iterator si; si; ++si)
     {
         status_info inf;

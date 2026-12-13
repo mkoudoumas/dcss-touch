@@ -80,6 +80,7 @@ public class SDLActivity extends AppCompatActivity {
     protected static DCSSChoicePopup mChoicePopup;
     protected static DCSSTextEntryBar mTextEntryBar;
     protected static DCSSPlayScreen mPlayScreen;
+    static boolean mBackClosedPanel = false;
     protected static TextView mCloseBar;
     protected static DCSSChoicePopup mMenuPopup;
     // Touch UI: "Menu size" setting in percent (100 = normal)
@@ -585,8 +586,18 @@ public class SDLActivity extends AppCompatActivity {
                 mContinueBar.fire();
             return true;
         }
-        // Use back key as escape
+        // Use back key as escape (but first it closes the stats panel)
         else if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && mPlayScreen != null
+                    && mPlayScreen.closePanel()) {
+                mBackClosedPanel = true;
+                return true;
+            }
+            if (mBackClosedPanel) {
+                mBackClosedPanel = event.getAction() == KeyEvent.ACTION_DOWN;
+                if (!mBackClosedPanel)
+                    return true; // the key up of the press that closed it
+            }
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
                 SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_ESCAPE);
             } else {
