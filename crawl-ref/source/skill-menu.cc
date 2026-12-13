@@ -36,6 +36,7 @@
 #include "unwind.h"
 #ifdef __ANDROID__
 #include "syscalls.h"
+#include "tilesdl.h" // display_density (touch row height)
 #endif
 
 using namespace ui;
@@ -101,7 +102,12 @@ SkillMenuEntry::SkillMenuEntry(coord_def coord)
     }
 #endif
 
+#ifdef __ANDROID__
+    // tall touch rows make the icon wider: give the name more room
+    skm.add_item(m_name, NAME_SIZE + (is_set(SKMF_SKILL_ICONS) ? 8 : 0), coord);
+#else
     skm.add_item(m_name, NAME_SIZE + (is_set(SKMF_SKILL_ICONS) ? 4 : 0), coord);
+#endif
     m_name->set_highlight_colour(RED);
     skm.add_item(m_level, LEVEL_SIZE, coord);
     skm.add_item(m_progress, PROGRESS_SIZE, coord);
@@ -822,6 +828,62 @@ void SkillMenu::finish_experience(bool experience_change)
     }
 }
 
+// Touch UI (06-menus.txt C14): on a phone the two skill columns do not
+// fit side by side, so the second column goes under the first one and the
+// screen is half as wide (help text and switches wrap onto more lines).
+#ifdef __ANDROID__
+static const bool _one_column = true;
+#else
+static const bool _one_column = false;
+#endif
+static const int _skill_rows = _one_column ? SK_ARR_LN * SK_ARR_COL
+                                           : SK_ARR_LN;
+
+// One column: the shown skills are packed from the top (row i = entry
+// [i % SK_ARR_LN][i / SK_ARR_LN], which sits on screen line i), the
+// column break becomes a blank line and the second title is left out.
+// Returns how many lines the shown skills take.
+static int _packed_rows(const skill_set &shown)
+{
+    int rows = 0;
+    bool second_column = false, last_blank = true;
+    for (int i = 0; i < ndisplayed_skills; ++i)
+    {
+        const skill_type sk = skill_display_order[i];
+        if (sk == SK_COLUMN_BREAK || sk == SK_BLANK_LINE)
+        {
+            second_column |= sk == SK_COLUMN_BREAK;
+            if (!last_blank)
+                ++rows; // one blank line between groups
+            last_blank = true;
+            continue;
+        }
+        if (sk == SK_TITLE && second_column)
+            continue;
+        if (!is_invalid_skill(sk) && !shown.count(sk))
+            continue;
+        ++rows;
+        last_blank = false;
+    }
+    return min(rows, _skill_rows);
+}
+
+// "useful / all skills" survives the re-layout that follows a switch
+static int _touch_show_state = -1;
+static int _touch_rows()
+{
+    return _packed_rows(_shown_skills(
+        _touch_show_state >= 0 ? skill_menu_state(_touch_show_state)
+        : Options.default_show_all_skills ? SKM_SHOW_ALL
+                                          : SKM_SHOW_DEFAULT));
+}
+class UISkillMenu;
+static UISkillMenu *_touch_skill_ui = nullptr;
+// a target is being typed: the number pad shrinks the screen, but the
+// skill rows must not be rebuilt under the edit box
+static bool _touch_editing = false;
+static void _touch_relayout();
+
 void SkillMenu::init(int flag, int region_height)
 {
     m_flags = flag;
@@ -833,8 +895,15 @@ void SkillMenu::init(int flag, int region_height)
     const int char_height = tiles.get_crt_font()->char_height();
     if (Options.tile_menu_icons)
     {
-        line_height = min((region_height - char_height * 6) / SK_ARR_LN,
-                          Options.tile_cell_pixels);
+        int rows = _skill_rows, cap = Options.tile_cell_pixels;
+#ifdef __ANDROID__
+        // rows only for the skills shown, as tall as the menu row setting
+        rows = max(8, _touch_rows());
+        cap = max(cap, display_density.device_to_logical(jni_menu_row_px()));
+#endif
+        line_height = min((region_height
+                           - char_height * (_one_column ? 14 : 6)) / rows,
+                          cap);
         set_flag(SKMF_SKILL_ICONS);
     }
     else
@@ -846,14 +915,14 @@ void SkillMenu::init(int flag, int region_height)
     m_pos = m_min_coord;
     m_ff = new MenuFreeform();
 
-    m_max_coord.x = MIN_COLS + 1;
+    m_max_coord.x = _one_column ? MIN_COLS / 2 + 3 : MIN_COLS + 1;
 
 #ifdef USE_TILE_LOCAL
     m_max_coord.y = region_height / char_height;
     if (is_set(SKMF_SKILL_ICONS))
     {
         m_ff->set_height(line_height);
-        m_max_coord.x += 2 * TILES_COL;
+        m_max_coord.x += _one_column ? TILES_COL + 4 : 2 * TILES_COL;
     }
 #else
     m_max_coord.y = region_height + 1;
@@ -872,15 +941,23 @@ void SkillMenu::init(int flag, int region_height)
     for (int col = 0; col < SK_ARR_COL; ++col)
         for (int ln = 0; ln < SK_ARR_LN; ++ln)
         {
-            m_skills[ln][col] = SkillMenuEntry(coord_def(m_pos.x
-                                                         + col_split * col,
-                                                         m_pos.y + ln));
+            m_skills[ln][col] = _one_column
+                ? SkillMenuEntry(coord_def(m_pos.x,
+                                           m_pos.y + col * SK_ARR_LN + ln))
+                : SkillMenuEntry(coord_def(m_pos.x + col_split * col,
+                                           m_pos.y + ln));
         }
 
-    m_pos.y += SK_ARR_LN;
+    // one column: only the lines the shown skills use (the list is laid
+    // out again when "useful / all" changes)
+    m_pos.y += _one_column ? _touch_rows() : SK_ARR_LN;
 #ifdef USE_TILE_LOCAL
     if (is_set(SKMF_SKILL_ICONS))
+    {
         m_pos.y = tiles.to_lines(m_pos.y, line_height);
+        if (_one_column)
+            ++m_pos.y; // to_lines rounds down: keep the help off the list
+    }
     else
         ++m_pos.y;
 #endif
@@ -963,6 +1040,7 @@ int SkillMenu::read_skill_target(skill_type sk)
 
 #ifdef __ANDROID__
     touch_number_input touch_numbers(true); // targets like 12.5
+    unwind_var<bool> editing(_touch_editing, true);
 #endif
     edit_result r = progress->edit(&prefill, _keyfun_target_input);
 
@@ -1260,6 +1338,11 @@ void SkillMenu::toggle(skill_menu_switch sw)
         break;
     case SKM_SHOW:
         set_skills();
+#ifdef __ANDROID__
+        // the packed list changed length: lay the screen out again
+        _touch_show_state = get_state(SKM_SHOW);
+        _touch_relayout();
+#endif
         break;
     case SKM_VIEW:
         you.skill_menu_view = get_state(SKM_VIEW);
@@ -1312,7 +1395,7 @@ void SkillMenu::init_title()
 void SkillMenu::init_button_row()
 {
     m_help = new FormattedTextItem();
-    int help_height = 3;
+    int help_height = _one_column ? 6 : 3; // narrow: the text wraps more
     if (is_set(SKMF_SIMPLE))
     {
         // We just assume that the player won't learn too many skills while
@@ -1394,6 +1477,10 @@ void SkillMenu::init_switches()
             sw->add(SKM_SHOW_ALL);
             if (Options.default_show_all_skills)
                 sw->set_state(SKM_SHOW_ALL);
+#ifdef __ANDROID__
+            if (_touch_show_state >= 0)
+                sw->set_state(skill_menu_state(_touch_show_state));
+#endif
         }
         sw->update();
         sw->set_id(SKM_SHOW);
@@ -1577,13 +1664,37 @@ void SkillMenu::set_skills()
     clear_flag(SKMF_MANUAL);
 
     int col = 0, ln = 0;
+    skill_type last_sk = SK_NONE;
 
     const skill_set shown = _shown_skills(get_state(SKM_SHOW));
 
     for (int i = 0; i < ndisplayed_skills; ++i)
     {
         skill_type sk = skill_display_order[i];
+        if (_one_column && (ln >= SK_ARR_LN))
+        {
+            // packed: carry on in the next column (the next screen lines)
+            ln = 0;
+            if (++col >= SK_ARR_COL)
+                break;
+        }
         SkillMenuEntry& skme = m_skills[ln][col];
+
+        if (_one_column && (sk == SK_COLUMN_BREAK || sk == SK_BLANK_LINE))
+        {
+            if (col + ln > 0 && !is_invalid_skill(last_sk))
+            {
+                skme.set_skill(); // one blank line between groups
+                last_sk = SK_BLANK_LINE;
+                ++ln;
+            }
+            continue;
+        }
+        if (_one_column && sk == SK_TITLE
+            && i > 0 && skill_display_order[i - 1] == SK_COLUMN_BREAK)
+        {
+            continue; // one title is enough
+        }
 
         if (sk == SK_COLUMN_BREAK)
         {
@@ -1601,6 +1712,7 @@ void SkillMenu::set_skills()
         else
         {
             skme.set_skill(sk);
+            last_sk = sk;
             if (!default_set && skme.is_selectable())
             {
                 m_ff->set_default_item(skme.get_name_item());
@@ -1608,6 +1720,13 @@ void SkillMenu::set_skills()
             }
         }
         ++ln;
+    }
+    if (_one_column)
+    {
+        // clear what is left from a longer list (useful <-> all)
+        for (; col < SK_ARR_COL; ++col, ln = 0)
+            for (; ln < SK_ARR_LN; ++ln)
+                m_skills[ln][col].set_skill();
     }
     if (previous_active != -1)
         m_ff->set_active_item(previous_active);
@@ -1755,8 +1874,13 @@ void SkillMenu::set_links()
 class UISkillMenu : public Widget
 {
 public:
-    UISkillMenu(int _flag) : flag(_flag) {};
-    ~UISkillMenu() {};
+    UISkillMenu(int _flag) : flag(_flag) { _touch_skill_ui = this; };
+    ~UISkillMenu()
+    {
+        if (_touch_skill_ui == this)
+            _touch_skill_ui = nullptr;
+    };
+    void relayout() { _queue_allocation(); }
 
     virtual void _render() override;
     virtual SizeReq _get_preferred_size(Direction dim, int prosp_width) override;
@@ -1769,14 +1893,21 @@ protected:
     int flag;
 };
 
+static void _touch_relayout()
+{
+    if (_touch_skill_ui)
+        _touch_skill_ui->relayout();
+}
+
 SizeReq UISkillMenu::_get_preferred_size(Direction dim, int /*prosp_width*/)
 {
 #ifdef USE_TILE_LOCAL
     SizeReq ret;
     if (!dim)
-        ret = { 90, 90 };
+        ret = _one_column ? SizeReq{ 56, 56 } : SizeReq{ 90, 90 };
     else
-        ret = { 25, 38 };
+        ret = _one_column ? SizeReq{ _skill_rows + 14, _skill_rows + 30 }
+                          : SizeReq{ 25, 38 };
 
     const FontWrapper* font = tiles.get_crt_font();
     const int f = !dim ? font->char_width() : font->char_height();
@@ -1794,6 +1925,8 @@ SizeReq UISkillMenu::_get_preferred_size(Direction dim, int /*prosp_width*/)
 
 void UISkillMenu::_allocate_region()
 {
+    if (_touch_editing)
+        return; // keep the rows (see _touch_editing); laid out again after
     skm.reset();
     skm.init(flag, m_region.height);
 }

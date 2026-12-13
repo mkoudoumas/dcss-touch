@@ -156,7 +156,7 @@ C13 [ok]  ABILITIES (Abilities button, a) - ability.cc
           -> tap = use, long press = describe
 
 --- CHARACTER ---
-C14 [fix] SKILLS (m, burger) - skill-menu.cc (own UI, handles clicks)
+C14 [done] SKILLS (m, burger) - skill-menu.cc (own UI, handles clicks)
           tap a skill = cycle training (off / train / focus)
           switches (each a key today, shown as text):
             / mode auto | manual        | train | focus
@@ -166,6 +166,21 @@ C14 [fix] SKILLS (m, burger) - skill-menu.cc (own UI, handles clicks)
               skill-menu.cc:940)
           -> a row of switch buttons; long press a skill = description +
              "Set target..." -> number pad (03 block 3)
+          BUILT 2026-12-13 (bug: the burger Skills screen was cut off on
+          the phone): ONE COLUMN on Android - the second column (magic,
+          invocations...) goes under the first, empty groups are packed
+          (one blank line between groups), rows are as tall as a menu row
+          (big icon, easy to tap), the help text and switches wrap below.
+          "useful | all skills" lays the list out again (all = small rows).
+          The game's own taps already work, tested on the emulator:
+          tap a skill = + / * / - cycle, tap a switch = toggle (auto |
+          manual, useful | all, training | cost | targets), [=] then tap
+          a skill = number pad with "." -> target saved (12.0 shown in
+          targets view), [-] clear all targets, long press a skill =
+          description (with "reach 12.0 in about 9.4 XLs"). While a
+          target is typed the screen is not rebuilt (the pad shrinks it).
+          Not done: real buttons instead of the "[/] auto|manual" text
+          (the text is tappable, but small).
 C15 [ok]  CHARACTER OVERVIEW / RESISTS (%, tap top bar) - output.cc
           read only -> scroll; tap equipment = describe (proposal)
 C16 [ok]  CHARACTER STATUS (@) - message lines -> nothing to do
