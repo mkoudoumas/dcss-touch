@@ -3329,6 +3329,11 @@ void render()
 
 void pump_events(int wait_event_timeout)
 {
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    // Touch UI: map taps / pans while the aiming screen is on top
+    if (touch_aim_on_top() && (touch_map_pending() || touch_look_pending()))
+        touch_aim_handle();
+#endif
     int macro_key = macro_buf_get();
 
 #ifdef USE_TILE_LOCAL

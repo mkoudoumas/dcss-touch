@@ -42,6 +42,10 @@ import java.util.List;
  *                13): one finger drags the map, pinch zooms, swipe-to-move
  *                is off, tap / long press work as usual. A Recenter button
  *                shows while it is on; leaving it recentres on you.
+ *   AIMING BAR : while the game's aiming screen is up (04-targeting C),
+ *                Cancel / Prev / Next / Options / FIRE replace the bottom
+ *                bar; the map then works like look mode (tap = move the
+ *                target, long press = describe, drag / pinch = pan / zoom).
  *   MAP        : swipe = move one step (8 directions, 45 degree slices),
  *                an arrow shows the direction while the finger is down,
  *                sliding back to the start cancels. Tap = nothing yet
@@ -64,6 +68,8 @@ public class DCSSPlayScreen extends FrameLayout {
         void mapTouch(int kind, int x, int y);
         /** Look mode: 0 pan by (a, b) pixels, 1 zoom by factor a, 2 recentre. */
         void look(int op, float a, float b);
+        /** A list of choices; each choice is typed into the game. */
+        void showChoices(String title, String[] labels, String[] sends);
     }
 
     public static final int TOP_BAR_DP = 104;
@@ -95,6 +101,14 @@ public class DCSSPlayScreen extends FrameLayout {
     private final TextView statusLine;
     private final TextView infoStrip;
     private final View lookButton;
+    private final View mapButton;
+    private final LinearLayout aimBar;
+    private final View fireButton;
+    private boolean aimMode = false;
+    private int aimFlags = 0;
+    // aim flags from the game (syscalls.h jni_aim_info)
+    public static final int AIM_LOOKING = 1, AIM_SELF = 2, AIM_QUIVER = 4,
+                            AIM_OBJECTS = 8, AIM_DIRECTION = 16;
     private final View recentreButton;
     private final TextView lookHint;
 
@@ -155,7 +169,8 @@ public class DCSSPlayScreen extends FrameLayout {
         lookButton = topButton(R.drawable.dcss_cmd_look, "Look",
                                v -> setLookMode(!lookMode));
         row1.addView(lookButton);
-        row1.addView(topButton(R.drawable.dcss_cmd_display_map, "Map", v -> send("X")));
+        mapButton = topButton(R.drawable.dcss_cmd_display_map, "Map", v -> send("X"));
+        row1.addView(mapButton);
         row1.addView(topButton(0, "☰", v -> host.openMenu()));
         topBar.addView(row1);
 
@@ -244,6 +259,22 @@ public class DCSSPlayScreen extends FrameLayout {
         bottomBar.addView(bottomButton(R.drawable.dcss_cmd_waiting, "Wait", "s", null));
         addView(bottomBar, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, dp(BOTTOM_BAR_DP), Gravity.BOTTOM));
+
+        // ---- aiming bar (replaces the bottom bar while aiming) ----
+        aimBar = new LinearLayout(context);
+        aimBar.setOrientation(LinearLayout.HORIZONTAL);
+        aimBar.setBackgroundColor(COLOR_BAR);
+        aimBar.setPadding(dp(2), dp(3), dp(2), dp(3));
+        aimBar.setClickable(true);
+        aimBar.addView(aimButton("Cancel", COLOR_BUTTON, 1f, v -> host.send("\u001b")));
+        aimBar.addView(aimButton("\u25C0 Prev", COLOR_BUTTON, 1f, v -> host.send("-")));
+        aimBar.addView(aimButton("Next \u25B6", COLOR_BUTTON, 1f, v -> host.send("+")));
+        aimBar.addView(aimButton("More\u2026", COLOR_BUTTON, 1f, v -> showAimOptions()));
+        fireButton = aimButton("FIRE", Color.parseColor("#b03a2e"), 1.6f, v -> host.send("\r"));
+        aimBar.addView(fireButton);
+        aimBar.setVisibility(View.GONE);
+        addView(aimBar, new FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, dp(BOTTOM_BAR_DP), Gravity.BOTTOM));
     }
 
     /** Height of a bar in pixels (what the game leaves free). */
@@ -261,6 +292,86 @@ public class DCSSPlayScreen extends FrameLayout {
         updateGestureExclusion();
     }
 
+    /** What the aiming bar may offer (bits AIM_*), sent before aiming starts. */
+    public void setAimFlags(int flags) {
+        aimFlags = flags;
+    }
+
+    /** The game's aiming screen opened / closed (screen mode 3). */
+    public void setAimMode(boolean on) {
+        if (on == aimMode)
+            return;
+        aimMode = on;
+        cancelSwipe();
+        if (on) {
+            setLookMode(false);
+            setTileInfo("");
+        }
+        boolean looking = (aimFlags & AIM_LOOKING) != 0;
+        fireButton.setVisibility(looking ? View.GONE : View.VISIBLE);
+        bottomBar.setVisibility(on ? View.GONE : View.VISIBLE);
+        aimBar.setVisibility(on ? View.VISIBLE : View.GONE);
+        lookButton.setVisibility(on ? View.GONE : View.VISIBLE);
+        mapButton.setVisibility(on ? View.GONE : View.VISIBLE);
+        recentreButton.setVisibility(on || lookMode ? View.VISIBLE : View.GONE);
+        lookHint.setText(!on ? "LOOK: drag to move the map, pinch to zoom"
+                         : looking ? "LOOK: tap a tile to see what is there"
+                         : "AIM: tap a target, then FIRE");
+        updateLookHint();
+    }
+
+    private void showAimOptions() {
+        List<String> labels = new ArrayList<>();
+        List<String> sends = new ArrayList<>();
+        boolean looking = (aimFlags & AIM_LOOKING) != 0;
+        if (looking) {
+            labels.add("Travel there");
+            sends.add(".");
+        }
+        if (!looking) {
+            labels.add("Stop at the target square");
+            sends.add(".");
+            labels.add("Fire anyway (out of range)");
+            sends.add("!");
+        }
+        if ((aimFlags & AIM_DIRECTION) != 0) {
+            labels.add("Fire in a direction\u2026");
+            sends.add(DIRECTION_MENU);
+        }
+        if ((aimFlags & AIM_SELF) != 0) {
+            labels.add("Target yourself");
+            sends.add("r");
+        }
+        if ((aimFlags & AIM_OBJECTS) != 0) {
+            labels.add("Next object");
+            sends.add("'");
+        }
+        if ((aimFlags & AIM_QUIVER) != 0) {
+            labels.add("Next ammo / action");
+            sends.add(")");
+            labels.add("Choose ammo / action\u2026");
+            sends.add("Q");
+        }
+        labels.add("List of targets");
+        sends.add("\u0018");
+        labels.add("Help");
+        sends.add("?");
+        host.showChoices(looking ? "Look" : "Aiming",
+                         labels.toArray(new String[0]), sends.toArray(new String[0]));
+    }
+
+    /** Sent by the aiming options to open the 8 directions (SDLActivity). */
+    public static final String DIRECTION_MENU = "\u0001dir";
+
+    /** The 8 directions to fire in, as the game's Shift + direction keys. */
+    public static String[][] directionChoices() {
+        return new String[][] {
+            {"\u2196 Up-left", "\u2191 Up", "\u2197 Up-right", "\u2190 Left",
+             "\u2192 Right", "\u2199 Down-left", "\u2193 Down", "\u2198 Down-right"},
+            {"Y", "K", "U", "H", "L", "B", "J", "N"},
+        };
+    }
+
     /** Turn look mode on / off; off recentres the map on you. */
     public void setLookMode(boolean on) {
         if (on == lookMode)
@@ -268,14 +379,14 @@ public class DCSSPlayScreen extends FrameLayout {
         lookMode = on;
         cancelSwipe();
         lookButton.setBackground(rounded(on ? Color.parseColor("#e8c040") : COLOR_BUTTON));
-        recentreButton.setVisibility(on ? View.VISIBLE : View.GONE);
+        recentreButton.setVisibility(on || aimMode ? View.VISIBLE : View.GONE);
         updateLookHint();
         if (!on)
             host.look(2, 0, 0);
     }
 
     private void updateLookHint() {
-        lookHint.setVisibility(lookMode && infoStrip.getVisibility() != View.VISIBLE
+        lookHint.setVisibility((lookMode || aimMode) && infoStrip.getVisibility() != View.VISIBLE
                                ? View.VISIBLE : View.GONE);
     }
 
@@ -347,7 +458,7 @@ public class DCSSPlayScreen extends FrameLayout {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (lookMode)
+        if (lookMode || aimMode)
             return lookTouch(event);
         float x = event.getX(), y = event.getY();
         switch (event.getActionMasked()) {
@@ -458,8 +569,10 @@ public class DCSSPlayScreen extends FrameLayout {
                 removeCallbacks(longPress);
                 if (panning || scaling)
                     return true;
-                if (msgTop >= 0 && downY >= msgTop && downY <= msgBottom)
-                    send("\u0010");
+                if (msgTop >= 0 && downY >= msgTop && downY <= msgBottom) {
+                    if (!aimMode)
+                        send("\u0010");
+                }
                 else if (onMap)
                     host.mapTouch(0, Math.round(downX), Math.round(downY));
                 return true;
@@ -581,6 +694,26 @@ public class DCSSPlayScreen extends FrameLayout {
         lp.setMargins(dp(3), 0, 0, 0);
         v.setLayoutParams(lp);
         return v;
+    }
+
+    private View aimButton(String label, int color, float weight, View.OnClickListener click) {
+        TextView tv = new TextView(getContext());
+        tv.setText(label);
+        tv.setTextColor(Color.WHITE);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setGravity(Gravity.CENTER);
+        tv.setSingleLine(true);
+        tv.setBackground(rounded(color));
+        tv.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            click.onClick(v);
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.MATCH_PARENT, weight);
+        lp.setMargins(dp(2), 0, dp(2), 0);
+        tv.setLayoutParams(lp);
+        return tv;
     }
 
     private View bottomButton(int icon, String label, String tap, String longPress) {

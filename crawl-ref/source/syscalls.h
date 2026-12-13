@@ -99,6 +99,16 @@ bool touch_map_take(int &kind, int &x, int &y);
 // touch_look_apply). pan_x / pan_y are device pixels to move the PICTURE
 // by, zoom is a scale factor (1 = no change), recentre snaps back to you.
 bool touch_look_pending();
+// Touch UI aiming bar (04-targeting.txt C): the game's aiming screen is on
+// top (directn.cc), so Android shows the aiming bar instead of the bottom
+// bar (screen mode 3). touch_aim_handle applies pending map touches /
+// look pans to it; ui::pump_events calls it.
+bool touch_aim_on_top();
+void touch_aim_handle();
+// What the aiming bar may offer, bits: 1 just looking, 2 may target
+// yourself, 4 aiming the quiver, 8 aims at objects, 16 may fire in a
+// direction.
+void jni_aim_info(int flags);
 void touch_look_take(float &pan_x, float &pan_y, float &zoom, bool &recentre);
 // Text for the info strip over the map; "" hides it.
 void jni_tile_info(const std::string &text);

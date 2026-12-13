@@ -2870,7 +2870,8 @@ static void _touch_unselect()
     jni_tile_info("");
 }
 
-enum touch_action_type { TA_CMD, TA_TRAVEL, TA_EXAMINE, TA_OPEN, TA_CLOSE };
+enum touch_action_type { TA_CMD, TA_TRAVEL, TA_EXAMINE, TA_OPEN, TA_CLOSE,
+                         TA_AIM };
 
 struct touch_option
 {
@@ -2955,6 +2956,14 @@ static void _touch_action_menu(const coord_def &gc)
         {
             opts.push_back({"Travel here", TA_TRAVEL, CMD_NO_CMD});
         }
+        // aim at a monster you can see: opens the aiming bar with it
+        // already targeted, FIRE still confirms (04-targeting C)
+        if (mi && mi->attitude != ATT_FRIENDLY)
+        {
+            opts.push_back({"Fire at it", TA_AIM, CMD_FIRE});
+            if (you.spell_no > 0)
+                opts.push_back({"Cast a spell at it", TA_AIM, CMD_CAST_SPELL});
+        }
         if (seen)
             opts.push_back({"Examine", TA_EXAMINE, CMD_NO_CMD});
     }
@@ -3004,6 +3013,11 @@ static void _touch_action_menu(const coord_def &gc)
     case TA_EXAMINE: full_describe_square(gc);     break;
     case TA_OPEN:    open_door_action(delta);      break;
     case TA_CLOSE:   close_door_action(delta);     break;
+    case TA_AIM:
+        if (const monster *mon = monster_at(gc))
+            you.prev_targ = mon->mid;
+        macro_buf_add_cmd(opt.cmd);
+        break;
     }
 }
 

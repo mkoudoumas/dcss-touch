@@ -408,7 +408,7 @@ void touch_update_play_screen()
     const bool in_game = crawl_state.need_save || crawl_state.updating_scores;
     int mode = 0;
     if (in_game && ui::has_layout())
-        mode = 2;
+        mode = touch_aim_on_top() ? 3 : 2;
     else if (crawl_state.need_save && !crawl_state.updating_scores
              && !crawl_state.saving_game && !tiles.get_map_display())
     {
@@ -425,6 +425,18 @@ void touch_update_play_screen()
     jmethodID mid = env->GetStaticMethodID(cls, "jniScreenMode", "(I)V");
     if (mid)
         env->CallStaticVoidMethod(cls, mid, (jint) mode);
+    env->DeleteLocalRef(cls);
+}
+
+void jni_aim_info(int flags)
+{
+    JNIEnv *env = Android_JNI_GetEnv();
+    jclass cls = _sdl_class(env);
+    if (!cls)
+        return;
+    jmethodID mid = env->GetStaticMethodID(cls, "jniAimInfo", "(I)V");
+    if (mid)
+        env->CallStaticVoidMethod(cls, mid, (jint) flags);
     env->DeleteLocalRef(cls);
 }
 

@@ -347,6 +347,12 @@ public class SDLActivity extends AppCompatActivity {
                 if (!mBrokenLibraries)
                     nativeLook(op, a, b);
             }
+
+            @Override
+            public void showChoices(String title, String[] labels, String[] sends) {
+                if (mMenuPopup != null)
+                    mMenuPopup.showPopup(title, labels, sends, "Close", "\u0001", false);
+            }
         });
         mPlayScreen.setLayoutParams(new RelativeLayout.LayoutParams(
                 RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
@@ -381,7 +387,12 @@ public class SDLActivity extends AppCompatActivity {
         // Touch UI: the burger menu. "\u0001" = just close it.
         mMenuPopup = new DCSSChoicePopup(this, text -> {
             mMenuPopup.hidePopup();
-            if (!text.startsWith("\u0001"))
+            if (text.equals(DCSSPlayScreen.DIRECTION_MENU)) {
+                // aiming options: "Fire in a direction..."
+                String[][] d = DCSSPlayScreen.directionChoices();
+                mMenuPopup.showPopup("Fire in a direction", d[0], d[1],
+                                     "Close", "\u0001", false);
+            } else if (!text.startsWith("\u0001"))
                 sendGameInput(text);
         });
         mMenuPopup.setLayoutParams(new RelativeLayout.LayoutParams(
@@ -1097,17 +1108,31 @@ public class SDLActivity extends AppCompatActivity {
     }
 
     // Touch UI part 3: what the game shows. 0 = nothing of ours, 1 = the
-    // plain map (play screen), 2 = a game menu / popup (Close bar).
+    // plain map (play screen), 2 = a game menu / popup (Close bar),
+    // 3 = the aiming screen (play screen with the aiming bar).
     public static void jniScreenMode(int mode) {
         if (mSingleton == null)
             return;
         mSingleton.runOnUiThread(() -> {
-            if (mPlayScreen != null)
-                mPlayScreen.setActive(mode == 1);
+            if (mPlayScreen != null) {
+                mPlayScreen.setAimMode(mode == 3);
+                mPlayScreen.setActive(mode == 1 || mode == 3);
+            }
             if (mCloseBar != null)
                 mCloseBar.setVisibility(mode == 2 ? View.VISIBLE : View.GONE);
-            if (mode != 1 && mMenuPopup != null && mMenuPopup.isOpen())
+            if (mode != 1 && mode != 3 && mMenuPopup != null && mMenuPopup.isOpen())
                 mMenuPopup.hidePopup();
+        });
+    }
+
+    // Touch UI: what the aiming bar may offer (DCSSPlayScreen.AIM_* bits),
+    // sent just before the aiming screen opens.
+    public static void jniAimInfo(int flags) {
+        if (mSingleton == null)
+            return;
+        mSingleton.runOnUiThread(() -> {
+            if (mPlayScreen != null)
+                mPlayScreen.setAimFlags(flags);
         });
     }
 

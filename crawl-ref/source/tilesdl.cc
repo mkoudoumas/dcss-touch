@@ -617,10 +617,10 @@ bool TilesFramework::touch_to_grid(int x, int y, coord_def &gc)
 }
 
 // Look mode: apply the pan / zoom / recentre Android handed over (see
-// syscalls.h touch_look_take). Only called while the game waits for a
-// command. The view centre (crawl_view.vgrdc) stays where it is put until
+// syscalls.h touch_look_take). Called while the game waits for a command,
+// or (draw = false) by the aiming screen, which repaints itself. The view centre (crawl_view.vgrdc) stays where it is put until
 // look mode recentres it or the game lays the screen out again.
-void TilesFramework::touch_look_apply()
+bool TilesFramework::touch_look_apply(bool draw)
 {
     float px, py, zoom;
     bool recentre;
@@ -628,7 +628,7 @@ void TilesFramework::touch_look_apply()
     if (!m_region_tile || !crawl_state.need_save || !you.on_current_level
         || m_map_mode_enabled)
     {
-        return;
+        return false;
     }
 
     static float rest_x = 0, rest_y = 0; // pan of less than a cell so far
@@ -672,13 +672,18 @@ void TilesFramework::touch_look_apply()
     centre.x = max(X_BOUND_1, min(X_BOUND_2, centre.x));
     centre.y = max(Y_BOUND_1, min(Y_BOUND_2, centre.y));
 
+    if (!relaid && centre == crawl_view.vgrdc)
+        return false;
     crawl_view.vgrdc = centre;
     crawl_view.calc_vlos();
+    if (!draw)
+        return true; // the caller repaints (the aiming screen)
     if (relaid)
         redraw_screen(false); // the log and the rest need painting too
     else
         viewwindow(false);
     redraw();
+    return true;
 }
 #endif
 

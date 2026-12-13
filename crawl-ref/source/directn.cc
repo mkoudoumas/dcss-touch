@@ -70,6 +70,11 @@
 #include "viewmap.h"
 #include "wiz-dgn.h"
 #include "wiz-mon.h"
+#ifdef __ANDROID__
+# include "syscalls.h"
+# include "tilesdl.h"
+# include "unwind.h"
+#endif
 
 #ifdef WIZARD
 static void _wizard_make_friendly(monster* m);
@@ -2597,6 +2602,28 @@ public:
         return m_is_alive;
     }
 
+#ifdef __ANDROID__
+    // Touch UI aiming: tap = move the target to any tile on screen (empty
+    // ones too, 04-targeting G2), long press = also describe it. Never
+    // fires: only the FIRE button does (D1).
+    void touch_target(const coord_def &gc, bool describe)
+    {
+        if (!map_bounds(gc))
+            return;
+        tiles.place_cursor(CURSOR_MOUSE, gc);
+        process_command(CMD_TARGET_MOUSE_MOVE);
+        if (describe && m_is_alive)
+            process_command(CMD_TARGET_DESCRIBE);
+    }
+
+    // the map moved under the aiming screen (look pan / zoom)
+    void touch_redraw()
+    {
+        m_dc.need_all_redraw = true;
+        _expose();
+    }
+#endif
+
 #ifdef USE_TILE
     bool mouse_select(const coord_def &gc)
     {
@@ -2629,6 +2656,31 @@ private:
     coord_def old_target;
     bool m_is_alive = true;
 };
+
+#ifdef __ANDROID__
+static ui::Widget *_touch_aim_view = nullptr;
+
+bool touch_aim_on_top()
+{
+    return _touch_aim_view && ui::top_layout().get() == _touch_aim_view;
+}
+
+void touch_aim_handle()
+{
+    auto view = dynamic_cast<UIDirectionChooserView *>(ui::top_layout().get());
+    if (!view)
+        return;
+    if (touch_look_pending() && tiles.touch_look_apply(false))
+        view->touch_redraw();
+    int kind, x, y;
+    coord_def gc;
+    if (touch_map_take(kind, x, y) && kind != 2
+        && tiles.touch_to_grid(x, y, gc))
+    {
+        view->touch_target(gc, kind == 1);
+    }
+}
+#endif
 
 #ifdef USE_TILE
 bool targeting_mouse_select(const coord_def &gc)
@@ -2737,11 +2789,29 @@ bool direction_chooser::choose_direction()
     // TODO: ideally crawl_state.invisible_targeting would suppress the redraws
     // associated with these ui calls, but I'm not sure of a clean way to make
     // that work
+#ifdef __ANDROID__
+    // Touch UI: Android swaps the bottom bar for the aiming bar while this
+    // screen is on top; panning while aiming is undone when it closes.
+    unwind_var<ui::Widget *> aim_view(_touch_aim_view, directn_view.get());
+    const coord_def old_centre = crawl_view.vgrdc;
+    jni_aim_info((just_looking ? 1 : 0)
+                 | (self != confirm_prompt_type::cancel ? 2 : 0)
+                 | (moves.fire_context ? 4 : 0)
+                 | (targets_objects() ? 8 : 0)
+                 | (allow_shift_dir && !just_looking ? 16 : 0));
+#endif
     ui::push_layout(directn_view, KMC_TARGETING);
     directn_view->_queue_allocation();
     while (directn_view->is_alive() && !handle_signals())
         ui::pump_events();
     ui::pop_layout();
+#ifdef __ANDROID__
+    if (crawl_view.vgrdc != old_centre)
+    {
+        crawl_view.vgrdc = old_centre;
+        crawl_view.calc_vlos();
+    }
+#endif
 
     finalize_moves();
 
