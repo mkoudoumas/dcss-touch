@@ -9,6 +9,14 @@ Source code lives in crawl-ref/source/
 
 RESUME HERE (last session ended 2026-12-13)
 -----------------------------------------------------------------------------
+  NEXT SESSION FIRST (user, 2026-12-13): on the PHONE (Galaxy Z Fold6)
+  the INVENTORY (Items) does not fit on the screen - cause unknown, not
+  seen on the emulator. Get a phone screenshot (adb screencap -d <id>,
+  both displays) and fix it. Same family: Help and Known items are wider
+  than the screen and cut off on the left (06-menus.txt N7 STILL TO DO).
+  Built 2026-12-13 and pushed: skills screen one column (f5738d7),
+  screen bar buttons for "[key] label" hints (fa002af, 06-menus N7).
+
   Where we are: must-do list 1a-1h built (1g untested), part 3 batches 1
   and 2 built and checked on the emulator (play screen, bars, swipe to
   move, tap a tile = info strip, long press = action menu), and LOOK MODE
