@@ -342,6 +342,12 @@ void InvMenu::set_title(const string &s)
             case 3: str = "Evocable Items: "; break;
         }
         str += "    (Left/Right/Tab to switch category)";
+#ifdef __ANDROID__
+        // screen bar buttons for the category keys (only in the title)
+        touch_keys = "[<w>Left</w>] \u25c0 Previous   "
+                     "[<w>Tab</w>] Next \u25b6";
+        touch_update_keys();
+#endif
         set_title(new InvTitle(this, str, title_annotate));
         return;
     }

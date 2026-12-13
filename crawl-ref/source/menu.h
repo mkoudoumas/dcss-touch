@@ -413,6 +413,14 @@ protected:
 
     formatted_string more;
     bool m_keyhelp_more;
+#ifdef __ANDROID__
+public:
+    // Touch UI (06-menus.txt N7): extra "[key] label" hints for the screen
+    // bar, for keys this menu only mentions in its title.
+    string touch_keys;
+    void touch_update_keys();
+protected:
+#endif
 
     vector<MenuEntry*>  items;
     vector<MenuEntry*>  sel;

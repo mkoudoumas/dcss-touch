@@ -249,6 +249,11 @@ int show_description(const describe_info &inf, const tile_def *tile,
     popup->on_layout_pop([](){ tiles.pop_ui_layout(); });
 #endif
 
+#ifdef __ANDROID__
+    // screen bar: the "[!]" Description / Quote switch as a button
+    touch_screen_keys touch_keys(inf.quote.empty()
+        ? "" : "[<w>!</w>] Description / Quote");
+#endif
     ui::run_layout(std::move(popup), done);
 
     return lastch;
@@ -7946,6 +7951,11 @@ int describe_monster(const monster_info &mi, const string& /*footer*/)
     popup->on_layout_pop([](){ tiles.pop_ui_layout(); });
 #endif
 
+#ifdef __ANDROID__
+    // screen bar: the "[!]" page switch as a button
+    touch_screen_keys touch_keys(num_modes > 1
+        ? "[<w>!</w>] More info" : "");
+#endif
     ui::run_layout(std::move(popup), done);
 
     return lastch;

@@ -6,6 +6,9 @@
 #include "AppHdr.h"
 
 #include "describe-god.h"
+#ifdef __ANDROID__
+#include "syscalls.h"
+#endif
 
 #include <iomanip>
 
@@ -1210,6 +1213,10 @@ void describe_god(god_type which_god)
     popup->on_layout_pop([](){ tiles.pop_ui_layout(); });
 #endif
 
+#ifdef __ANDROID__
+    // screen bar: the "[!]" page switch as a button
+    touch_screen_keys touch_keys("[<w>!</w>] Next page");
+#endif
     ui::run_layout(popup, done);
 }
 
@@ -1262,6 +1269,10 @@ bool describe_god_with_join(god_type which_god)
     join_step_type step = SHOW;
     bool yesno_only = false;
     bool done = false, join = false;
+#ifdef __ANDROID__
+    // screen bar: Next page / Join, then Yes / No for abandoning a god
+    touch_screen_keys touch_keys("[<w>!</w>] Next page   [<w>J</w>] Join");
+#endif
 
     // The join-god UI state machine transition function
     popup->on_keydown_event([&](const KeyEvent& ev) {
@@ -1328,7 +1339,12 @@ bool describe_god_with_join(god_type which_god)
         tiles.ui_state_change("describe-god", 0);
 #endif
         if (step == ABANDON)
+        {
             more_sw->current() = desc_sw->num_children() + step*2 + yesno_only;
+#ifdef __ANDROID__
+            touch_keys.set("[<w>Y</w>] Yes, abandon   [<w>N</w>] No");
+#endif
+        }
         return true;
     });
 

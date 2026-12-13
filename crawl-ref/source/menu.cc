@@ -1268,6 +1268,9 @@ void Menu::check_add_formatted_line(int firstcol, int nextcol,
 
 Menu::~Menu()
 {
+#ifdef __ANDROID__
+    touch_screen_keys_clear(this);
+#endif
     deleteAll(items);
     delete title;
     if (title2)
@@ -1599,6 +1602,9 @@ void Menu::do_menu()
 #endif
 
     alive = true;
+#ifdef __ANDROID__
+    touch_update_keys();
+#endif
     if (on_show)
         done = !on_show();
     while (alive && !done && !crawl_state.seen_hups)
@@ -1613,6 +1619,9 @@ void Menu::do_menu()
         ui::pump_events();
     }
     alive = false;
+#ifdef __ANDROID__
+    touch_screen_keys_clear(this);
+#endif
     ui::pop_layout();
 }
 
@@ -2799,10 +2808,25 @@ void Menu::update_menu(bool update_entries)
 }
 
 
+#ifdef __ANDROID__
+// Touch UI: the screen bar shows this menu's hints while it is open.
+void Menu::touch_update_keys()
+{
+    if (!alive)
+        return;
+    const string hints = m_keyhelp_more ? get_keyhelp(true)
+                                        : more.to_colour_string(LIGHTGREY);
+    touch_screen_keys_set(this, touch_keys + "\n" + hints);
+}
+#endif
+
 void Menu::update_more()
 {
     if (crawl_state.doing_prev_cmd_again)
         return;
+#ifdef __ANDROID__
+    touch_update_keys();
+#endif
 
     // used as a hacky way of enforcing a min width for tiles when a more is
     // visible. results in consistent popup widths. Only has an effect if the

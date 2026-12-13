@@ -236,6 +236,208 @@ void jni_choice_popup_hide()
     env->DeleteLocalRef(sdlClass);
 }
 
+// Touch UI: the screen bar (see syscalls.h).
+//
+// The hint text is crawl markup: "<w>", "<white>", "<yellow>" ... tags,
+// "<<" for a literal '<'. Bright text (the current choice of a switch such
+// as "<w>buy</w>|examine") is kept as <u>..</u> for Android to underline.
+static void _strip_markup(const std::string &m, std::string &plain,
+                          std::vector<bool> &bright)
+{
+    std::vector<std::string> tags;
+    for (size_t i = 0; i < m.size(); ++i)
+    {
+        if (m[i] == '<')
+        {
+            if (i + 1 < m.size() && m[i + 1] == '<')
+            {
+                plain += '<';
+                bright.push_back(!tags.empty());
+                ++i;
+                continue;
+            }
+            const size_t end = m.find('>', i);
+            if (end == std::string::npos)
+                break;
+            std::string tag = m.substr(i + 1, end - i - 1);
+            if (!tag.empty() && tag[0] == '/')
+            {
+                if (!tags.empty())
+                    tags.pop_back();
+            }
+            else if (tag == "w" || tag == "white" || tag == "yellow"
+                     || tag == "lightcyan")
+            {
+                tags.push_back(tag);
+            }
+            else
+                tags.clear(); // a plain colour: not highlighted
+            i = end;
+            continue;
+        }
+        plain += m[i];
+        bright.push_back(!tags.empty());
+    }
+}
+
+// What to send for one key name in "[...]", or "" for no button.
+static std::string _touch_key_send(const std::string &k)
+{
+    const std::string l = lowercase_string(k);
+    if (k.size() == 1 && k[0] != ' ')
+        return k;
+    if (l == "tab")
+        return "\x02tab";
+    if (l == "left")
+        return "\x02left";
+    if (l == "right")
+        return "\x02right";
+    if (l == "enter" || l == "ret" || l == "return")
+        return "\r";
+    if ((l.rfind("ctrl-", 0) == 0 && l.size() == 6)
+        || (l[0] == '^' && l.size() == 2))
+    {
+        return std::string(1, char(toupper(l.back()) & 31));
+    }
+    return ""; // esc, page up/down, up/down, bksp, space, ranges, XXX...
+}
+
+std::vector<std::pair<std::string, std::string>>
+    touch_parse_key_hints(const std::string &markup)
+{
+    std::string p;
+    std::vector<bool> bright;
+    _strip_markup(markup, p, bright);
+
+    std::vector<std::pair<std::string, std::string>> out;
+    size_t i = 0;
+    while ((i = p.find('[', i)) != std::string::npos)
+    {
+        const size_t close = p.find(']', i + 1);
+        if (close == std::string::npos)
+            break;
+        const std::string keys = p.substr(i + 1, close - i - 1);
+        // the label: up to the next hint, line or wide gap
+        size_t a = close + 1, b = a;
+        while (b < p.size() && p[b] != '[' && p[b] != '\n'
+               && p.compare(b, 3, "   ") != 0)
+        {
+            ++b;
+        }
+        i = close + 1;
+        // "[!]/[I] toggle": the first key is an alternative, skip it
+        std::string raw = trimmed_string(p.substr(a, b - a));
+        if (raw == "/" || raw == "," || raw == "or")
+            continue;
+        // label with the bright parts underlined (only for switches)
+        const bool sw = raw.find('|') != std::string::npos;
+        std::string label;
+        bool in_u = false;
+        for (size_t j = a; j < b; ++j)
+        {
+            const bool u = sw && bright[j];
+            if (u != in_u)
+            {
+                label += u ? "<u>" : "</u>";
+                in_u = u;
+            }
+            label += p[j] == '<' ? std::string("&lt;")
+                   : p[j] == '&' ? std::string("&amp;")
+                                 : std::string(1, p[j]);
+        }
+        if (in_u)
+            label += "</u>";
+        label = trimmed_string(label);
+        while (!label.empty() && (label[0] == ':' || label[0] == ' '))
+            label.erase(0, 1);
+        // what it does on touch already, or makes no sense
+        if (raw.find("exit") == 0 || raw.find("page ") == 0
+            || raw.find("select") == 0 || raw.find("toggle selected") == 0
+            || raw.find("clear") == 0 && keys.size() > 1)
+        {
+            continue;
+        }
+        // keys: "!", "tab", "*/%", "Ctrl-F", "a-z" (a range: no button)
+        if (keys.size() == 3 && keys[1] == '-')
+            continue;
+        std::string send;
+        for (const std::string &k : split_string("|", keys))
+        {
+            send = _touch_key_send(k);
+            if (send.empty() && k.size() > 1 && k.find('/') != std::string::npos)
+                send = _touch_key_send(k.substr(0, k.find('/')));
+            if (!send.empty())
+                break;
+        }
+        if (send.empty())
+            continue;
+        if (label.empty())
+            label = keys;
+        if (strwidth(raw) > 26)
+            label = raw.substr(0, 24) + "…";
+        bool dup = false;
+        for (const auto &o : out)
+            dup |= o.second == send;
+        if (!dup)
+            out.emplace_back(label, send);
+    }
+    return out;
+}
+
+static std::vector<std::pair<const void *, std::string>> _touch_screen_keys;
+static std::string _touch_screen_keys_sent = "\x01"; // nothing sent yet
+
+static void _touch_screen_keys_send()
+{
+    const std::string top = _touch_screen_keys.empty()
+                            ? std::string() : _touch_screen_keys.back().second;
+    if (top == _touch_screen_keys_sent)
+        return;
+    _touch_screen_keys_sent = top;
+    std::vector<std::string> labels, sends;
+    for (const auto &h : touch_parse_key_hints(top))
+    {
+        labels.push_back(h.first);
+        sends.push_back(h.second);
+    }
+    JNIEnv *env = Android_JNI_GetEnv();
+    jclass sdlClass = env->FindClass("org/libsdl/app/SDLActivity");
+    if (!sdlClass)
+        return;
+    jmethodID mid = env->GetStaticMethodID(sdlClass, "jniScreenKeys",
+                                   "([Ljava/lang/String;[Ljava/lang/String;)V");
+    if (mid)
+    {
+        jobjectArray jlabels = _jni_string_array(env, labels);
+        jobjectArray jsends = _jni_string_array(env, sends);
+        env->CallStaticVoidMethod(sdlClass, mid, jlabels, jsends);
+        env->DeleteLocalRef(jlabels);
+        env->DeleteLocalRef(jsends);
+    }
+    env->DeleteLocalRef(sdlClass);
+}
+
+void touch_screen_keys_set(const void *owner, const std::string &markup)
+{
+    bool found = false;
+    for (auto &e : _touch_screen_keys)
+        if (e.first == owner)
+        {
+            e.second = markup;
+            found = true;
+        }
+    if (!found)
+        _touch_screen_keys.emplace_back(owner, markup);
+    _touch_screen_keys_send();
+}
+
+void touch_screen_keys_clear(const void *owner)
+{
+    for (auto it = _touch_screen_keys.begin(); it != _touch_screen_keys.end();)
+        it = it->first == owner ? _touch_screen_keys.erase(it) : it + 1;
+    _touch_screen_keys_send();
+}
+
 // Touch UI part 3: the play screen (see syscalls.h).
 static jclass _sdl_class(JNIEnv *env)
 {

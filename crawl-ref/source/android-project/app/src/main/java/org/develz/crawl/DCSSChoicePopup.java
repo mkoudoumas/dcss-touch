@@ -88,6 +88,9 @@ public class DCSSChoicePopup extends FrameLayout {
     /** Show the popup. Must be called on the UI thread. */
     public void showPopup(String title, String[] labels, String[] sends,
                           String cancelLabel, String cancelSend, boolean docked) {
+        // Showing a docked bar again while it is up (a screen updating its
+        // button labels) must not fade it or block taps again.
+        final boolean refresh = docked && this.docked && isOpen();
         this.docked = docked;
         // Docked: no dimming, panel along the bottom, game screen visible
         setBackgroundColor(docked ? Color.TRANSPARENT : Color.argb(170, 0, 0, 0));
@@ -111,6 +114,8 @@ public class DCSSChoicePopup extends FrameLayout {
         }
         // The back gesture sends cancelSend, with or without a Cancel button
         this.cancelSend = (cancelSend == null || cancelSend.isEmpty()) ? null : cancelSend;
+        if (refresh)
+            return;
         readyAt = SystemClock.uptimeMillis() + READY_DELAY_MS;
         lastSendAt = 0;
         setVisibility(View.VISIBLE);
@@ -199,12 +204,14 @@ public class DCSSChoicePopup extends FrameLayout {
             if (i % BAR_PER_ROW == 0) {
                 row = new LinearLayout(getContext());
                 row.setOrientation(LinearLayout.HORIZONTAL);
+                // two-line labels: same height for all, no baseline shift
+                row.setBaselineAligned(false);
                 parent.addView(row, new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
             }
             TextView b = list.get(i);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                    0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
             lp.setMargins(dp(3), dp(3), dp(3), dp(3));
             b.setLayoutParams(lp);
             b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);

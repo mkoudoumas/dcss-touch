@@ -164,6 +164,13 @@ public:
 
     void init_experience();
     void finish_experience(bool experience_change);
+#ifdef __ANDROID__
+    bool touch_has_switch(skill_menu_switch sw) const
+    {
+        auto it = m_switches.find(sw);
+        return it != m_switches.end() && it->second;
+    }
+#endif
 
 private:
     MenuFreeform*        m_ff;

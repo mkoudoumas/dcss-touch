@@ -81,7 +81,7 @@ public class SDLActivity extends AppCompatActivity {
     protected static DCSSTextEntryBar mTextEntryBar;
     protected static DCSSPlayScreen mPlayScreen;
     static boolean mBackClosedPanel = false;
-    protected static TextView mCloseBar;
+    protected static org.develz.crawl.DCSSScreenBar mCloseBar;
     protected static DCSSChoicePopup mMenuPopup;
     // Touch UI: "Menu size" setting in percent (100 = normal)
     protected static int menuSizePercent = 100;
@@ -362,21 +362,13 @@ public class SDLActivity extends AppCompatActivity {
         // Touch UI: Close bar under every game menu / popup (sends Esc), so
         // no screen depends on the back gesture (01-design-decisions 11).
         // Our own popups with their own Close button are drawn over it.
-        mCloseBar = new TextView(this);
-        mCloseBar.setText("Close");
-        mCloseBar.setTextColor(Color.WHITE);
-        mCloseBar.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        mCloseBar.setTypeface(Typeface.DEFAULT_BOLD);
-        mCloseBar.setGravity(Gravity.CENTER);
-        mCloseBar.setBackgroundColor(Color.parseColor("#2a2a2a"));
+        // Since 06-menus N7 it also has a button per "[key] label" hint of
+        // the screen (DCSSScreenBar, jniScreenKeys).
+        mCloseBar = new org.develz.crawl.DCSSScreenBar(this, SDLActivity::sendGameInput);
         mCloseBar.setVisibility(View.GONE);
-        mCloseBar.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            sendGameInput("\u001b");
-        });
         RelativeLayout.LayoutParams closeParams = new RelativeLayout.LayoutParams(
                 RelativeLayout.LayoutParams.MATCH_PARENT,
-                Math.round(56 * getResources().getDisplayMetrics().density));
+                RelativeLayout.LayoutParams.WRAP_CONTENT);
         closeParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
         mCloseBar.setLayoutParams(closeParams);
         mLayout.addView(mCloseBar);
@@ -1057,6 +1049,16 @@ public class SDLActivity extends AppCompatActivity {
         } else if (text.equals("\b")) {
             SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_DEL);
             SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_DEL);
+        } else if (text.startsWith("\u0002")) {
+            // Touch UI: a named key (screen bar buttons): tab, left, right
+            int code = text.equals("\u0002tab") ? KeyEvent.KEYCODE_TAB
+                     : text.equals("\u0002left") ? KeyEvent.KEYCODE_DPAD_LEFT
+                     : text.equals("\u0002right") ? KeyEvent.KEYCODE_DPAD_RIGHT
+                     : 0;
+            if (code != 0) {
+                SDLActivity.onNativeKeyDown(code);
+                SDLActivity.onNativeKeyUp(code);
+            }
         } else {
             nativeSendText(text);
         }
@@ -1217,6 +1219,17 @@ public class SDLActivity extends AppCompatActivity {
     }
 
     // Touch UI: called by the game (JNI) to show / hide a choice popup
+    // Touch UI (06-menus N7): the buttons of the screen bar for the game
+    // menu / popup on top (labels may hold <u>..</u>). Game thread.
+    public static void jniScreenKeys(final String[] labels, final String[] sends) {
+        if (mSingleton == null)
+            return;
+        mSingleton.runOnUiThread(() -> {
+            if (mCloseBar != null)
+                mCloseBar.setKeys(labels, sends);
+        });
+    }
+
     public static void jniChoicePopupShow(String title, String[] labels, String[] sends,
                                           String cancelLabel, String cancelSend,
                                           boolean docked) {

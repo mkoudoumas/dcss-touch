@@ -1975,6 +1975,59 @@ bool UISkillMenu::on_event(const Event& ev)
 }
 #endif
 
+#ifdef __ANDROID__
+// Touch UI (06-menus.txt C14): the switches at the bottom of the skills
+// screen ("[/] auto|manual mode" ...) are small text; Android shows them as
+// a bar of real buttons along the bottom. Each button sends the switch's
+// key, and its label shows the current state. Shown again after every key
+// so the labels follow the game.
+static void _touch_skill_bar()
+{
+    vector<string> labels, sends;
+    if (skm.touch_has_switch(SKM_MODE))
+    {
+        labels.push_back(skm.get_state(SKM_MODE) == SKM_MODE_AUTO
+                         ? "Mode: Auto" : "Mode: Manual");
+        sends.push_back("/");
+    }
+    if (skm.touch_has_switch(SKM_SHOW))
+    {
+        labels.push_back(skm.get_state(SKM_SHOW) == SKM_SHOW_ALL
+                         ? "Show: All" : "Show: Useful");
+        sends.push_back("*");
+    }
+    const bool special = skm.is_set(SKMF_SPECIAL);
+    if (skm.touch_has_switch(SKM_VIEW) && !special)
+    {
+        const skill_menu_state v = skm.get_state(SKM_VIEW);
+        labels.push_back(v == SKM_VIEW_COST    ? "View: Cost" :
+                         v == SKM_VIEW_TARGETS ? "View: Targets"
+                                               : "View: Training");
+        sends.push_back("!");
+    }
+    if (!special && !skm.is_set(SKMF_SIMPLE)
+        && !you.has_mutation(MUT_DISTRIBUTED_TRAINING))
+    {
+        labels.push_back(skm.is_set(SKMF_SET_TARGET) ? "Tap a skill…"
+                                                     : "Set target");
+        sends.push_back("=");
+        if (skm.get_state(SKM_VIEW) == SKM_VIEW_TARGETS)
+        {
+            labels.push_back("~Clear all targets");
+            sends.push_back("-");
+        }
+    }
+    if (!special)
+    {
+        labels.push_back(skm.is_set(SKMF_HELP) ? "~Back to skills"
+                                               : "~Help");
+        sends.push_back("?");
+    }
+    jni_choice_popup_show("", labels, sends,
+                          special ? "Done" : "Close", "\x1b", true);
+}
+#endif
+
 void skill_menu(int flag)
 {
     if (flag & SKMF_EXPERIENCE && !trainable_skills())
@@ -1994,6 +2047,10 @@ void skill_menu(int flag)
 
     skill_menu_ui->on_keydown_event([&done, &skill_menu_ui](const KeyEvent& ev) {
         const auto keyn = numpad_to_regular(ev.key(), true);
+#ifdef __ANDROID__
+        // the button labels follow the switches after every key
+        struct bar_refresh { ~bar_refresh() { _touch_skill_bar(); } } refresh;
+#endif
 
         skill_menu_ui->_expose();
 
@@ -2082,6 +2139,15 @@ void skill_menu(int flag)
         && clua.callbooleanfn(false, "auto_experience", nullptr)
         && skm.exit();
 
+#ifdef __ANDROID__
+    unique_ptr<touch_choice_popup> touch_bar;
+    if (!skip_menu)
+    {
+        touch_bar = make_unique<touch_choice_popup>("", vector<string>{},
+                                vector<string>{}, "Close", "\x1b", true);
+        _touch_skill_bar();
+    }
+#endif
     if (!skip_menu)
         ui::run_layout(std::move(popup), done);
 

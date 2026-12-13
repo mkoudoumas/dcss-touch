@@ -50,6 +50,31 @@ void jni_choice_popup_hide();
 int jni_menu_row_px();
 int jni_menu_size_percent();
 
+// Touch UI (06-menus.txt N7): the SCREEN BAR. Under every game menu /
+// popup Android shows a bar with Close and one button per "[key] label"
+// hint the screen prints (the game's own small text). A screen hands its
+// hint text (crawl markup, e.g. "[<w>!</w>] <w>buy</w>|examine items")
+// with touch_screen_keys_set; the newest screen still open wins, so a menu
+// opened from a menu shows its own buttons and the old ones come back when
+// it closes. Keys that make no sense on touch (Esc - Close does that -,
+// page up/down, arrow selection, letter ranges) give no button.
+std::vector<std::pair<std::string, std::string>>
+    touch_parse_key_hints(const std::string &markup);
+void touch_screen_keys_set(const void *owner, const std::string &markup);
+void touch_screen_keys_clear(const void *owner);
+// Scoped: the hints of a popup that is open while this lives.
+struct touch_screen_keys
+{
+    explicit touch_screen_keys(const std::string &markup)
+    {
+        touch_screen_keys_set(this, markup);
+    }
+    void set(const std::string &markup) { touch_screen_keys_set(this, markup); }
+    ~touch_screen_keys() { touch_screen_keys_clear(this); }
+    touch_screen_keys(const touch_screen_keys&) = delete;
+    touch_screen_keys &operator=(const touch_screen_keys&) = delete;
+};
+
 // Shows the popup while in scope, hides it however the scope is left.
 struct touch_choice_popup
 {
