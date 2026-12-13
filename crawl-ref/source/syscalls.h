@@ -93,6 +93,13 @@ int touch_bottom_reserve_px();
 // x, y are in device pixels. Old requests (> 1.5 s) are dropped.
 bool touch_map_pending();
 bool touch_map_take(int &kind, int &x, int &y);
+// Touch UI look mode (01-design-decisions 1, 13): pan and zoom the map
+// without moving. Android hands over finger movement with nativeLook;
+// the game applies it while it waits for a command (TilesFramework::
+// touch_look_apply). pan_x / pan_y are device pixels to move the PICTURE
+// by, zoom is a scale factor (1 = no change), recentre snaps back to you.
+bool touch_look_pending();
+void touch_look_take(float &pan_x, float &pan_y, float &zoom, bool &recentre);
 // Text for the info strip over the map; "" hides it.
 void jni_tile_info(const std::string &text);
 void touch_report_layout(int map_top, int map_bottom, int msg_top,

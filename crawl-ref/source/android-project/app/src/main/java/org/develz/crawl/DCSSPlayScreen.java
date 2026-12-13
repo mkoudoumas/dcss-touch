@@ -21,6 +21,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -37,6 +38,10 @@ import java.util.List;
  *
  *   TOP BAR    : HP / MP / XP bars, stat line, place + gold, status effects,
  *                Look, Map and burger (menu) buttons.
+ *   LOOK MODE  : the Look button toggles it (01-design-decisions 1, 10,
+ *                13): one finger drags the map, pinch zooms, swipe-to-move
+ *                is off, tap / long press work as usual. A Recenter button
+ *                shows while it is on; leaving it recentres on you.
  *   MAP        : swipe = move one step (8 directions, 45 degree slices),
  *                an arrow shows the direction while the finger is down,
  *                sliding back to the start cancels. Tap = nothing yet
@@ -57,6 +62,8 @@ public class DCSSPlayScreen extends FrameLayout {
         void openMenu();
         /** A touch on the map: 0 tap, 1 long press, 2 tap on the info strip. */
         void mapTouch(int kind, int x, int y);
+        /** Look mode: 0 pan by (a, b) pixels, 1 zoom by factor a, 2 recentre. */
+        void look(int op, float a, float b);
     }
 
     public static final int TOP_BAR_DP = 104;
@@ -87,6 +94,9 @@ public class DCSSPlayScreen extends FrameLayout {
     private final TextView statLine;
     private final TextView statusLine;
     private final TextView infoStrip;
+    private final View lookButton;
+    private final View recentreButton;
+    private final TextView lookHint;
 
     // where the game put things, in pixels of this view
     private int mapTop = -1, mapBottom = -1, msgTop = -1, msgBottom = -1;
@@ -99,6 +109,14 @@ public class DCSSPlayScreen extends FrameLayout {
     private final Runnable longPress = this::onLongPress;
     private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path arrowPath = new Path();
+
+    // look mode state
+    private boolean lookMode = false;
+    private boolean panning = false;   // this touch is dragging the map
+    private boolean scaling = false;   // a pinch happened during this touch
+    private float lastX, lastY;        // last finger position sent as pan
+    private float zoomPending = 1f;    // pinch factor not sent yet
+    private final ScaleGestureDetector scaleDetector;
 
     public DCSSPlayScreen(Context context, Host host) {
         super(context);
@@ -130,7 +148,13 @@ public class DCSSPlayScreen extends FrameLayout {
         bars.addView(xpBar, barParams());
         row1.addView(bars, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        row1.addView(topButton(R.drawable.dcss_cmd_look, "Look", v -> send("x")));
+        recentreButton = topButton(0, "\u25CE", v -> host.look(2, 0, 0));
+        recentreButton.setContentDescription("Recenter");
+        recentreButton.setVisibility(View.GONE);
+        row1.addView(recentreButton);
+        lookButton = topButton(R.drawable.dcss_cmd_look, "Look",
+                               v -> setLookMode(!lookMode));
+        row1.addView(lookButton);
         row1.addView(topButton(R.drawable.dcss_cmd_display_map, "Map", v -> send("X")));
         row1.addView(topButton(0, "☰", v -> host.openMenu()));
         topBar.addView(row1);
@@ -171,6 +195,39 @@ public class DCSSPlayScreen extends FrameLayout {
         ilp.topMargin = dp(TOP_BAR_DP);
         addView(infoStrip, ilp);
 
+        // ---- look mode hint, under the top bar ----
+        lookHint = new TextView(context);
+        lookHint.setText("LOOK: drag to move the map, pinch to zoom");
+        lookHint.setTextColor(Color.BLACK);
+        lookHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        lookHint.setTypeface(Typeface.DEFAULT_BOLD);
+        lookHint.setPadding(dp(10), dp(4), dp(10), dp(4));
+        lookHint.setBackground(rounded(Color.parseColor("#e8c040")));
+        lookHint.setVisibility(View.GONE);
+        FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(
+                LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        hlp.topMargin = dp(TOP_BAR_DP + 6);
+        addView(lookHint, hlp);
+
+        scaleDetector = new ScaleGestureDetector(context,
+                new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override
+            public boolean onScale(ScaleGestureDetector d) {
+                if (!lookMode)
+                    return false;
+                scaling = true;
+                zoomPending *= d.getScaleFactor();
+                // the game zooms in steps: send when it is worth one
+                if (zoomPending > 1.08f || zoomPending < 0.92f) {
+                    host.look(1, zoomPending, 0);
+                    zoomPending = 1f;
+                }
+                return true;
+            }
+        });
+        scaleDetector.setQuickScaleEnabled(false);
+
         // ---- bottom bar ----
         bottomBar = new LinearLayout(context);
         bottomBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -202,6 +259,24 @@ public class DCSSPlayScreen extends FrameLayout {
         this.msgTop = msgTop;
         this.msgBottom = msgBottom;
         updateGestureExclusion();
+    }
+
+    /** Turn look mode on / off; off recentres the map on you. */
+    public void setLookMode(boolean on) {
+        if (on == lookMode)
+            return;
+        lookMode = on;
+        cancelSwipe();
+        lookButton.setBackground(rounded(on ? Color.parseColor("#e8c040") : COLOR_BUTTON));
+        recentreButton.setVisibility(on ? View.VISIBLE : View.GONE);
+        updateLookHint();
+        if (!on)
+            host.look(2, 0, 0);
+    }
+
+    private void updateLookHint() {
+        lookHint.setVisibility(lookMode && infoStrip.getVisibility() != View.VISIBLE
+                               ? View.VISIBLE : View.GONE);
     }
 
     /** Show / hide the whole play screen. Must be called on the UI thread. */
@@ -255,6 +330,7 @@ public class DCSSPlayScreen extends FrameLayout {
     public void setTileInfo(String text) {
         if (text == null || text.isEmpty()) {
             infoStrip.setVisibility(View.GONE);
+            updateLookHint();
             return;
         }
         SpannableStringBuilder sb = new SpannableStringBuilder(text);
@@ -264,12 +340,15 @@ public class DCSSPlayScreen extends FrameLayout {
                    sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         infoStrip.setText(sb);
         infoStrip.setVisibility(View.VISIBLE);
+        updateLookHint();
     }
 
     // ---- touches on the map and the log strip ----
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (lookMode)
+            return lookTouch(event);
         float x = event.getX(), y = event.getY();
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
@@ -317,6 +396,77 @@ public class DCSSPlayScreen extends FrameLayout {
                 // a second finger cancels the swipe
                 if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN)
                     cancelSwipe();
+                return true;
+        }
+    }
+
+    /** Look mode: drag = pan, pinch = zoom, tap / long press as usual. */
+    private boolean lookTouch(MotionEvent event) {
+        scaleDetector.onTouchEvent(event);
+        float x = event.getX(), y = event.getY();
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                tracking = true;
+                panning = false;
+                scaling = false;
+                zoomPending = 1f;
+                downX = lastX = x;
+                downY = lastY = y;
+                swipeDir = -1;
+                onMap = mapTop >= 0 && y >= mapTop && y < mapBottom;
+                removeCallbacks(longPress);
+                if (onMap)
+                    postDelayed(longPress, ViewConfiguration.getLongPressTimeout());
+                return true;
+            case MotionEvent.ACTION_POINTER_DOWN:
+            case MotionEvent.ACTION_POINTER_UP:
+                // a pinch: no tap, no long press, and the drag restarts
+                // from wherever the fingers are next (no jump)
+                removeCallbacks(longPress);
+                scaling = true;
+                lastX = Float.NaN;
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (!tracking || !onMap)
+                    return true;
+                if (event.getPointerCount() > 1 || scaleDetector.isInProgress()) {
+                    lastX = Float.NaN;
+                    return true;
+                }
+                if (!panning && !scaling
+                        && Math.hypot(x - downX, y - downY)
+                           < ViewConfiguration.get(getContext()).getScaledTouchSlop())
+                    return true;
+                if (!panning) {
+                    panning = true;
+                    removeCallbacks(longPress);
+                    if (!scaling) {
+                        // follow the finger from where it went down
+                        lastX = downX;
+                        lastY = downY;
+                    }
+                }
+                if (!Float.isNaN(lastX))
+                    host.look(0, x - lastX, y - lastY);
+                lastX = x;
+                lastY = y;
+                return true;
+            case MotionEvent.ACTION_UP:
+                if (!tracking)
+                    return true;
+                tracking = false;
+                removeCallbacks(longPress);
+                if (panning || scaling)
+                    return true;
+                if (msgTop >= 0 && downY >= msgTop && downY <= msgBottom)
+                    send("\u0010");
+                else if (onMap)
+                    host.mapTouch(0, Math.round(downX), Math.round(downY));
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                cancelSwipe();
+                return true;
+            default:
                 return true;
         }
     }
@@ -394,6 +544,7 @@ public class DCSSPlayScreen extends FrameLayout {
     private void send(String text) {
         // anything you do clears the selected tile
         infoStrip.setVisibility(View.GONE);
+        updateLookHint();
         host.send(text);
     }
 
@@ -452,11 +603,13 @@ public class DCSSPlayScreen extends FrameLayout {
         b.setContentDescription(label);
         b.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            setLookMode(false); // acting ends look mode
             send(tap);
         });
         if (longPress != null) {
             b.setOnLongClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                setLookMode(false);
                 send(longPress);
                 return true;
             });

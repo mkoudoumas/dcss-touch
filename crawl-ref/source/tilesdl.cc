@@ -615,6 +615,71 @@ bool TilesFramework::touch_to_grid(int x, int y, coord_def &gc)
                                         display_density.apply_game_scale(y),
                                         gc);
 }
+
+// Look mode: apply the pan / zoom / recentre Android handed over (see
+// syscalls.h touch_look_take). Only called while the game waits for a
+// command. The view centre (crawl_view.vgrdc) stays where it is put until
+// look mode recentres it or the game lays the screen out again.
+void TilesFramework::touch_look_apply()
+{
+    float px, py, zoom;
+    bool recentre;
+    touch_look_take(px, py, zoom, recentre);
+    if (!m_region_tile || !crawl_state.need_save || !you.on_current_level
+        || m_map_mode_enabled)
+    {
+        return;
+    }
+
+    static float rest_x = 0, rest_y = 0; // pan of less than a cell so far
+    coord_def centre = crawl_view.vgrdc;
+    if (recentre)
+    {
+        centre = you.pos();
+        rest_x = rest_y = 0;
+    }
+
+    bool relaid = false;
+    if (zoom > 1.01f || zoom < 0.99f)
+    {
+        fixedp<> &scale = Options.tile_viewport_scale;
+        const fixedp<> orig = scale;
+        // same limits as zoom_dungeon
+        const fixedp<> max_zoom = fixedp<>(m_windowsz.y)
+                                  / Options.tile_cell_pixels
+                                  / ENV_SHOW_DIAMETER;
+        const float want = (float) scale * zoom;
+        scale = min(ceil(max_zoom * 10) / 10,
+                    max(fixedp<>(0.2), fixedp<>(want)));
+        if (scale != orig)
+        {
+            do_layout(); // this recentres on you, put the centre back below
+            relaid = true;
+        }
+    }
+
+    // finger moves the picture: dragging right shows what is to the left
+    const float cell_x = max(1, m_region_tile->dx);
+    const float cell_y = max(1, m_region_tile->dy);
+    const float game_px = display_density.apply_game_scale(1000) / 1000.0f;
+    rest_x -= px * game_px / cell_x;
+    rest_y -= py * game_px / cell_y;
+    const int step_x = (int) rest_x; // towards zero
+    const int step_y = (int) rest_y;
+    rest_x -= step_x;
+    rest_y -= step_y;
+    centre += coord_def(step_x, step_y);
+    centre.x = max(X_BOUND_1, min(X_BOUND_2, centre.x));
+    centre.y = max(Y_BOUND_1, min(Y_BOUND_2, centre.y));
+
+    crawl_view.vgrdc = centre;
+    crawl_view.calc_vlos();
+    if (relaid)
+        redraw_screen(false); // the log and the rest need painting too
+    else
+        viewwindow(false);
+    redraw();
+}
 #endif
 
 int TilesFramework::getch_ck()
@@ -653,6 +718,18 @@ int TilesFramework::getch_ck()
                 return CK_TOUCH_MAP;
             int k, x, y;
             touch_map_take(k, x, y);
+        }
+        // look mode pan / zoom: same rule
+        if (touch_look_pending())
+        {
+            if (mouse_control::current_mode() == MOUSE_MODE_COMMAND)
+                touch_look_apply();
+            else
+            {
+                float lx, ly, lz;
+                bool lr;
+                touch_look_take(lx, ly, lz, lr);
+            }
         }
 #endif
 

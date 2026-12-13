@@ -341,6 +341,12 @@ public class SDLActivity extends AppCompatActivity {
                 if (!mBrokenLibraries)
                     nativeMapTouch(kind, x, y);
             }
+
+            @Override
+            public void look(int op, float a, float b) {
+                if (!mBrokenLibraries)
+                    nativeLook(op, a, b);
+            }
         });
         mPlayScreen.setLayoutParams(new RelativeLayout.LayoutParams(
                 RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
@@ -833,6 +839,8 @@ public class SDLActivity extends AppCompatActivity {
     public static native void nativeSetBottomReserve(int px);
     // Touch UI: a tap (0) / long press (1) / info strip tap (2) on the map
     public static native void nativeMapTouch(int kind, int x, int y);
+    // Touch UI look mode: 0 pan by (a, b) px, 1 zoom by factor a, 2 recentre
+    public static native void nativeLook(int op, float a, float b);
 
     /**
      * This method is called by SDL using JNI.

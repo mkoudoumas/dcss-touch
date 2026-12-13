@@ -159,6 +159,8 @@ public:
 #ifdef __ANDROID__
     // Touch UI: the map cell under a point in device pixels
     bool touch_to_grid(int x, int y, coord_def &gc);
+    // Touch UI look mode: apply pending pan / zoom / recentre
+    void touch_look_apply();
 #endif
     void resize();
     void resize_event(int w, int h);

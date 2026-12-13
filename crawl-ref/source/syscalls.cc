@@ -279,6 +279,60 @@ Java_org_libsdl_app_SDLActivity_nativeMapTouch(
     SDL_PushEvent(&ev);
 }
 
+static std::mutex _touch_look_lock;
+static struct { bool set; float px, py, zoom; bool recentre; } _touch_look_req
+    = { false, 0, 0, 1, false };
+
+// op 0 = pan by (a, b) pixels, 1 = zoom by factor a, 2 = recentre
+extern "C" JNIEXPORT void JNICALL
+Java_org_libsdl_app_SDLActivity_nativeLook(
+    JNIEnv* /*env*/, jclass /*thiz*/, jint op, jfloat a, jfloat b)
+{
+    {
+        std::lock_guard<std::mutex> l(_touch_look_lock);
+        auto &r = _touch_look_req;
+        if (op == 0)
+        {
+            r.px += a;
+            r.py += b;
+        }
+        else if (op == 1 && a > 0)
+            r.zoom *= a;
+        else if (op == 2)
+        {
+            // recentring forgets the pan so far
+            r.px = r.py = 0;
+            r.recentre = true;
+        }
+        const bool was_set = r.set;
+        r.set = true;
+        if (was_set)
+            return; // the game has not picked up the last one yet
+    }
+    SDL_Event ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = SDL_WINDOWEVENT;
+    ev.window.event = SDL_WINDOWEVENT_EXPOSED;
+    SDL_PushEvent(&ev);
+}
+
+bool touch_look_pending()
+{
+    std::lock_guard<std::mutex> l(_touch_look_lock);
+    return _touch_look_req.set;
+}
+
+void touch_look_take(float &pan_x, float &pan_y, float &zoom, bool &recentre)
+{
+    std::lock_guard<std::mutex> l(_touch_look_lock);
+    auto &r = _touch_look_req;
+    pan_x = r.px;
+    pan_y = r.py;
+    zoom = r.zoom;
+    recentre = r.recentre;
+    r = { false, 0, 0, 1, false };
+}
+
 bool touch_map_pending()
 {
     std::lock_guard<std::mutex> l(_touch_map_lock);
