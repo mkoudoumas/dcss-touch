@@ -21,10 +21,12 @@ RESUME HERE (last session ended 2026-12-13)
   (push needs the user's OK).
 
   Test next (needs the user's game or a real situation):
-    - AIMING with something to fire / a spell and a monster in view
-      (Blast has nothing quivered): FIRE button, Prev / Next, "Fire in a
-      direction", "Fire anyway", and a monster's long press "Fire at it"
-      / "Cast a spell at it" (should open aiming with it targeted)
+    - AIMING: tested 2026-12-13 with the user's Deep Elf Hunter test
+      character: FIRE at a tile, Fire in a direction (Down), long press
+      a ball python -> "Fire at it" -> aiming opened on it -> FIRE hit
+      and killed it, the last target is remembered. Still untested:
+      Prev / Next with 2+ monsters, "Cast a spell at it" (needs a
+      caster), "Fire anyway (out of range)".
     - look mode on a real phone: does drag / pinch FEEL right? (the map
       moves in whole tiles, zoom goes in steps of about 10%)
     - long press a monster next to you -> Attack / Swap places
