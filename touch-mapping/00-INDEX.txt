@@ -7,21 +7,25 @@ Base: DCSS 0.35.0, branch "touch", https://github.com/mkoudoumas/dcss-touch
 Source code lives in crawl-ref/source/
 
 
-RESUME HERE (last session ended 2026-12-11)
+RESUME HERE (last session ended 2026-12-13)
 -----------------------------------------------------------------------------
   Where we are: must-do list 1a-1h built (1g untested), part 3 batches 1
   and 2 built and checked on the emulator (play screen, bars, swipe to
-  move, tap a tile = info strip, long press = action menu). Everything is
-  committed; pushed up to 008fcd0 (later commits: the log-scroll fix
-  and this note are local only, push needs the user's OK).
+  move, tap a tile = info strip, long press = action menu), and LOOK MODE
+  built 2026-12-13 and checked on the emulator (drag, pinch via emulator
+  multi-touch events, recenter, leave = recenter, tap still selects).
+  Everything up to e7466f4 is pushed; the look mode commits are local
+  only (push needs the user's OK).
 
   Test next (needs the user's game or a real situation):
+    - look mode on a real phone: does drag / pinch FEEL right? (the map
+      moves in whole tiles, zoom goes in steps of about 10%)
     - long press a monster next to you -> Attack / Swap places
     - long press a door next to you -> Open / Close the door
     - number pad + phone keyboard in text boxes (must-do 1g)
 
   Build next, in this order (part 3, see section 3 below):
-    1. look mode: move and zoom the map without moving the character
+    1. (done 2026-12-13) look mode
     2. aiming bar for Fire and spells (04-targeting.txt), plus "Fire at"
        / spells in a monster's long-press menu
     3. map screen bar + travel menu (05-map-screen.txt)
@@ -31,7 +35,13 @@ RESUME HERE (last session ended 2026-12-11)
   After part 3: part 2 one-line defaults (incl. removing the forced
   startup keyboard), then section 4.
 
-  Build/test notes: build with Gradle --offline for x86_64, install on
+  Build/test notes: build with Gradle --offline for x86_64
+  (gradle.bat from ~/.gradle/wrapper/dists/gradle-9.5.0-bin, JAVA_HOME =
+  Android Studio's jbr, -Pandroid.injected.build.abi=x86_64). Emulator:
+  start it with emulator.exe -avd Medium_Phone_API_37.0 if adb sees no
+  device. Pinch on the emulator: "adb emu event send" with ABS_MT_SLOT /
+  ABS_MT_TRACKING_ID / ABS_MT_POSITION_X/Y (0-32767) and EV_SYN:0:0
+  (the name SYN_REPORT is refused). Install on
   the emulator with adb, drive it with taps and screenshots before asking
   the user to test. Never "git add -A" (the jni junctions would be added).
 
@@ -138,7 +148,15 @@ MAPPING COMPLETE (2026-12-10) - WHAT TO BUILD, IN ORDER
    close door / step here / attack this square), far tiles (travel here,
    examine). Not yet: "travel there and pick up" in one step, fire /
    spells at a monster from its menu (comes with the aiming bar).
-   STILL TO DO in part 3: look mode (pan/zoom), aiming bar, map screen bar
+   LOOK MODE BUILT 2026-12-13 (DCSSPlayScreen lookTouch, native
+   TilesFramework::touch_look_apply): Look button toggles it (yellow when
+   on), Recenter button + yellow hint appear, drag pans the map, pinch
+   zooms, tap / long press work as usual, any bottom bar button or Look
+   again leaves it and recentres on you. The old Look button sent "x"
+   (the game's cursor look); that stays reachable by keyboard / palette.
+   Not built: the "lock" option against accidental pan / zoom (burger
+   menu, 01 section 3) - probably not needed now look mode is a toggle.
+   STILL TO DO in part 3: aiming bar, map screen bar
    + travel menu, pull-down stats panel, swipe-and-hold to run,
    Close button on game menus (e.g. end-of-game inventory).
 4. THE REST: 15 raw prompts as popups (03 part B, building blocks 03 D),

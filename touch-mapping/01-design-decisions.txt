@@ -33,6 +33,11 @@ LOOK MODE (toggle button)
   - Swipe movement is DISABLED
   - Recenter button snaps back to the player
   - Leaving look mode recenters automatically
+  BUILT 2026-12-13. Details decided while building: tap and long press
+  still work in look mode (inspect / action menu on far tiles); pressing
+  any bottom bar button leaves look mode first (acting = back to play);
+  the map moves in whole tiles; pinch changes the same zoom as the
+  volume keys (tile_viewport_scale, same limits).
 
 A lock option prevents accidental pan/zoom.
 
