@@ -205,6 +205,9 @@ static void _start_running(int dir, int mode);
 
 static void _prep_input();
 static command_type _get_next_cmd();
+#ifdef __ANDROID__
+static void _touch_pickup_on_arrival();
+#endif
 static keycode_type _get_next_keycode();
 static command_type _keycode_to_command(keycode_type key);
 static void _do_cmd_repeat();
@@ -1270,6 +1273,9 @@ static void _input()
         // Flush messages and display message window.
         msgwin_new_cmd();
 
+#ifdef __ANDROID__
+        _touch_pickup_on_arrival();
+#endif
         crawl_state.waiting_for_command = true;
         c_input_reset(true);
 
@@ -2871,7 +2877,22 @@ static void _touch_unselect()
 }
 
 enum touch_action_type { TA_CMD, TA_TRAVEL, TA_EXAMINE, TA_OPEN, TA_CLOSE,
-                         TA_AIM };
+                         TA_AIM, TA_TRAVEL_PICKUP };
+
+// "Travel here and pick up": the tile to pick up from once travel ends
+// there (travel stopped early, e.g. by a monster = nothing is picked up)
+static coord_def _touch_pickup_target;
+
+static void _touch_pickup_on_arrival()
+{
+    if (!in_bounds(_touch_pickup_target) || you.running)
+        return;
+    const bool there = you.pos() == _touch_pickup_target;
+    _touch_pickup_target = coord_def();
+    // (autopickup may already have taken it, e.g. gold)
+    if (there && you.visible_igrd(you.pos()) != NON_ITEM)
+        macro_buf_add_cmd(CMD_PICKUP);
+}
 
 struct touch_option
 {
@@ -2955,6 +2976,11 @@ static void _touch_action_menu(const coord_def &gc)
                           || feat_is_closed_door(feat)))
         {
             opts.push_back({"Travel here", TA_TRAVEL, CMD_NO_CMD});
+            if (you.visible_igrd(gc) != NON_ITEM)
+            {
+                opts.push_back({"Travel here and pick up", TA_TRAVEL_PICKUP,
+                                CMD_NO_CMD});
+            }
         }
         // aim at a monster you can see: opens the aiming bar with it
         // already targeted, FIRE still confirms (04-targeting C)
@@ -3010,6 +3036,11 @@ static void _touch_action_menu(const coord_def &gc)
     {
     case TA_CMD:     macro_buf_add_cmd(opt.cmd);   break;
     case TA_TRAVEL:  start_travel(gc);             break;
+    case TA_TRAVEL_PICKUP:
+        start_travel(gc);
+        if (you.running)
+            _touch_pickup_target = gc;
+        break;
     case TA_EXAMINE: full_describe_square(gc);     break;
     case TA_OPEN:    open_door_action(delta);      break;
     case TA_CLOSE:   close_door_action(delta);     break;

@@ -78,8 +78,12 @@ RESUME HERE (last session ended 2026-12-13)
   screen-mode rule); a question asked in the log ("Confirm with quit")
   is shown above Cancel / Keyboard / OK (cio.cc, touch_text_prompt) -
   the phone keyboard covered it.
+  "Travel here and pick up" (long press a far tile with items): travels,
+  and once the game waits for a command on that tile, Pick up (only if
+  something is still there - autopickup takes gold). Travel stopped
+  early = nothing (main.cc _touch_pickup_on_arrival). Tested with darts.
   Not done: the remembered species is highlighted but may be scrolled
-  out of view; "travel there and pick it up" in one step.
+  out of view.
   NEXT (user, 2026-12-14): SPELLS with the mage (Ciroivath, Deep Elf
   Hedge Wizard, saved on the emulator).
   CRASH SEEN ONCE (phone, 2026-12-14 09:29, user: "if it happens again
