@@ -445,3 +445,14 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   Settings / Game, all visible without scrolling.
   Next ideas (not done): long-press dot on bottom buttons; icons on
   popup choices; grouped / grid menu; d-pad polish; small animations.
+
+24. LAUNCHER SCREEN (2026-12-14, designed with the user)
+  DCSSLauncher builds its screen in code with DCSSTheme (launcher.xml is
+  gone): the logo over a faint warm glow, a big gold Play, "Saved: ..."
+  (the .cs files in saves/, newest first), Display (Text size, Row
+  spacing as rows that open a themed DCSSChoicePopup with the current
+  choice in gold; Full screen, Vibrate on danger as gold switches),
+  More (Past characters = the morgue; Advanced... = Edit init file and
+  Mods), and a quiet version line. Hidden and kept off: Virtual
+  keyboard, Extra directional pad, Keyboard size (the pre-touch
+  on-screen keyboards; the touch UI has its own controls).

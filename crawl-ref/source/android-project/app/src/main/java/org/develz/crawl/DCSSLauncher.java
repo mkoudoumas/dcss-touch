@@ -4,16 +4,22 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
-import android.text.Editable;
-import android.text.TextWatcher;
 import android.util.Log;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
-import android.widget.CompoundButton;
-import android.widget.EditText;
-import android.widget.Spinner;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
 import java.io.File;
 import java.io.FileWriter;
@@ -21,9 +27,8 @@ import java.io.IOException;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.widget.SwitchCompat;
 
-public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnItemSelectedListener, TextWatcher, CompoundButton.OnCheckedChangeListener {
+public class DCSSLauncher extends AppCompatActivity {
 
     public final static String TAG = "LAUNCHER";
 
@@ -41,8 +46,6 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
     // Extra keyboard options
     private int extraKeyboardOption;
 
-    // Keyboard size input
-    EditText ksizeEditText;
 
     // Keyboard size in pixels
     private float keyboardSizePx;
@@ -53,14 +56,11 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
     // Screen density
     private float density;
 
-    // Full screen input
-    SwitchCompat fullScreenSwitch;
 
     // Full screen
     private boolean fullScreen;
 
     // Touch UI: vibrate on danger (--more-- pauses)
-    SwitchCompat vibrateDangerSwitch;
     private boolean vibrateDanger;
 
     // Touch UI: Menu size (index into MENU_SIZE_PERCENT)
@@ -74,27 +74,28 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
     private static final int[] ROW_PAD_DP = {16, 40, 72};
     private int rowSpacingOption;
 
+    // Touch UI (01-design-decisions section 24): the launcher in the
+    // game's look (DCSSTheme): logo, a big Play, the display settings,
+    // Past characters and Advanced... The old on-screen keyboard settings
+    // (Virtual keyboard, Extra directional pad, Keyboard size) are hidden
+    // and kept off: the touch UI has its own controls.
+    private FrameLayout root;
+    private DCSSChoicePopup popup;
+    private TextView textSizeValue, rowSpacingValue;
+    private View fullScreenSwitch2, vibrateSwitch;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
 
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.launcher);
 
-        findViewById(R.id.startButton).setOnClickListener(this::startGame);
-        findViewById(R.id.editInitFile).setOnClickListener(this::editInitFile);
-        findViewById(R.id.morgueButton).setOnClickListener(this::openMorgue);
-        findViewById(R.id.modsButton).setOnClickListener(this::openMods);
-
-        boolean isPC = getPackageManager().hasSystemFeature(PackageManager.FEATURE_PC);
         boolean isTV = getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
-        int defaultKeyboard = 1;
-        if (isPC || isTV) {
-            defaultKeyboard = 0;
-        }
 
         preferences = getPreferences(Context.MODE_PRIVATE);
-        keyboardOption = preferences.getInt("keyboard", defaultKeyboard);
-        extraKeyboardOption = preferences.getInt("extra_keyboard", 0);
+        // the old keyboards stay off (hidden settings)
+        keyboardOption = 0;
+        extraKeyboardOption = 0;
+        preferences.edit().putInt("keyboard", 0).putInt("extra_keyboard", 0).apply();
         fullScreen = preferences.getBoolean("full_screen", true);
         vibrateDanger = preferences.getBoolean("vibrate_danger", true);
         if (!preferences.contains("menu_size_v2")) {
@@ -110,65 +111,11 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
         if (menuSizeOption < 0 || menuSizeOption >= MENU_SIZE_PERCENT.length)
             menuSizeOption = 0;
 
-        // Density is the relationship between px and dp
         density = getResources().getDisplayMetrics().density;
         defaultKbSizeDp = Math.round(getResources().getDimension(R.dimen.key_height) / density);
-        int keyboardSizeDp = preferences.getInt("keyboard_size", defaultKbSizeDp);
-        keyboardSizePx = keyboardSizeDp * density;
+        keyboardSizePx = defaultKbSizeDp * density;
 
-        // Keyboard spinner
-        Spinner keyboardSpinner = findViewById(R.id.keyboardSpinner);
-        ArrayAdapter<CharSequence> arrayAdapter = ArrayAdapter.createFromResource(
-                this, R.array.keyboard_options, android.R.layout.simple_spinner_item);
-        arrayAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        keyboardSpinner.setAdapter(arrayAdapter);
-        keyboardSpinner.setOnItemSelectedListener(this);
-        keyboardSpinner.setSelection(keyboardOption);
-
-        // Extra keyboard spinner
-        Spinner extraKeyboardSpinner = findViewById(R.id.extraKeyboardSpinner);
-        ArrayAdapter<CharSequence> extraArrayAdapter = ArrayAdapter.createFromResource(
-                this, R.array.extra_keyboard_options, android.R.layout.simple_spinner_item);
-        extraArrayAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        extraKeyboardSpinner.setAdapter(extraArrayAdapter);
-        extraKeyboardSpinner.setOnItemSelectedListener(this);
-        extraKeyboardSpinner.setSelection(extraKeyboardOption);
-
-        // Keyboard size input
-        ksizeEditText = findViewById(R.id.keyboardSize);
-        ksizeEditText.setText(Integer.toString(keyboardSizeDp));
-        ksizeEditText.addTextChangedListener(this);
-
-        // Full screen switch
-        fullScreenSwitch = findViewById(R.id.fullScreen);
-        fullScreenSwitch.setChecked(fullScreen);
-        fullScreenSwitch.setOnCheckedChangeListener(this);
-
-        // Menu size spinner
-        Spinner menuSizeSpinner = findViewById(R.id.menuSizeSpinner);
-        ArrayAdapter<CharSequence> menuSizeAdapter = ArrayAdapter.createFromResource(
-                this, R.array.menu_size_options, android.R.layout.simple_spinner_item);
-        menuSizeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        menuSizeSpinner.setAdapter(menuSizeAdapter);
-        menuSizeSpinner.setSelection(menuSizeOption);
-
-        // Row spacing spinner
-        Spinner rowSpacingSpinner = findViewById(R.id.rowSpacingSpinner);
-        ArrayAdapter<CharSequence> rowSpacingAdapter = ArrayAdapter.createFromResource(
-                this, R.array.row_spacing_options, android.R.layout.simple_spinner_item);
-        rowSpacingAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        rowSpacingSpinner.setAdapter(rowSpacingAdapter);
-        rowSpacingSpinner.setSelection(rowSpacingOption);
-        rowSpacingSpinner.setOnItemSelectedListener(this);
-        menuSizeSpinner.setOnItemSelectedListener(this);
-
-        // Vibrate on danger switch
-        vibrateDangerSwitch = findViewById(R.id.vibrateDanger);
-        vibrateDangerSwitch.setChecked(vibrateDanger);
-        vibrateDangerSwitch.setOnCheckedChangeListener((button, checked) -> {
-            vibrateDanger = checked;
-            preferences.edit().putBoolean("vibrate_danger", vibrateDanger).apply();
-        });
+        buildScreen();
 
         // Create the init file if needed
         initFile = new File(getExternalFilesDir(null)+INIT_FILE);
@@ -187,6 +134,326 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
                 builder.create().show();
                 preferences.edit().putBoolean("tv_warning_shown", true).apply();
             }
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (savedLine != null)
+            savedLine.setText(savedCharacters());
+    }
+
+    private TextView savedLine;
+
+    private int dp(float v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    private void buildScreen() {
+        root = new FrameLayout(this);
+        // dark, with a faint warm glow behind the logo
+        GradientDrawable bg = new GradientDrawable();
+        bg.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        bg.setColors(new int[] { Color.parseColor("#2c2216"), Color.parseColor("#0c0a08") });
+        bg.setGradientCenter(0.5f, 0.12f);
+        bg.setGradientRadius(getResources().getDisplayMetrics().widthPixels * 0.75f);
+        root.setBackground(bg);
+        root.setKeepScreenOn(true);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setFitsSystemWindows(true);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(18), dp(24), dp(18), dp(16));
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        scroll.addView(col, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(scroll, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.logo);
+        logo.setAdjustViewBounds(true);
+        logo.setContentDescription(getString(R.string.app_name));
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        llp.setMargins(dp(8), dp(24), dp(8), dp(28));
+        col.addView(logo, llp);
+
+        TextView play = button("Play", DCSSTheme.Kind.PRIMARY, 26);
+        play.setMinHeight(dp(64));
+        play.setOnClickListener(this::startGame);
+        col.addView(play, fullWidth(0));
+
+        savedLine = new TextView(this);
+        savedLine.setTextColor(DCSSTheme.TEXT_DIM);
+        savedLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        DCSSTheme.font(savedLine, false);
+        savedLine.setGravity(Gravity.CENTER);
+        savedLine.setPadding(dp(8), dp(8), dp(8), dp(4));
+        savedLine.setText(savedCharacters());
+        col.addView(savedLine, fullWidth(0));
+
+        col.addView(heading("Display"));
+        String[] sizes = getResources().getStringArray(R.array.menu_size_options);
+        String[] spacings = getResources().getStringArray(R.array.row_spacing_options);
+        textSizeValue = valueRow(col, "Text size", sizes[menuSizeOption],
+                v -> choose("Text size", sizes, "size"));
+        rowSpacingValue = valueRow(col, "Row spacing", spacings[rowSpacingOption],
+                v -> choose("Row spacing", spacings, "spacing"));
+        fullScreenSwitch2 = switchRow(col, "Full screen", fullScreen, on -> {
+            fullScreen = on;
+            preferences.edit().putBoolean("full_screen", fullScreen).apply();
+        });
+        vibrateSwitch = switchRow(col, "Vibrate on danger", vibrateDanger, on -> {
+            vibrateDanger = on;
+            preferences.edit().putBoolean("vibrate_danger", vibrateDanger).apply();
+        });
+
+        col.addView(heading("More"));
+        LinearLayout more = new LinearLayout(this);
+        more.setOrientation(LinearLayout.HORIZONTAL);
+        more.setBaselineAligned(false);
+        TextView past = button("Past characters", DCSSTheme.Kind.NORMAL, 17);
+        past.setOnClickListener(this::openMorgue);
+        TextView adv = button("Advanced\u2026", DCSSTheme.Kind.QUIET, 17);
+        adv.setOnClickListener(v -> popup.showPopup("Advanced",
+                new String[] { "Edit init file (game options)", "Mods (game data files)" },
+                new String[] { "init", "mods" }, "Close", "close", false));
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+        half.setMargins(0, 0, dp(4), 0);
+        more.addView(past, half);
+        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+        half2.setMargins(dp(4), 0, 0, 0);
+        more.addView(adv, half2);
+        col.addView(more, fullWidth(dp(4)));
+
+        View spacer = new View(this);
+        col.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
+        TextView version = new TextView(this);
+        version.setText("Dungeon Crawl Stone Soup 0.35 \u00b7 touch edition");
+        version.setTextColor(Color.parseColor("#6e6555"));
+        version.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        DCSSTheme.font(version, false);
+        version.setGravity(Gravity.CENTER);
+        version.setPadding(0, dp(28), 0, dp(4));
+        col.addView(version, fullWidth(0));
+
+        // popups (choices, Advanced...) in the game's style
+        popup = new DCSSChoicePopup(this, this::onPopup);
+        root.addView(popup, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+    }
+
+    private String choosing = "";
+
+    private void choose(String title, String[] options, String what) {
+        choosing = what;
+        String[] sends = new String[options.length];
+        int current = what.equals("size") ? menuSizeOption : rowSpacingOption;
+        String[] labels = new String[options.length];
+        for (int i = 0; i < options.length; i++) {
+            sends[i] = Integer.toString(i);
+            labels[i] = (i == current ? "*" : "") + options[i];
+        }
+        popup.showPopup(title, labels, sends, "Close", "close", false);
+    }
+
+    private void onPopup(String text) {
+        popup.hidePopup();
+        if (text.equals("init")) {
+            editInitFile(null);
+            return;
+        }
+        if (text.equals("mods")) {
+            openMods(null);
+            return;
+        }
+        int i;
+        try {
+            i = Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            return; // Close
+        }
+        if (choosing.equals("size") && i >= 0 && i < MENU_SIZE_PERCENT.length) {
+            menuSizeOption = i;
+            preferences.edit().putInt("menu_size_v2", i).apply();
+            textSizeValue.setText(getResources().getStringArray(R.array.menu_size_options)[i]);
+        } else if (choosing.equals("spacing") && i >= 0 && i < ROW_PAD_DP.length) {
+            rowSpacingOption = i;
+            preferences.edit().putInt("row_spacing", i).apply();
+            rowSpacingValue.setText(getResources().getStringArray(R.array.row_spacing_options)[i]);
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (popup != null && popup.isOpen()) {
+            popup.hidePopup();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    /** "Saved: A, B" from the save files, or a hint when there are none. */
+    private String savedCharacters() {
+        File dir = new File(getExternalFilesDir(null), "saves");
+        File[] files = dir.listFiles((d, name) -> name.endsWith(".cs"));
+        if (files == null || files.length == 0)
+            return "No saved characters yet: Play to start one";
+        java.util.Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        StringBuilder sb = new StringBuilder("Saved: ");
+        for (int i = 0; i < files.length; i++) {
+            if (i > 0)
+                sb.append(", ");
+            String n = files[i].getName();
+            sb.append(n.substring(0, n.length() - 3));
+        }
+        return sb.toString();
+    }
+
+    private LinearLayout.LayoutParams fullWidth(int top) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, top, 0, 0);
+        return lp;
+    }
+
+    private TextView button(String label, DCSSTheme.Kind kind, int sp) {
+        TextView b = new TextView(this);
+        b.setText(label);
+        b.setTextColor(DCSSTheme.textColor(kind));
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        DCSSTheme.font(b, true);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(dp(54));
+        b.setPadding(dp(8), dp(8), dp(8), dp(8));
+        b.setBackground(DCSSTheme.stateful(this, kind));
+        b.setClickable(true);
+        b.setHapticFeedbackEnabled(true);
+        return b;
+    }
+
+    private View heading(String text) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(4), dp(22), dp(4), dp(8));
+        TextView h = new TextView(this);
+        h.setText(text);
+        h.setTextColor(DCSSTheme.TITLE);
+        h.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        DCSSTheme.font(h, true);
+        h.setLetterSpacing(0.05f);
+        h.setPadding(0, 0, 0, dp(4));
+        box.addView(h);
+        View line = new View(this);
+        line.setBackgroundColor(Color.argb(140, 139, 109, 63));
+        box.addView(line, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
+        LinearLayout.LayoutParams lp = fullWidth(0);
+        box.setLayoutParams(lp);
+        return box;
+    }
+
+    /** A settings row: name on the left, something on the right. */
+    private LinearLayout row(LinearLayout col, String name) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setMinimumHeight(dp(56));
+        r.setPadding(dp(16), dp(6), dp(14), dp(6));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(Color.parseColor("#1e1b17"));
+        g.setCornerRadius(dp(10));
+        g.setStroke(Math.max(1, dp(1)), Color.parseColor("#4a3e2c"));
+        r.setBackground(DCSSTheme.stateful(this, g));
+        r.setClickable(true);
+        TextView t = new TextView(this);
+        t.setText(name);
+        t.setTextColor(DCSSTheme.TEXT);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        DCSSTheme.font(t, false);
+        r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        col.addView(r, fullWidth(dp(6)));
+        return r;
+    }
+
+    private TextView valueRow(LinearLayout col, String name, String value,
+                              View.OnClickListener click) {
+        LinearLayout r = row(col, name);
+        TextView v = new TextView(this);
+        v.setText(value);
+        v.setTextColor(DCSSTheme.TITLE);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        DCSSTheme.font(v, true);
+        v.setCompoundDrawablePadding(dp(8));
+        r.addView(v);
+        TextView arrow = new TextView(this);
+        arrow.setText(" \u25BE");
+        arrow.setTextColor(DCSSTheme.TITLE);
+        arrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        r.addView(arrow);
+        r.setOnClickListener(x -> {
+            x.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+            click.onClick(x);
+        });
+        return v;
+    }
+
+    private interface Toggle { void set(boolean on); }
+
+    private View switchRow(LinearLayout col, String name, boolean on, Toggle toggle) {
+        LinearLayout r = row(col, name);
+        GoldSwitch s = new GoldSwitch(this, on);
+        r.addView(s, new LinearLayout.LayoutParams(dp(56), dp(30)));
+        r.setOnClickListener(x -> {
+            x.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+            s.setOn(!s.on);
+            toggle.set(s.on);
+        });
+        return s;
+    }
+
+    /** An on / off switch in the theme: gold when on, stone when off. */
+    private static class GoldSwitch extends View {
+        boolean on;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+
+        GoldSwitch(Context c, boolean on) {
+            super(c);
+            this.on = on;
+            setContentDescription(on ? "on" : "off");
+        }
+
+        void setOn(boolean on) {
+            this.on = on;
+            setContentDescription(on ? "on" : "off");
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float d = getResources().getDisplayMetrics().density;
+            float w = getWidth(), h = getHeight(), st = Math.max(1f, 1.5f * d);
+            r.set(st, st, w - st, h - st);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(on ? Color.parseColor("#4f3c1a") : Color.parseColor("#2b2621"));
+            c.drawRoundRect(r, h / 2, h / 2, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(st);
+            p.setColor(on ? Color.parseColor("#d0a95c") : Color.parseColor("#5e5240"));
+            c.drawRoundRect(r, h / 2, h / 2, p);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(on ? Color.parseColor("#ffe7ad") : Color.parseColor("#968c7d"));
+            float rad = h / 2 - 4 * d;
+            c.drawCircle(on ? w - h / 2 : h / 2, h / 2, rad, p);
         }
     }
 
@@ -233,53 +500,4 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
         Intent intent = new Intent(getBaseContext(), DCSSMods.class);
         startActivity(intent);
     }
-
-    // Keyboard changed
-    @Override
-    public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-        if (parent.getId() == R.id.keyboardSpinner) {
-            keyboardOption = position;
-            preferences.edit().putInt("keyboard", position).apply();
-        } else if (parent.getId() == R.id.extraKeyboardSpinner) {
-            extraKeyboardOption = position;
-            preferences.edit().putInt("extra_keyboard", position).apply();
-        } else if (parent.getId() == R.id.menuSizeSpinner) {
-            menuSizeOption = position;
-            preferences.edit().putInt("menu_size_v2", position).apply();
-        } else if (parent.getId() == R.id.rowSpacingSpinner) {
-            rowSpacingOption = position;
-            preferences.edit().putInt("row_spacing", position).apply();
-        }
-    }
-
-    @Override
-    public void onNothingSelected(AdapterView<?> parent) {
-        // This shouldn't happen
-    }
-
-    @Override
-    public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {}
-
-    @Override
-    public void onTextChanged(CharSequence charSequence, int i, int i1, int i2) {
-        try {
-            int keyboardSizeDp = Integer.parseInt(charSequence.toString());
-            keyboardSizePx = keyboardSizeDp * density;
-            preferences.edit().putInt("keyboard_size", keyboardSizeDp).apply();
-        } catch (NumberFormatException e) {
-            Log.e(TAG, "Invalid keyboard size: " + e.getMessage());
-            keyboardSizePx = defaultKbSizeDp * density;
-            ksizeEditText.setText(Integer.toString(defaultKbSizeDp));
-        }
-    }
-
-    @Override
-    public void afterTextChanged(Editable editable) {}
-
-    @Override
-    public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-        fullScreen = b;
-        preferences.edit().putBoolean("full_screen", fullScreen).apply();
-    }
-
 }
