@@ -85,6 +85,7 @@ public class SDLActivity extends AppCompatActivity {
     protected static DCSSChoicePopup mMenuPopup;
     // Touch UI: "Menu size" setting in percent (100 = normal)
     protected static int menuSizePercent = 100;
+    protected static int rowPadDp = 40;
     protected static int keyboardOption;
     protected static int extraKeyboardOption;
     protected static int keyboardSize;
@@ -315,6 +316,7 @@ public class SDLActivity extends AppCompatActivity {
         // Touch UI: CONTINUE bar for --more-- pauses, on top of everything
         boolean vibrateDanger = intent.getBooleanExtra("vibrate_danger", true);
         menuSizePercent = intent.getIntExtra("menu_size_percent", 100);
+        rowPadDp = intent.getIntExtra("row_pad_dp", 40);
         mContinueBar = new DCSSContinueBar(this, vibrateDanger);
         mContinueBar.setListener(() -> sendGameInput("\r"));
         int barHeight = Math.round(72 * getResources().getDisplayMetrics().density);
@@ -1083,10 +1085,17 @@ public class SDLActivity extends AppCompatActivity {
     }
 
     // Touch UI: called by the game (JNI). Minimum menu row height in device
-    // pixels: 56 dp (above Android's 48 dp minimum) times the Menu size.
+    // pixels: Android's 48 dp finger minimum.
     public static int jniMenuRowPx() {
         float density = Resources.getSystem().getDisplayMetrics().density;
-        return Math.round(56 * density * menuSizePercent / 100f);
+        return Math.round(48 * density);
+    }
+
+    // Touch UI: called by the game (JNI). Room added to a menu row's text,
+    // in device pixels (the launcher's Row spacing).
+    public static int jniRowPadPx() {
+        float density = Resources.getSystem().getDisplayMetrics().density;
+        return Math.round(rowPadDp * density);
     }
 
     public static int jniMenuSizePercent() {

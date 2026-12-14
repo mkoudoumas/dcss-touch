@@ -32,7 +32,8 @@
     <string name="keyboard_size">Keyboard size</string>
     <string name="full_screen">Full screen</string>
     <string name="vibrate_danger">Vibrate on danger</string>
-    <string name="menu_size">Menu size</string>
+    <string name="menu_size">Text size</string>
+    <string name="row_spacing">Row spacing</string>
     <string name="mods_hint">Here you can override game data resources.
         Extra fonts need to be enabled in the init file.</string>
     <string name="tv_warning">WARNING\n\nYou need a keyboard, a mouse or a touch screen in order
@@ -49,6 +50,11 @@
         <item>Classic keyboard</item>
         <item>Transparent keyboard</item>
         <item>Android keyboard</item>
+    </string-array>
+    <string-array name="row_spacing_options">
+        <item>Compact</item>
+        <item>Normal</item>
+        <item>Roomy</item>
     </string-array>
     <string-array name="menu_size_options">
         <item>Normal</item>

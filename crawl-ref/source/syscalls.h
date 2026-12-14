@@ -44,10 +44,13 @@ void jni_choice_popup_show(const std::string &title,
                            bool docked = false);
 void jni_choice_popup_hide();
 
-// Touch UI (01-design-decisions section 17): the "Menu size" setting.
-// jni_menu_row_px: minimum menu row height in DEVICE pixels (56 dp scaled
-// by the setting). jni_menu_size_percent: the setting itself (100 = normal).
+// Touch UI (01-design-decisions section 17): the launcher's "Text size"
+// (jni_menu_size_percent, 100 = normal) and "Row spacing" settings.
+// jni_menu_row_px: minimum menu row height in DEVICE pixels (48 dp).
+// jni_row_pad_px: room added to a row's text, DEVICE pixels.
+// (Use tiles.touch_row_height(), which combines them.)
 int jni_menu_row_px();
+int jni_row_pad_px();
 int jni_menu_size_percent();
 
 // Touch UI (06-menus.txt N7): the SCREEN BAR. Under every game menu /

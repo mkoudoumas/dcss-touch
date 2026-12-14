@@ -462,6 +462,17 @@ void TilesFramework::reconfigure_fonts()
 }
 
 #ifdef __ANDROID__
+int TilesFramework::touch_row_height(int content_h) const
+{
+    static int min_h = -1, pad = -1;
+    if (min_h < 0)
+    {
+        min_h = max(0, display_density.device_to_logical(jni_menu_row_px()));
+        pad = max(0, display_density.device_to_logical(jni_row_pad_px()));
+    }
+    return max(min_h, content_h + pad);
+}
+
 int TilesFramework::touch_window_width() const
 {
     return wm ? wm->screen_width() : m_windowsz.x;

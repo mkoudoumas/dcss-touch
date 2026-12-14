@@ -69,6 +69,11 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
     private static final int[] MENU_SIZE_PERCENT = {100, 150, 200, 300};
     private int menuSizeOption;
 
+    // Touch UI: Row spacing (index into ROW_PAD_DP): the room added above
+    // and below the text of a menu row (rows are never under 48 dp)
+    private static final int[] ROW_PAD_DP = {16, 40, 72};
+    private int rowSpacingOption;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
 
@@ -99,6 +104,9 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
             preferences.edit().putInt("menu_size_v2", old >= 2 ? 1 : 0).apply();
         }
         menuSizeOption = preferences.getInt("menu_size_v2", 0);
+        rowSpacingOption = preferences.getInt("row_spacing", 1);
+        if (rowSpacingOption < 0 || rowSpacingOption >= ROW_PAD_DP.length)
+            rowSpacingOption = 1;
         if (menuSizeOption < 0 || menuSizeOption >= MENU_SIZE_PERCENT.length)
             menuSizeOption = 0;
 
@@ -143,6 +151,15 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
         menuSizeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         menuSizeSpinner.setAdapter(menuSizeAdapter);
         menuSizeSpinner.setSelection(menuSizeOption);
+
+        // Row spacing spinner
+        Spinner rowSpacingSpinner = findViewById(R.id.rowSpacingSpinner);
+        ArrayAdapter<CharSequence> rowSpacingAdapter = ArrayAdapter.createFromResource(
+                this, R.array.row_spacing_options, android.R.layout.simple_spinner_item);
+        rowSpacingAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        rowSpacingSpinner.setAdapter(rowSpacingAdapter);
+        rowSpacingSpinner.setSelection(rowSpacingOption);
+        rowSpacingSpinner.setOnItemSelectedListener(this);
         menuSizeSpinner.setOnItemSelectedListener(this);
 
         // Vibrate on danger switch
@@ -182,6 +199,7 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
         intent.putExtra("full_screen", fullScreen);
         intent.putExtra("vibrate_danger", vibrateDanger);
         intent.putExtra("menu_size_percent", MENU_SIZE_PERCENT[menuSizeOption]);
+        intent.putExtra("row_pad_dp", ROW_PAD_DP[rowSpacingOption]);
         startActivity(intent);
     }
 
@@ -228,6 +246,9 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
         } else if (parent.getId() == R.id.menuSizeSpinner) {
             menuSizeOption = position;
             preferences.edit().putInt("menu_size_v2", position).apply();
+        } else if (parent.getId() == R.id.rowSpacingSpinner) {
+            rowSpacingOption = position;
+            preferences.edit().putInt("row_spacing", position).apply();
         }
     }
 

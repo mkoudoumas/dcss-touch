@@ -217,6 +217,11 @@ int jni_menu_row_px()
     return _jni_static_int("jniMenuRowPx");
 }
 
+int jni_row_pad_px()
+{
+    return _jni_static_int("jniRowPadPx");
+}
+
 int jni_menu_size_percent()
 {
     const int pct = _jni_static_int("jniMenuSizePercent");

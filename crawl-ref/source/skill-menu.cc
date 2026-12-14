@@ -899,7 +899,7 @@ void SkillMenu::init(int flag, int region_height)
 #ifdef __ANDROID__
         // rows only for the skills shown, as tall as the menu row setting
         rows = max(8, _touch_rows());
-        cap = max(cap, display_density.device_to_logical(jni_menu_row_px()));
+        cap = max(cap, tiles.touch_row_height(char_height));
 #endif
         line_height = min((region_height
                            - char_height * (_one_column ? 14 : 6)) / rows,

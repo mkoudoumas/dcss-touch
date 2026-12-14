@@ -27,14 +27,6 @@ bool OuterMenu::focus_button_on_mouseenter = false;
 // on the same button chooses it. Only compared, never used as a pointer.
 static const MenuButton *_touch_looked = nullptr;
 
-// Finger-sized rows: 56 dp times the "Menu size" setting, in logical px.
-static int _touch_min_row_height()
-{
-    static int cached = -1;
-    if (cached < 0)
-        cached = max(0, display_density.device_to_logical(jni_menu_row_px()));
-    return cached;
-}
 #endif
 
 MenuButton::MenuButton()
@@ -68,8 +60,10 @@ SizeReq MenuButton::_get_preferred_size(Direction dim, int prosp_width)
     SizeReq sr = m_child->get_preferred_size(dim, prosp_width);
     if (dim == VERT && !touch_compact)
     {
-        sr.min = max(sr.min, _touch_min_row_height());
-        sr.nat = max(sr.nat, _touch_min_row_height());
+        // finger-sized rows: the content + Row spacing
+        const int h = tiles.touch_row_height(sr.nat);
+        sr.min = max(sr.min, h);
+        sr.nat = max(sr.nat, h);
     }
     return sr;
 #else
@@ -342,7 +336,8 @@ void OuterMenu::touch_stack_columns()
 int OuterMenu::touch_row_height()
 {
 #ifdef USE_TILE_LOCAL
-    return _touch_min_row_height();
+    return tiles.touch_row_height(max(32,
+                                      (int)tiles.get_crt_font()->char_height()));
 #else
     return 1;
 #endif

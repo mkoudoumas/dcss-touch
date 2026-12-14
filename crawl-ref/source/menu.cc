@@ -382,18 +382,6 @@ static bool _has_hotkey_prefix(const string &s)
 }
 #endif
 
-#if defined(USE_TILE_LOCAL) && defined(__ANDROID__)
-/// Touch UI (06-menus N6, 01-design-decisions section 17): minimum height
-/// of a menu row, in logical pixels: 56 dp times the "Menu size" setting.
-static int _touch_min_row_height()
-{
-    static int cached = -1;
-    if (cached < 0)
-        cached = max(0, display_density.device_to_logical(jni_menu_row_px()));
-    return cached;
-}
-#endif
-
 void UIMenu::do_layout(int mw, int num_columns, bool just_checking)
 {
 #ifdef USE_TILE_LOCAL
@@ -465,8 +453,9 @@ void UIMenu::do_layout(int mw, int num_columns, bool just_checking)
             int text_sx = text_indent;
             int item_height = max(text_height, !entry.tiles.empty() ? 32 : 0);
 #ifdef __ANDROID__
-            // finger-sized rows; the whole row is the touch area
-            item_height = max(item_height, _touch_min_row_height());
+            // finger-sized rows (text + Row spacing); the whole row is the
+            // touch area
+            item_height = tiles.touch_row_height(item_height);
 #endif
 
             // Split menu entries that don't fit into a single line into two lines.

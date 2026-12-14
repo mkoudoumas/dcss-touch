@@ -59,6 +59,13 @@ RESUME HERE (last session ended 2026-12-13)
   in DEVICE px until the game scale is known (1080 vs 540 on the
   emulator). touch_fit_crt_font (Manual etc.) may go down to 60% of the
   100% size, not of the Huge size. Start menu grid stretch_h.
+  Then (user): TEXT SIZE and ROW SPACING are two launcher settings.
+  "Menu size" renamed Text size (font only, same values). Row spacing
+  Compact / Normal / Roomy = 16 / 40 / 72 dp added to a row's content
+  (pref "row_spacing", intent "row_pad_dp"); a row is never under 48 dp.
+  tiles.touch_row_height(content_h) is the one rule (menu.cc rows,
+  outer-menu.cc buttons, skill-menu.cc). Bars stay fixed; settings are
+  launcher-only (no live change) - user's choice.
   Not done: the remembered species is highlighted but may be scrolled
   out of view.
   NEXT (user, 2026-12-14): SPELLS with the mage (Ciroivath, Deep Elf
