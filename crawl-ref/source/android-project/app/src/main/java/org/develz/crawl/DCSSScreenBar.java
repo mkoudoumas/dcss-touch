@@ -73,11 +73,29 @@ public class DCSSScreenBar extends LinearLayout {
                 addView(row, new LayoutParams(LayoutParams.MATCH_PARENT,
                         LayoutParams.WRAP_CONTENT));
             }
-            TextView b = i < 0 ? makeButton("Close", "\u001b", COLOR_CLOSE)
-                               : makeButton(labels[i], sends[i], COLOR_KEY);
+            // Enter (accept, buy marked items...) is the main action: gold
+            TextView b = i < 0 ? closeButton()
+                               : makeButton(capitalised(labels[i]), sends[i],
+                                            "\r".equals(sends[i])
+                                                ? DCSSTheme.Kind.PRIMARY : COLOR_KEY);
             row.addView(b);
         }
         // a lone Close stretches over the whole bar, like before
+    }
+
+    /** "accept (2 chosen)" -> "Accept (2 chosen)" (the game's hints are
+     *  lower case; a label starting with markup is left alone). */
+    private static String capitalised(String label) {
+        if (label.isEmpty() || !Character.isLowerCase(label.charAt(0)))
+            return label;
+        return Character.toUpperCase(label.charAt(0)) + label.substring(1);
+    }
+
+    /** Close (Esc); a long press opens the Keys popup (DCSSKeys). */
+    private TextView closeButton() {
+        TextView b = makeButton("Close", "\u001b", COLOR_CLOSE);
+        DCSSKeys.attachLongPress(b);
+        return b;
     }
 
     private TextView makeButton(String label, String send, DCSSTheme.Kind color) {

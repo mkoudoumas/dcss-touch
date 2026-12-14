@@ -1090,6 +1090,10 @@ ShopMenu::ShopMenu(shop_struct& _shop, const level_pos& _pos, bool _can_purchase
     set_flags(get_flags() & ~MF_USE_TWO_COLUMNS);
 
     set_tag("shop");
+#ifdef __ANDROID__
+    // Touch UI: the shopping list key ([A-J] per item has no button)
+    touch_keys = "[<w>$</w>] Marked items \u2194 shopping list";
+#endif
 
     init_entries();
     resort();
@@ -1317,7 +1321,15 @@ void ShopMenu::purchase_selected()
                col.c_str()));
     more += old_more;
     update_more();
+#ifdef __ANDROID__
+    // Touch UI: ask in a Yes / No popup (the footer question needs y / n)
+    const string touch_q = make_stringf("Purchase items%s for %d gold?%s",
+               buying_from_list ? " in shopping list" : "", cost,
+               too_expensive ? " This will use your shop voucher." : "");
+    if (!yesno(touch_q.c_str(), true, 'n', false, false, true))
+#else
     if (!yesno(nullptr, true, 'n', false, false, true))
+#endif
     {
         more = old_more;
         update_more();

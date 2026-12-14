@@ -132,17 +132,31 @@ public class DCSSChoicePopup extends FrameLayout {
                 row.addView(gap, glp);
             }
             if (cancelLabel != null && !cancelLabel.isEmpty())
-                buttons.addView(makeButton(cancelLabel, cancelSend, COLOR_CANCEL));
+                buttons.addView(makeCancel(cancelLabel, cancelSend));
         } else if (hasHeadings(labels)) {
-            buildSections(labels, sends);
-            if (cancelLabel != null && !cancelLabel.isEmpty())
-                buttons.addView(makeButton(cancelLabel, cancelSend, COLOR_CANCEL));
+            int extras = buildSections(labels, sends);
+            boolean hasCancel = cancelLabel != null && !cancelLabel.isEmpty();
+            if (extras < labels.length) {
+                // "#>": the buttons after it share the bottom row with Cancel
+                LinearLayout row = new LinearLayout(getContext());
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setBaselineAligned(false);
+                for (int i = extras; i < labels.length && i < sends.length; i++)
+                    addToRow(row, makeButton(labels[i], sends[i],
+                                             DCSSTheme.kindOf(labels[i])));
+                if (hasCancel)
+                    addToRow(row, makeCancel(cancelLabel, cancelSend));
+                buttons.addView(row, new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT));
+            } else if (hasCancel)
+                buttons.addView(makeCancel(cancelLabel, cancelSend));
         } else {
             for (int i = 0; i < labels.length && i < sends.length; i++)
                 buttons.addView(makeButton(labels[i], sends[i],
                                            DCSSTheme.kindOf(labels[i])));
             if (cancelLabel != null && !cancelLabel.isEmpty())
-                buttons.addView(makeButton(cancelLabel, cancelSend, COLOR_CANCEL));
+                buttons.addView(makeCancel(cancelLabel, cancelSend));
         }
         // The back gesture sends cancelSend, with or without a Cancel button
         this.cancelSend = (cancelSend == null || cancelSend.isEmpty()) ? null : cancelSend;
@@ -207,7 +221,7 @@ public class DCSSChoicePopup extends FrameLayout {
         java.util.List<TextView> main = new java.util.ArrayList<>();
         java.util.List<TextView> rare = new java.util.ArrayList<>();
         if (cancelLabel != null && !cancelLabel.isEmpty())
-            main.add(makeButton(cancelLabel, cancelSend, COLOR_CANCEL));
+            main.add(makeCancel(cancelLabel, cancelSend));
         for (int i = 0; i < labels.length && i < sends.length; i++) {
             if (labels[i].startsWith("~"))
                 rare.add(makeButton(labels[i].substring(1), sends[i], COLOR_CANCEL));
@@ -253,6 +267,23 @@ public class DCSSChoicePopup extends FrameLayout {
         }
     }
 
+    // Touch UI safety net: a long press on Cancel / Close opens the Keys
+    // popup (DCSSKeys), except in the Keys popup itself
+    private boolean keysOnCancel = true;
+
+    public void setKeysOnCancel(boolean on) {
+        keysOnCancel = on;
+    }
+
+    private TextView makeCancel(String label, String send) {
+        TextView b = makeButton(label, send, COLOR_CANCEL);
+        if (keysOnCancel)
+            b.setTag(KEYS_HOLD);
+        return b;
+    }
+
+    private static final Object KEYS_HOLD = new Object();
+
     /** A button that does something inside the popup (sends nothing). */
     private TextView makeLocalButton(String label, DCSSTheme.Kind color) {
         TextView b = makeButton(label, "", color);
@@ -274,11 +305,25 @@ public class DCSSChoicePopup extends FrameLayout {
         return false;
     }
 
-    private void buildSections(String[] labels, String[] sends) {
+    /** A button in the bottom (Cancel) row: equal width, no icon room lost. */
+    private void addToRow(LinearLayout row, TextView b) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp.setMargins(dp(3), 0, dp(3), 0);
+        row.addView(b, lp);
+    }
+
+    /** Lays out the sections; returns the index after which the labels
+     *  go into the bottom row ("#>"), or labels.length. */
+    private int buildSections(String[] labels, String[] sends) {
         LinearLayout row = null;
         int inRow = 0;
         int n = Math.min(labels.length, sends.length);
         for (int i = 0; i < n; i++) {
+            if (labels[i].equals("#>")) {
+                fillRow(row, inRow);
+                return i + 1;
+            }
             if (labels[i].length() > 1 && labels[i].charAt(0) == '#') {
                 fillRow(row, inRow);
                 row = null;
@@ -307,12 +352,16 @@ public class DCSSChoicePopup extends FrameLayout {
             inRow++;
         }
         fillRow(row, inRow);
+        return labels.length;
     }
 
     /** An odd button out keeps half the width: an empty cell beside it. */
     private void fillRow(LinearLayout row, int inRow) {
         if (row == null || inRow != 1)
             return;
+        // the lone button sizes the row itself (a MATCH_PARENT button would
+        // take the 1 px filler's height: a row squeezed flat)
+        row.getChildAt(0).getLayoutParams().height = LinearLayout.LayoutParams.WRAP_CONTENT;
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 1, 1f);
         lp.setMargins(dp(3), dp(3), dp(3), dp(3));
         row.addView(new View(getContext()), lp);
@@ -398,14 +447,24 @@ public class DCSSChoicePopup extends FrameLayout {
         lp.setMargins(0, dp(6), 0, dp(6));
         b.setLayoutParams(lp);
         final boolean[] armed = {false};
+        final Runnable hold = () -> {
+            // held long on Cancel / Close: the Keys popup, no tap
+            armed[0] = false;
+            b.setBackground(normalBg);
+            b.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            DCSSKeys.open();
+        };
         b.setOnTouchListener((v, event) -> {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     armed[0] = isReady();
                     if (armed[0])
                         v.setBackground(DCSSTheme.pressed(getContext()));
+                    if (v.getTag() == KEYS_HOLD)
+                        v.postDelayed(hold, android.view.ViewConfiguration.getLongPressTimeout());
                     return true;
                 case MotionEvent.ACTION_UP:
+                    v.removeCallbacks(hold);
                     v.setBackground(normalBg);
                     boolean inside = event.getX() >= 0 && event.getX() <= v.getWidth()
                             && event.getY() >= 0 && event.getY() <= v.getHeight();
@@ -414,6 +473,7 @@ public class DCSSChoicePopup extends FrameLayout {
                     armed[0] = false;
                     return true;
                 case MotionEvent.ACTION_CANCEL:
+                    v.removeCallbacks(hold);
                     v.setBackground(normalBg);
                     armed[0] = false;
                     return true;

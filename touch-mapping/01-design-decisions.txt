@@ -457,3 +457,26 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   (Virtual keyboard, Extra directional pad) are also under Advanced...
   (the user wanted them kept, not removed), Disabled by default on a
   fresh install; Keyboard size has no setting (stored value kept).
+
+25. SAFETY NET: SEND ANY KEY (2026-12-14, gap audit item 1)
+  Our first rule (section 3) said a keyboard must be reachable on every
+  screen. DCSSKeys is that net: a popup with Esc, Enter, y, n, Space,
+  Tab, Backspace, ?, the four arrows, and pages for a-z, A-Z, 0-9,
+  symbols and Ctrl + letter. One key per opening. Opened by "Keys..."
+  in the menu (beside Close: label "#>" = these buttons share the
+  bottom row, so the menu still needs no scrolling) and by a LONG PRESS on any Close / Cancel
+  button (screen bar, popups, text entry bar), so it is there even when
+  the menu button is covered. Back closes it.
+
+26. SHOPS, MULTI-SELECT LISTS, SPEED (2026-12-14, gap audit 2, 3, 5)
+  Shop: buying asks "Purchase items for N gold?" in a Yes / No popup
+  (it was a y / N question in the footer, no buttons); a "$" button
+  moves marked items to the shopping list (or the list to the marks).
+  Tab (buy | examine) and Enter (buy marked) come from the footer.
+  Multi-select lists (drop, pick up from a pile, shop): tapping rows
+  marks them and the screen bar shows "Accept (N chosen)" - tested on
+  the drop list. The bar shows Enter buttons in gold and capitalises
+  the game's lower-case hints. Fixed: a popup row with one button left
+  over (odd count) was squeezed to 1 px.
+  Application.mk: APP_OPTIM := release, so the APK we install (a debug
+  build, NDK_DEBUG=1) runs the game compiled with -O2, not -O0.

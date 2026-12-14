@@ -402,7 +402,9 @@ public class SDLActivity extends AppCompatActivity {
         // Touch UI: the burger menu. "\u0001" = just close it.
         mMenuPopup = new DCSSChoicePopup(this, text -> {
             mMenuPopup.hidePopup();
-            if (text.startsWith("\u0001")) {
+            if (text.equals("\u0001keys")) {
+                org.develz.crawl.DCSSKeys.open(); // send any key (safety net)
+            } else if (text.startsWith("\u0001")) {
                 // our own sub menus / key sequences (DCSSPlayScreen)
                 if (mPlayScreen != null)
                     mPlayScreen.onMenuSentinel(text);
@@ -418,6 +420,11 @@ public class SDLActivity extends AppCompatActivity {
         mChoicePopup.setLayoutParams(new RelativeLayout.LayoutParams(
                 RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
         mLayout.addView(mChoicePopup);
+
+        // Touch UI safety net: the Keys popup (send any key), over all
+        mLayout.addView(org.develz.crawl.DCSSKeys.create(this, SDLActivity::sendGameInput),
+                new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT,
+                        RelativeLayout.LayoutParams.MATCH_PARENT));
 
         // Touch UI: OK / Cancel bar and number pad for text boxes
         mTextEntryBar = new DCSSTextEntryBar(this, new DCSSTextEntryBar.Listener() {
@@ -576,6 +583,12 @@ public class SDLActivity extends AppCompatActivity {
         int keyCode = event.getKeyCode();
 
         // CRAWL HACK: Remap hardware keys
+        // Touch UI: back closes the Keys popup
+        if (keyCode == KeyEvent.KEYCODE_BACK && org.develz.crawl.DCSSKeys.isOpen()) {
+            if (event.getAction() == KeyEvent.ACTION_UP)
+                org.develz.crawl.DCSSKeys.onBack();
+            return true;
+        }
         // Touch UI: back closes the burger menu
         if (keyCode == KeyEvent.KEYCODE_BACK && mMenuPopup != null
                 && mMenuPopup.isOpen()) {
@@ -1232,7 +1245,8 @@ public class SDLActivity extends AppCompatActivity {
             "#Settings",
             "{travel}Movement", "{inventory}Item letters",
             "#Game",
-            "{help}Help", "{game_menu}Save / quit\u2026"
+            "{help}Help", "{game_menu}Save / quit\u2026",
+            "#>", "{keyboard}Keys\u2026"
         };
         String[] sends = {
             "",
@@ -1244,7 +1258,8 @@ public class SDLActivity extends AppCompatActivity {
             "",
             DCSSPlayScreen.MOVE_MENU, "=",
             "",
-            "?", "~"
+            "?", "~",
+            "", "\u0001keys"
         };
         mMenuPopup.showPopup("Menu", labels, sends, "Close", "\u0001", false);
     }

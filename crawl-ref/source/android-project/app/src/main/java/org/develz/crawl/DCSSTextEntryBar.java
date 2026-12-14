@@ -63,7 +63,9 @@ public class DCSSTextEntryBar extends FrameLayout {
         textBar.setBackground(panelBackground());
         textBar.setPadding(dp(4), dp(4), dp(4), dp(4));
         textBar.setClickable(true);
-        textBar.addView(makeKey("Cancel", "\u001b", COLOR_CANCEL));
+        TextView cancel = makeKey("Cancel", "\u001b", COLOR_CANCEL);
+        DCSSKeys.attachLongPress(cancel); // safety net: any key
+        textBar.addView(cancel);
         TextView keyboard = makeKey("Keyboard", "", COLOR_KEY);
         keyboard.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -102,7 +104,9 @@ public class DCSSTextEntryBar extends FrameLayout {
         decimalKey = makeKey(".", ".", COLOR_KEY);
         numberPad.addView(row(makeKey("7", "7", COLOR_KEY), makeKey("8", "8", COLOR_KEY),
                 makeKey("9", "9", COLOR_KEY), decimalKey));
-        numberPad.addView(row(makeKey("Cancel", "\u001b", COLOR_CANCEL),
+        TextView padCancel = makeKey("Cancel", "\u001b", COLOR_CANCEL);
+        DCSSKeys.attachLongPress(padCancel);
+        numberPad.addView(row(padCancel,
                 makeKey("0", "0", COLOR_KEY), makeKey("OK", "\r", COLOR_OK)));
         addView(numberPad, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
