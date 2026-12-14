@@ -92,6 +92,10 @@ RESUME HERE (last session ended 2026-12-13)
   (what the map shows) - use cell.item() if it happens again.
   Not done: the remembered species is highlighted but may be scrolled
   out of view.
+  SKILLS SCREEN FIX 2026-12-14: it needs ~56 characters across (one
+  column); at Huge text it ran off the left edge. skill_menu() now swaps
+  in a fitted main font while open (tiles.touch_swap_crt_font +
+  touch_fit_crt_font) and puts the player's font back on close.
   ALL TYPED-KEY QUESTIONS DONE 2026-12-14 (03-prompts P4-P16): nothing in
   normal play needs a keyboard any more. Checked on the emulator: map
   layers, Add note branch list, change letters + letter grid, waypoints

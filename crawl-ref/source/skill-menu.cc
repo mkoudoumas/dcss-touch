@@ -2041,6 +2041,17 @@ void skill_menu(int flag)
     // notify the player again
     you.received_noskill_warning = false;
 
+#ifdef __ANDROID__
+    // Touch UI: the skill screen needs ~56 characters across (one column);
+    // with a big text size that is wider than a phone. Use a font that
+    // fits while it is open (like the manual), and put the player's back.
+    struct crt_font_restore
+    {
+        FontWrapper *old;
+        ~crt_font_restore() { tiles.touch_swap_crt_font(old); }
+    } font_restore { tiles.touch_swap_crt_font(tiles.touch_fit_crt_font(
+        _one_column ? 56 : 90, tiles.touch_window_width() - 70)) };
+#endif
     bool done = false;
     auto skill_menu_ui = make_shared<UISkillMenu>(flag);
     auto popup = make_shared<ui::Popup>(skill_menu_ui);

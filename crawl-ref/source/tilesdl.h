@@ -223,6 +223,15 @@ public:
     // Re-pick the menu font for the current window width (Menu size, but
     // never so big that 40 letters do not fit across)
     void touch_refit_crt_font();
+    // Use another main (CRT) font for a while, e.g. a smaller one that
+    // fits a wide screen; returns the one in use before.
+    FontWrapper* touch_swap_crt_font(FontWrapper *font)
+    {
+        FontWrapper *old = m_crt_font;
+        if (font)
+            m_crt_font = font;
+        return old;
+    }
     // Height of a menu row whose content (text, icon) is content_h high:
     // content + Row spacing, at least a finger (48 dp). Logical px.
     int touch_row_height(int content_h) const;
