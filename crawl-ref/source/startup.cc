@@ -1009,6 +1009,9 @@ static void _show_startup_menu(newgame_def& ng_choice,
     auto startup_ui = make_shared<UIStartupMenu>(ng_choice, defaults);
     auto popup = make_shared<ui::Popup>(startup_ui);
 #ifdef __ANDROID__
+    popup->touch_full_width = true;
+#endif
+#ifdef __ANDROID__
     // Touch UI: big buttons under the start menu; no Close (Esc quits)
     touch_no_close_button touch_no_close;
     touch_screen_keys touch_keys("[<w>Up</w>] Up  [<w>Down</w>] Down  "

@@ -665,6 +665,9 @@ static void _choose_name(newgame_def& ng, newgame_def& choice)
     }
 
     auto popup = make_shared<ui::Popup>(std::move(vbox));
+#ifdef __ANDROID__
+    popup->touch_full_width = true; // Touch UI: the whole screen width
+#endif
 
     sub_items->on_activate_event([&](const ActivateEvent& event) {
         const auto button = static_pointer_cast<MenuButton>(event.target());
@@ -708,6 +711,11 @@ static void _choose_name(newgame_def& ng, newgame_def& choice)
         return true;
     });
 
+#ifdef __ANDROID__
+    // Touch UI: the name is typed with keys, not in a text box: open the
+    // phone keyboard (and the Cancel / Keyboard / OK bar) ourselves
+    touch_text_entry touch_keyboard;
+#endif
     ui::push_layout(std::move(popup));
     while (!done && !crawl_state.seen_hups)
     {
@@ -846,6 +854,9 @@ static void _choose_seed(newgame_def& ng, newgame_def& choice,
     auto box = make_shared<ui::Box>(ui::Widget::VERT);
     box->set_cross_alignment(Widget::Align::STRETCH);
     auto popup = make_shared<ui::Popup>(box);
+#ifdef __ANDROID__
+    popup->touch_full_width = true; // Touch UI: the whole screen width
+#endif
 
     const string title_text = make_stringf(
         "Play a game with a custom seed for version %s.\n",
@@ -1645,6 +1656,9 @@ static void _prompt_choice(int choice_type, newgame_def& ng, newgame_def& ng_cho
 {
     auto newgame_ui = make_shared<UINewGameMenu>(choice_type, ng, ng_choice, defaults);
     auto popup = make_shared<ui::Popup>(newgame_ui);
+#ifdef __ANDROID__
+    popup->touch_full_width = true; // Touch UI: the whole screen width
+#endif
 
 #ifdef USE_TILE_WEB
     tiles.json_open_object();
@@ -1899,6 +1913,9 @@ static bool _prompt_weapon(const newgame_def& ng, newgame_def& ng_choice,
     });
 
     auto popup = make_shared<ui::Popup>(vbox);
+#ifdef __ANDROID__
+    popup->touch_full_width = true; // Touch UI: the whole screen width
+#endif
     popup->on_hotkey_event([&](const KeyEvent& ev) {
         const int lastch = ev.key();
         if (ui::key_exits_popup(lastch, false)
@@ -2277,6 +2294,9 @@ static void _prompt_gamemode_map(newgame_def& ng, newgame_def& ng_choice,
     });
 
     auto popup = make_shared<ui::Popup>(vbox);
+#ifdef __ANDROID__
+    popup->touch_full_width = true; // Touch UI: the whole screen width
+#endif
     popup->on_hotkey_event([&](const KeyEvent& ev) {
         const int lastch = ev.key();
         if (key_exits_popup(lastch, false))

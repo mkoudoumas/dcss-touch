@@ -1727,6 +1727,11 @@ void Popup::_allocate_region()
     region.height -= 2*pad + m_depth*m_depth_indent*(!m_centred);
 
     SizeReq hsr = m_child->get_preferred_size(HORZ, -1);
+#ifdef __ANDROID__
+    if (touch_full_width)
+        region.width = max(hsr.min, region.width);
+    else
+#endif
     region.width = max(hsr.min, min(region.width, hsr.nat));
     SizeReq vsr = m_child->get_preferred_size(VERT, region.width);
     region.height = max(vsr.min, min(region.height, vsr.nat));

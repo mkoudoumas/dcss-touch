@@ -40,9 +40,12 @@ RESUME HERE (last session ended 2026-12-13)
   Aptitudes / Help, random combo Yes / Another. Saved games get an equal
   share of the start menu. Bug fixed on the way: "\x02down" in C++ is
   "\x02d" + "own" (hex escape) - split such literals.
-  Not done: the start-screen popups are only as wide as their text (rows
-  could stretch to the screen width); the remembered species is
-  highlighted but may be scrolled out of view.
+  Then (user phone test): all start-screen popups are the full screen
+  width (Popup::touch_full_width), and the "What is your name today?"
+  screen opens the phone keyboard + Cancel/Keyboard/OK bar (it reads raw
+  keys, so it holds a touch_text_entry itself).
+  Not done: the remembered species is highlighted but may be scrolled
+  out of view.
   NEXT (user, 2026-12-14): SPELLS with the mage (Ciroivath, Deep Elf
   Hedge Wizard, saved on the emulator).
   CRASH SEEN ONCE (phone, 2026-12-14 09:29, user: "if it happens again

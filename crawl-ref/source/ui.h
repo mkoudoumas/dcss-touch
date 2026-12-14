@@ -1040,6 +1040,11 @@ protected:
     int base_margin();
 #endif
     bool m_centred{!crawl_state.need_save};
+#ifdef __ANDROID__
+public:
+    // Touch UI: always as wide as the screen (the start screens)
+    bool touch_full_width = false;
+#endif
 };
 
 class Checkbox : public Bin
