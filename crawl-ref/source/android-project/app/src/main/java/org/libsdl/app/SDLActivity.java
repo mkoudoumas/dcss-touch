@@ -356,6 +356,12 @@ public class SDLActivity extends AppCompatActivity {
                 if (mMenuPopup != null)
                     mMenuPopup.showPopup(title, labels, sends, "Close", "\u0001", false);
             }
+
+            @Override
+            public void relayout() {
+                if (!mBrokenLibraries)
+                    nativeTouchRelayout();
+            }
         });
         mPlayScreen.setLayoutParams(new RelativeLayout.LayoutParams(
                 RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
@@ -867,6 +873,9 @@ public class SDLActivity extends AppCompatActivity {
     // Touch UI: bottom pixels covered by our bars (game menus stay above)
     public static native void nativeSetBottomReserve(int px);
     public static native void nativeSetTopReserve(int px);
+    // Touch UI: the play screen changed shape (direction pad on / off /
+    // other side): the game lays itself out again
+    public static native void nativeTouchRelayout();
     // Touch UI: a tap (0) / long press (1) / info strip tap (2) on the map
     public static native void nativeMapTouch(int kind, int x, int y);
     // Touch UI look mode: 0 pan by (a, b) px, 1 zoom by factor a, 2 recentre
@@ -1104,6 +1113,13 @@ public class SDLActivity extends AppCompatActivity {
 
     // Touch UI part 3: called by the game (JNI, game thread). Height of the
     // top / bottom bar in pixels; the game leaves that much room.
+    // Touch UI: called by the game (JNI): the direction pad's size in
+    // pixels (0 = off); what: 0 width, 1 height, 2 = 1 if on the left.
+    public static int jniTouchPad(int what) {
+        DCSSPlayScreen ps = mPlayScreen;
+        return ps == null ? 0 : ps.padPx(what);
+    }
+
     public static int jniTouchBarPx(boolean top) {
         if (mSingleton == null || mPlayScreen == null)
             return 0;
@@ -1207,10 +1223,12 @@ public class SDLActivity extends AppCompatActivity {
         String[] labels = {
             "Character overview", "Skills", "Abilities & mutations",
             "Religion", "Message history", "Dungeon overview",
-            "Known items", "Help", "Game menu (save, quit, options)"
+            "Known items", "Help", "Movement settings\u2026",
+            "Game menu (save, quit, options)"
         };
         String[] sends = {
-            "%", "m", "A", "^", "\u0010", "\u000f", "\\", "?", "~"
+            "%", "m", "A", "^", "\u0010", "\u000f", "\\", "?",
+            DCSSPlayScreen.MOVE_MENU, "~"
         };
         mMenuPopup.showPopup("Menu", labels, sends, "Close", "\u0001", false);
     }

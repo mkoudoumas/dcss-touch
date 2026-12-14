@@ -74,6 +74,9 @@ public class DCSSPlayScreen extends FrameLayout {
         void look(int op, float a, float b);
         /** A list of choices; each choice is typed into the game. */
         void showChoices(String title, String[] labels, String[] sends);
+        /** The direction pad was turned on / off or moved: the game must
+         *  lay out the play screen again (it asks padPx). */
+        void relayout();
     }
 
     public static final int TOP_BAR_DP = 104;
@@ -124,6 +127,23 @@ public class DCSSPlayScreen extends FrameLayout {
     private final View recentreButton;
     private final TextView lookHint;
 
+    // ---- movement settings (burger menu > Movement settings) ----
+    // Direction pad: 3 x 3 buttons beside the log; tap = step, hold (run
+    // delay) = run, middle = wait / long press rest. While it is on,
+    // swipe-to-move is off. Swipe-run (pad off): swipe and keep the finger
+    // down for the run delay = run that way.
+    private static final int PAD_BUTTON_DP = 54;
+    private static final int[] RUN_DELAYS_MS = {500, 1000, 1500, 2000};
+    private final android.content.SharedPreferences prefs;
+    private volatile boolean padOn, padLeft;
+    private boolean swipeRun;
+    private int runDelayMs;
+    private final LinearLayout pad;
+    private final TextView runButton;
+    private final Runnable swipeRunStart = this::onSwipeRunStart;
+    private int swipeRunDir = -1;      // direction the run timer is for
+    private long runStartedAt = 0;     // when we last started a run
+
     // where the game put things, in pixels of this view
     private int mapTop = -1, mapBottom = -1, msgTop = -1, msgBottom = -1;
 
@@ -147,6 +167,11 @@ public class DCSSPlayScreen extends FrameLayout {
     public DCSSPlayScreen(Context context, Host host) {
         super(context);
         this.host = host;
+        prefs = context.getSharedPreferences("touch_controls", Context.MODE_PRIVATE);
+        padOn = prefs.getBoolean("pad_on", false);
+        padLeft = prefs.getBoolean("pad_left", false);
+        swipeRun = prefs.getBoolean("swipe_run", false);
+        runDelayMs = prefs.getInt("run_delay_ms", 1000);
         setWillNotDraw(false);
         setVisibility(View.GONE);
         arrowPaint.setColor(Color.argb(200, 255, 255, 255));
@@ -187,6 +212,11 @@ public class DCSSPlayScreen extends FrameLayout {
         recentreButton.setContentDescription("Recenter");
         recentreButton.setVisibility(View.GONE);
         row1.addView(recentreButton);
+        runButton = (TextView) topButton(0, "RUN", v -> setSwipeRun(!swipeRun));
+        runButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        runButton.setTypeface(Typeface.DEFAULT_BOLD);
+        runButton.setContentDescription("Swipe and hold to run");
+        row1.addView(runButton);
         lookButton = topButton(R.drawable.dcss_cmd_look, "Look",
                                v -> setLookMode(!lookMode));
         row1.addView(lookButton);
@@ -286,6 +316,25 @@ public class DCSSPlayScreen extends FrameLayout {
         addView(bottomBar, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, dp(BOTTOM_BAR_DP), Gravity.BOTTOM));
 
+        // ---- direction pad (beside the log, above the bottom bar) ----
+        pad = new LinearLayout(context);
+        pad.setOrientation(LinearLayout.VERTICAL);
+        pad.setBackgroundColor(COLOR_BAR);
+        pad.setPadding(dp(2), dp(2), dp(2), dp(2));
+        pad.setClickable(true);
+        String[] arrows = {"\u2196", "\u2191", "\u2197", "\u2190", "\u2022",
+                           "\u2192", "\u2199", "\u2193", "\u2198"};
+        // index into DIR_KEYS for each pad cell (-1 = the middle)
+        int[] dirs = {5, 6, 7, 4, -1, 0, 3, 2, 1};
+        for (int r = 0; r < 3; r++) {
+            LinearLayout row = new LinearLayout(context);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int c = 0; c < 3; c++)
+                row.addView(padButton(arrows[r * 3 + c], dirs[r * 3 + c]));
+            pad.addView(row);
+        }
+        addView(pad, padParams());
+
         // ---- aiming bar (replaces the bottom bar while aiming) ----
         aimBar = new LinearLayout(context);
         aimBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -325,7 +374,149 @@ public class DCSSPlayScreen extends FrameLayout {
                 LayoutParams.MATCH_PARENT, dp(BOTTOM_BAR_DP), Gravity.BOTTOM));
 
         buildStatsPanel(context);
+        updateMovementViews();
     }
+
+    // ---- direction pad + swipe-run ----
+
+    private View padButton(String label, int dir) {
+        TextView b = new TextView(getContext());
+        b.setText(label);
+        b.setTextColor(Color.WHITE);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, dir < 0 ? 22 : 26);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(rounded(COLOR_BUTTON));
+        b.setContentDescription(dir < 0 ? "Wait (hold: rest)" : "Move (hold: run)");
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                dp(PAD_BUTTON_DP), dp(PAD_BUTTON_DP));
+        lp.setMargins(dp(2), dp(2), dp(2), dp(2));
+        b.setLayoutParams(lp);
+        // tap = step / wait; hold = run / rest (the hold fires while the
+        // finger is still down, the lift then does nothing)
+        final boolean[] held = {false};
+        final Runnable hold = () -> {
+            held[0] = true;
+            b.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            b.setBackground(rounded(COLOR_BUTTON));
+            if (dir < 0)
+                send("5");
+            else
+                startRun(dir);
+        };
+        b.setOnTouchListener((v, e) -> {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    held[0] = false;
+                    stopRunIfAny();
+                    v.setBackground(rounded(Color.parseColor("#3a3a3a")));
+                    v.postDelayed(hold, dir < 0
+                            ? ViewConfiguration.getLongPressTimeout() : runDelayMs);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    v.removeCallbacks(hold);
+                    v.setBackground(rounded(COLOR_BUTTON));
+                    if (!held[0]) {
+                        v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                        setLookMode(false);
+                        send(dir < 0 ? "s" : DIR_KEYS[dir]);
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    v.removeCallbacks(hold);
+                    v.setBackground(rounded(COLOR_BUTTON));
+                    return true;
+                default:
+                    return true;
+            }
+        });
+        return b;
+    }
+
+    private FrameLayout.LayoutParams padParams() {
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | (padLeft ? Gravity.LEFT : Gravity.RIGHT));
+        lp.bottomMargin = dp(BOTTOM_BAR_DP);
+        return lp;
+    }
+
+    /** The pad's size in pixels (0 = no pad), for the game's layout:
+     *  what 0 = width, 1 = height, 2 = 1 if it is on the left. */
+    public int padPx(int what) {
+        if (!padOn)
+            return 0;
+        int side = 3 * (PAD_BUTTON_DP + 4) + 4;
+        return what == 2 ? (padLeft ? 1 : 0) : dp(side);
+    }
+
+    /** The game's run (Shift + direction): it stops by itself when a
+     *  monster comes into view, at items, doors, stairs, when hurt. */
+    private void startRun(int dir) {
+        setLookMode(false);
+        runStartedAt = android.os.SystemClock.uptimeMillis();
+        send(DIR_KEYS[dir].toUpperCase());
+    }
+
+    /** A new touch stops a run we started (any key interrupts the game's
+     *  run; Ctrl-R = redraw the screen, silent when nothing is running -
+     *  Esc would print "Unknown command"). */
+    private void stopRunIfAny() {
+        if (runStartedAt == 0)
+            return;
+        if (android.os.SystemClock.uptimeMillis() - runStartedAt < 60000)
+            host.send("\u0012");
+        runStartedAt = 0;
+    }
+
+    private void onSwipeRunStart() {
+        if (!tracking || swipeDir < 0 || swipeDir != swipeRunDir)
+            return;
+        tracking = false; // the lift does nothing now
+        invalidate();
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        startRun(swipeDir);
+    }
+
+    private void setSwipeRun(boolean on) {
+        swipeRun = on;
+        prefs.edit().putBoolean("swipe_run", on).apply();
+        updateMovementViews();
+    }
+
+    private void updateMovementViews() {
+        pad.setVisibility(padOn && !aimMode && !mapMode ? View.VISIBLE : View.GONE);
+        pad.setLayoutParams(padParams());
+        runButton.setVisibility(padOn || aimMode || mapMode ? View.GONE : View.VISIBLE);
+        runButton.setBackground(rounded(swipeRun ? Color.parseColor("#2e7d4f") : COLOR_BUTTON));
+        runButton.setTextColor(swipeRun ? Color.WHITE : Color.parseColor("#888888"));
+    }
+
+    /** Burger menu > Movement settings. */
+    private void showMovementMenu() {
+        List<String> labels = new ArrayList<>();
+        List<String> sends = new ArrayList<>();
+        labels.add("Direction pad: " + (padOn ? "ON (turn off)" : "OFF (turn on)"));
+        sends.add(MOVE_PAD);
+        if (padOn) {
+            labels.add("Pad side: " + (padLeft ? "LEFT (move right)" : "RIGHT (move left)"));
+            sends.add(MOVE_SIDE);
+        } else {
+            labels.add("Swipe and hold to run: " + (swipeRun ? "ON (turn off)" : "OFF (turn on)"));
+            sends.add(MOVE_SWIPE_RUN);
+        }
+        labels.add("Run delay: " + (runDelayMs / 1000f) + " s (change)");
+        sends.add(MOVE_DELAY);
+        host.showChoices("Movement settings", labels.toArray(new String[0]),
+                         sends.toArray(new String[0]));
+    }
+
+    public static final String MOVE_MENU = "\u0001move";
+    private static final String MOVE_PAD = "\u0001mvpad";
+    private static final String MOVE_SIDE = "\u0001mvside";
+    private static final String MOVE_SWIPE_RUN = "\u0001mvswrun";
+    private static final String MOVE_DELAY = "\u0001mvdelay";
+    private static final String MOVE_DELAY_SET = "\u0001mvdset";
 
     // ---- the stats panel: tap the top bar, it slides down over the map ----
 
@@ -515,6 +706,7 @@ public class DCSSPlayScreen extends FrameLayout {
         mapBar.setVisibility(map ? View.VISIBLE : View.GONE);
         lookButton.setVisibility(on ? View.GONE : View.VISIBLE);
         mapButton.setVisibility(on ? View.GONE : View.VISIBLE);
+        updateMovementViews();
         recentreButton.setVisibility(on || lookMode ? View.VISIBLE : View.GONE);
         lookHint.setText(map ? "MAP: drag, pinch, hold a tile for options"
                          : !aim ? "LOOK: drag to move the map, pinch to zoom"
@@ -552,7 +744,40 @@ public class DCSSPlayScreen extends FrameLayout {
     /** Menu choices that start with \u0001 are ours, not keys for the game
      *  (SDLActivity's menu popup hands them here). */
     public void onMenuSentinel(String text) {
-        if (text.equals(DIRECTION_MENU)) {
+        if (text.equals(MOVE_MENU)) {
+            showMovementMenu();
+        } else if (text.equals(MOVE_PAD)) {
+            padOn = !padOn;
+            prefs.edit().putBoolean("pad_on", padOn).apply();
+            cancelSwipe();
+            updateMovementViews();
+            host.relayout();
+            showMovementMenu();
+        } else if (text.equals(MOVE_SIDE)) {
+            padLeft = !padLeft;
+            prefs.edit().putBoolean("pad_left", padLeft).apply();
+            updateMovementViews();
+            host.relayout();
+            showMovementMenu();
+        } else if (text.equals(MOVE_SWIPE_RUN)) {
+            setSwipeRun(!swipeRun);
+            showMovementMenu();
+        } else if (text.equals(MOVE_DELAY)) {
+            String[] labels = new String[RUN_DELAYS_MS.length];
+            String[] sends = new String[RUN_DELAYS_MS.length];
+            for (int i = 0; i < RUN_DELAYS_MS.length; i++) {
+                labels[i] = (RUN_DELAYS_MS[i] / 1000f) + " seconds"
+                        + (RUN_DELAYS_MS[i] == runDelayMs ? "  \u2713" : "");
+                sends[i] = MOVE_DELAY_SET + RUN_DELAYS_MS[i];
+            }
+            host.showChoices("Hold this long to run", labels, sends);
+        } else if (text.startsWith(MOVE_DELAY_SET)) {
+            runDelayMs = num(text.substring(MOVE_DELAY_SET.length()));
+            if (runDelayMs <= 0)
+                runDelayMs = 1000;
+            prefs.edit().putInt("run_delay_ms", runDelayMs).apply();
+            showMovementMenu();
+        } else if (text.equals(DIRECTION_MENU)) {
             String[][] d = directionChoices();
             host.showChoices("Fire in a direction", d[0], d[1]);
         } else if (text.equals(SHOW_MENU)) {
@@ -744,10 +969,13 @@ public class DCSSPlayScreen extends FrameLayout {
         float x = event.getX(), y = event.getY();
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                stopRunIfAny();
                 tracking = true;
                 downX = curX = x;
                 downY = curY = y;
                 swipeDir = -1;
+                swipeRunDir = -1;
+                removeCallbacks(swipeRunStart);
                 onMap = mapTop >= 0 && y >= mapTop && y < mapBottom;
                 removeCallbacks(longPress);
                 if (onMap)
@@ -758,9 +986,23 @@ public class DCSSPlayScreen extends FrameLayout {
                     return true;
                 curX = x;
                 curY = y;
+                if (padOn) {
+                    // the pad moves you: a drag is neither a step nor a tap
+                    if (Math.hypot(x - downX, y - downY) > dp(SWIPE_MIN_DP)) {
+                        cancelSwipe();
+                    }
+                    return true;
+                }
                 swipeDir = direction(curX - downX, curY - downY);
                 if (swipeDir >= 0)
                     removeCallbacks(longPress); // it is a swipe
+                if (swipeRun && swipeDir != swipeRunDir) {
+                    // (re)start the hold timer for this direction
+                    removeCallbacks(swipeRunStart);
+                    swipeRunDir = swipeDir;
+                    if (swipeDir >= 0)
+                        postDelayed(swipeRunStart, runDelayMs);
+                }
                 invalidate();
                 return true;
             case MotionEvent.ACTION_UP:
@@ -768,7 +1010,8 @@ public class DCSSPlayScreen extends FrameLayout {
                     return true;
                 tracking = false;
                 removeCallbacks(longPress);
-                int dir = direction(x - downX, y - downY);
+                removeCallbacks(swipeRunStart);
+                int dir = padOn ? -1 : direction(x - downX, y - downY);
                 invalidate();
                 if (dir >= 0) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -876,6 +1119,8 @@ public class DCSSPlayScreen extends FrameLayout {
 
     private void cancelSwipe() {
         removeCallbacks(longPress);
+        removeCallbacks(swipeRunStart);
+        swipeRunDir = -1;
         tracking = false;
         swipeDir = -1;
         invalidate();

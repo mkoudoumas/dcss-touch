@@ -933,6 +933,15 @@ int TilesFramework::getch_ck()
                 }
                 // intentional fallthrough
             case WME_EXPOSE:
+#ifdef __ANDROID__
+                // the direction pad came / went: lay the play screen out
+                if (touch_take_relayout())
+                {
+                    resize();
+                    set_need_redraw();
+                    return CK_REDRAW;
+                }
+#endif
                 set_need_redraw();
                 // AFAIK no need to return CK_REDRAW, as resize() hasn't been called
                 break;
@@ -1068,7 +1077,13 @@ void TilesFramework::do_layout()
                         + m_region_stat->font().max_width(9);
         m_stat_x_divider = m_windowsz.x - sidebar_pw;
 
-        const int msg_h = m_region_msg->grid_height_to_pixels(TOUCH_MSG_LINES);
+        // the direction pad sits beside the log: the log gets the rest of
+        // the width and at least the pad's height (more lines)
+        const int pad_w = display_density.device_to_logical(jni_touch_pad(0));
+        const int pad_h = display_density.device_to_logical(jni_touch_pad(1));
+        const bool pad_left = jni_touch_pad(2) == 1;
+        const int msg_h = max(pad_h,
+                    m_region_msg->grid_height_to_pixels(TOUCH_MSG_LINES));
         const int tile_iw = m_windowsz.x;
         const int tile_ih = max(m_region_tile->dy * 3,
                                 m_windowsz.y - bar_top - bar_bottom - msg_h);
@@ -1084,8 +1099,8 @@ void TilesFramework::do_layout()
 
         VColour overlay_col = Options.tile_overlay_col;
         m_region_msg->set_overlay(false, overlay_col);
-        m_region_msg->resize_to_fit(m_windowsz.x, msg_h);
-        m_region_msg->place(0, bar_top + tile_ih, 0);
+        m_region_msg->resize_to_fit(m_windowsz.x - pad_w, msg_h);
+        m_region_msg->place(pad_left ? pad_w : 0, bar_top + tile_ih, 0);
 
         m_stat_col = m_stat_x_divider;
         m_region_tab->resize_to_fit(m_stat_x_divider + m_region_tab->ox*2,

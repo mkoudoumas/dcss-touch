@@ -107,6 +107,13 @@ struct touch_choice_popup
 //     game shows the plain map screen (in a game, no menu / popup open).
 //   touch_push_stats: send the top bar numbers (only when they changed).
 int jni_touch_bar_px(bool top);
+// The direction pad (burger menu > Movement settings): what 0 = width,
+// 1 = height in DEVICE pixels (0 = no pad), 2 = 1 if it is on the left.
+// The log is made at least as tall as the pad and leaves its width free.
+int jni_touch_pad(int what);
+// True once after Android asked for a new play screen layout (the pad
+// was turned on / off or moved); tilesdl.cc checks it on each expose.
+bool touch_take_relayout();
 // How much of the bottom of the screen Android's bars cover right now
 // (Close bar, item action bar, number pad), in device pixels. Game menus
 // and popups are laid out above it, so nothing is ever hidden under a bar.

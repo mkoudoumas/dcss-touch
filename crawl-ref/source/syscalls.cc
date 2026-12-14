@@ -623,6 +623,39 @@ int jni_touch_bar_px(bool top)
     return max(0, (int) px);
 }
 
+int jni_touch_pad(int what)
+{
+    JNIEnv *env = Android_JNI_GetEnv();
+    jclass cls = _sdl_class(env);
+    if (!cls)
+        return 0;
+    jint v = 0;
+    jmethodID mid = env->GetStaticMethodID(cls, "jniTouchPad", "(I)I");
+    if (mid)
+        v = env->CallStaticIntMethod(cls, mid, (jint) what);
+    env->DeleteLocalRef(cls);
+    return max(0, (int) v);
+}
+
+static std::atomic<bool> _touch_relayout(false);
+
+bool touch_take_relayout()
+{
+    return _touch_relayout.exchange(false);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_org_libsdl_app_SDLActivity_nativeTouchRelayout(
+    JNIEnv* /*env*/, jclass /*thiz*/)
+{
+    _touch_relayout = true;
+    SDL_Event ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = SDL_WINDOWEVENT;
+    ev.window.event = SDL_WINDOWEVENT_EXPOSED;
+    SDL_PushEvent(&ev);
+}
+
 void touch_report_layout(int map_top, int map_bottom, int msg_top,
                          int msg_bottom)
 {
