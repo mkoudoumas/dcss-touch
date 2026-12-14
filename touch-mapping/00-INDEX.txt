@@ -9,13 +9,14 @@ Source code lives in crawl-ref/source/
 
 RESUME HERE (last session ended 2026-12-13)
 -----------------------------------------------------------------------------
-  NEXT SESSION FIRST (user, 2026-12-13): on the PHONE (Galaxy Z Fold6)
-  the INVENTORY (Items) does not fit on the screen - cause unknown, not
-  seen on the emulator. Get a phone screenshot (adb screencap -d <id>,
-  both displays) and fix it. Same family: Help and Known items are wider
-  than the screen and cut off on the left (06-menus.txt N7 STILL TO DO).
-  Built 2026-12-13 and pushed: skills screen one column (f5738d7),
-  screen bar buttons for "[key] label" hints (fa002af, 06-menus N7).
+  DONE 2026-12-14 (tested by the user on the Z Fold6 cover screen,
+  968 x 2376 px = only about 368 dp wide): menus no longer wider than the
+  screen (title + key help line of every Menu wrap on Android, menu.cc);
+  only the newest screen is drawn (an item description no longer shows
+  the half-covered inventory under it, ui.cc UIRoot::render); item action
+  "Change letter" renamed "Adjust letter" (matches "(=)adjust").
+  Still open from 06-menus N7: Help screen buttons and width, Dungeon
+  overview hints. The user installs phone builds themselves.
 
   Where we are: must-do list 1a-1h built (1g untested), part 3 batches 1
   and 2 built and checked on the emulator (play screen, bars, swipe to

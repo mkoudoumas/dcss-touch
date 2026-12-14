@@ -4195,7 +4195,7 @@ static unique_ptr<touch_choice_popup> _touch_item_action_bar(
         { CMD_PICKUP,           { "Pick up",        "g" } },
         { CMD_DROP,             { "Drop",           "d" } },
         { CMD_INSCRIBE_ITEM,    { "~Inscribe",      "i" } },
-        { CMD_ADJUST_INVENTORY, { "~Change letter", "=" } },
+        { CMD_ADJUST_INVENTORY, { "~Adjust letter", "=" } },
         { CMD_SET_SKILL_TARGET, { "~Skill target",  "s" } },
         { CMD_MAP_GOTO_TARGET,  { "Go there",       "g" } },
     };

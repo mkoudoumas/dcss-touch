@@ -1206,6 +1206,13 @@ Menu::Menu(int _flags, const string& tagname, KeymapContext kmc)
     m_ui.title = make_shared<Text>();
     m_ui.more = make_shared<UIMenuMore>();
     m_ui.more->set_visible(false);
+#ifdef __ANDROID__
+    // Touch UI: a long title or key help line must wrap, not make the menu
+    // wider than a narrow phone screen (the popup cannot shrink below the
+    // unwrapped width of a text that does not wrap).
+    m_ui.title->set_wrap_text(true);
+    m_ui.more->set_wrap_text(true);
+#endif
     m_ui.vbox = make_shared<Box>(Widget::VERT);
     m_ui.vbox->set_cross_alignment(Widget::STRETCH);
 

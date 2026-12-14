@@ -2614,6 +2614,12 @@ void UIRoot::render()
 #ifdef USE_TILE_LOCAL
     int cutoff = cutoff_stack.empty() ? 0 : cutoff_stack.back();
     ASSERT(cutoff <= static_cast<int>(m_root.num_children()));
+#ifdef __ANDROID__
+    // Touch UI: on a phone a screen opened from another one (an item
+    // description over the inventory) hides the one under it, like the
+    // console version; the half-covered screen behind only looked messy.
+    cutoff = max(cutoff, static_cast<int>(m_root.num_children()) - 1);
+#endif
     for (int i = cutoff; i < static_cast<int>(m_root.num_children()); i++)
         m_root.get_child(i)->render();
 #ifdef DEBUG
