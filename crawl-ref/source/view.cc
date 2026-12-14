@@ -6,6 +6,9 @@
 #include "AppHdr.h"
 
 #include "view.h"
+#ifdef __ANDROID__
+#include "syscalls.h"
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -1060,10 +1063,28 @@ static void _config_layers_menu()
     crawl_state.viewport_monster_hp = !!(_layers & Layer::MONSTER_HEALTH);
 
     msgwin_set_temporary(true);
+#ifdef __ANDROID__
+    // Touch UI (03-prompts P16): a bar along the bottom (the map stays
+    // visible) with one switch per layer; it is refreshed on each change.
+    touch_choice_popup layers_bar("", {}, {}, "Done", "\x1b", true);
+#endif
     while (!exit)
     {
         viewwindow();
         update_screen();
+#ifdef __ANDROID__
+        {
+            auto sw = [](const char *name, bool on)
+            { return string(name) + (on ? " \u2713" : " \u2717"); };
+            jni_choice_popup_show("Show on the map (\u2713 shown, \u2717 hidden):",
+                { sw("Monsters", !!(_layers & Layer::MONSTERS)),
+                  sw("You", !!(_layers & Layer::PLAYER)),
+                  sw("Items", !!(_layers & Layer::ITEMS)),
+                  sw("Clouds", !!(_layers & Layer::CLOUDS)),
+                  "All on / off" },
+                { "m", "p", "i", "c", "a" }, "Done", "\x1b", true);
+        }
+#endif
         mprf(MSGCH_PROMPT, "Select layers to display:\n"
                            "<%s>(m)onsters</%s>|"
                            "<%s>(p)layer</%s>|"

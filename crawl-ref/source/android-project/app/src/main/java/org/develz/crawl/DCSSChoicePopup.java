@@ -106,6 +106,35 @@ public class DCSSChoicePopup extends FrameLayout {
         buttons.removeAllViews();
         if (docked) {
             buildBar(labels, sends, cancelLabel, cancelSend);
+        } else if (isLetterGrid(labels)) {
+            // many one-letter buttons (e.g. "Adjust to which letter?"):
+            // a grid, 6 per row
+            final int perRow = 6;
+            LinearLayout row = null;
+            int n = Math.min(labels.length, sends.length);
+            for (int i = 0; i < n; i++) {
+                if (i % perRow == 0) {
+                    row = new LinearLayout(getContext());
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    buttons.addView(row);
+                }
+                TextView b = makeButton(labels[i], sends[i], COLOR_BUTTON);
+                b.setPadding(0, dp(8), 0, dp(8));
+                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                blp.setMargins(dp(3), dp(3), dp(3), dp(3));
+                b.setLayoutParams(blp);
+                row.addView(b);
+            }
+            // fill the last row so the buttons keep their width
+            for (int i = n; i % perRow != 0; i++) {
+                View gap = new View(getContext());
+                LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(0, 1, 1f);
+                glp.setMargins(dp(3), dp(3), dp(3), dp(3));
+                row.addView(gap, glp);
+            }
+            if (cancelLabel != null && !cancelLabel.isEmpty())
+                buttons.addView(makeButton(cancelLabel, cancelSend, COLOR_CANCEL));
         } else {
             for (int i = 0; i < labels.length && i < sends.length; i++)
                 buttons.addView(makeButton(labels[i], sends[i], COLOR_BUTTON));
@@ -226,6 +255,15 @@ public class DCSSChoicePopup extends FrameLayout {
         b.setOnTouchListener(null);
         b.setClickable(true);
         return b;
+    }
+
+    private static boolean isLetterGrid(String[] labels) {
+        if (labels.length < 10)
+            return false;
+        for (String l : labels)
+            if (l.length() != 1)
+                return false;
+        return true;
     }
 
     private TextView makeButton(String label, String send, int color) {

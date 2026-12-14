@@ -44,6 +44,7 @@
 #include "ui.h"
 #include <errno.h>
 #include <android/asset_manager.h>
+#include <android/log.h>
 #include <android/asset_manager_jni.h>
 #include <jni.h>
 #include <SDL.h>
@@ -151,6 +152,44 @@ Java_org_libsdl_app_SDLActivity_nativeSendText(
     SDL_PushEvent(&ev);
 }
 
+// JNI's NewStringUTF aborts the whole app on bytes that are not valid
+// (modified) UTF-8: replace them with '?' (and log it, to find the cause).
+static std::string _jni_safe_utf8(const std::string &s)
+{
+    std::string out;
+    bool bad = false;
+    const size_t n = s.size();
+    for (size_t i = 0; i < n; )
+    {
+        const unsigned char c = s[i];
+        int len = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : 0;
+        if (c == 0)
+            len = 0;
+        bool ok = len > 0 && i + len <= n;
+        for (int k = 1; ok && k < len; k++)
+            ok = (static_cast<unsigned char>(s[i + k]) >> 6) == 0x2;
+        if (ok)
+        {
+            out.append(s, i, len);
+            i += len;
+        }
+        else
+        {
+            out += '?';
+            bad = true;
+            i++;
+        }
+    }
+    if (bad)
+        __android_log_print(ANDROID_LOG_WARN, "Crawl", "bad UTF-8 for JNI: %s", out.c_str());
+    return out;
+}
+
+static jstring _jni_str(JNIEnv *env, const std::string &s)
+{
+    return env->NewStringUTF(_jni_safe_utf8(s).c_str());
+}
+
 static jobjectArray _jni_string_array(JNIEnv *env,
                                       const std::vector<std::string> &strs)
 {
@@ -158,7 +197,7 @@ static jobjectArray _jni_string_array(JNIEnv *env,
     jobjectArray arr = env->NewObjectArray(strs.size(), strClass, nullptr);
     for (size_t i = 0; i < strs.size(); ++i)
     {
-        jstring js = env->NewStringUTF(strs[i].c_str());
+        jstring js = _jni_str(env, strs[i]);
         env->SetObjectArrayElement(arr, i, js);
         env->DeleteLocalRef(js);
     }
@@ -182,11 +221,11 @@ void jni_choice_popup_show(const std::string &title,
         "Ljava/lang/String;Ljava/lang/String;Z)V");
     if (mid)
     {
-        jstring jtitle = env->NewStringUTF(title.c_str());
+        jstring jtitle = _jni_str(env, title);
         jobjectArray jlabels = _jni_string_array(env, labels);
         jobjectArray jsends = _jni_string_array(env, sends);
-        jstring jcancel = env->NewStringUTF(cancel_label.c_str());
-        jstring jcancel_send = env->NewStringUTF(cancel_send.c_str());
+        jstring jcancel = _jni_str(env, cancel_label);
+        jstring jcancel_send = _jni_str(env, cancel_send);
         env->CallStaticVoidMethod(sdlClass, mid, jtitle, jlabels, jsends,
                                   jcancel, jcancel_send, (jboolean) docked);
         env->DeleteLocalRef(jtitle);
@@ -602,7 +641,7 @@ void jni_tile_info(const std::string &text)
                                            "(Ljava/lang/String;)V");
     if (mid)
     {
-        jstring js = env->NewStringUTF(text.c_str());
+        jstring js = _jni_str(env, text);
         env->CallStaticVoidMethod(cls, mid, js);
         env->DeleteLocalRef(js);
     }
@@ -798,7 +837,7 @@ void touch_push_stats()
                                            "(Ljava/lang/String;)V");
     if (mid)
     {
-        jstring js = env->NewStringUTF(s.c_str());
+        jstring js = _jni_str(env, s);
         env->CallStaticVoidMethod(cls, mid, js);
         env->DeleteLocalRef(js);
     }
@@ -844,7 +883,7 @@ void touch_text_prompt(const std::string &text)
                                            "(Ljava/lang/String;)V");
     if (mid)
     {
-        jstring js = env->NewStringUTF(text.c_str());
+        jstring js = _jni_str(env, text);
         env->CallStaticVoidMethod(cls, mid, js);
         env->DeleteLocalRef(js);
     }

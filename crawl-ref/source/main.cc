@@ -2956,6 +2956,7 @@ static void _touch_action_menu(const coord_def &gc)
         opts.push_back({"Rest until healed", TA_CMD, CMD_REST});
         opts.push_back({"Swap weapons", TA_CMD, CMD_WEAPON_SWAP});
         opts.push_back({"Shout / command allies", TA_CMD, CMD_SHOUT});
+        opts.push_back({"Add a waypoint here", TA_CMD, CMD_FIX_WAYPOINT});
         opts.push_back({"Examine", TA_EXAMINE, CMD_NO_CMD});
     }
     else

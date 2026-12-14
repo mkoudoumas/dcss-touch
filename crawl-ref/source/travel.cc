@@ -4408,7 +4408,28 @@ void TravelCache::delete_waypoint()
         list_waypoints();
         mprf(MSGCH_PROMPT, "Delete which waypoint? (* - delete all, Esc - exit) ");
 
+#ifdef __ANDROID__
+        // Touch UI (03-prompts P14): one button per waypoint + Delete all
+        vector<string> labels, sends;
+        for (int i = 0; i < 10 && i < TRAVEL_WAYPOINT_COUNT; ++i)
+        {
+            if (!is_valid_waypoint(i))
+                continue;
+            labels.push_back(make_stringf("Delete waypoint %d (%s)", i,
+                                          waypoints[i].id.describe().c_str()));
+            sends.push_back(string(1, char('0' + i)));
+        }
+        labels.push_back("Delete all waypoints");
+        sends.push_back("*");
+        int key;
+        {
+            touch_choice_popup popup("Delete which waypoint?", labels, sends,
+                                     "Done", "\x1b");
+            key = getchm();
+        }
+#else
         int key = getchm();
+#endif
         if (key >= '0' && key <= '9')
         {
             if (is_valid_waypoint(key - '0'))
@@ -4453,7 +4474,33 @@ void TravelCache::add_waypoint(int x, int y)
     mprf(MSGCH_PROMPT, "Assign waypoint to what number? (0-9%s) ",
          waypoints_exist? ", D - delete waypoint" : "");
 
+#ifdef __ANDROID__
+    // Touch UI (03-prompts P15): buttons 0-9 (showing the waypoint a
+    // number already holds) + Delete a waypoint + Cancel
+    int keyin;
+    {
+        vector<string> labels, sends;
+        for (int i = 0; i < 10 && i < TRAVEL_WAYPOINT_COUNT; ++i)
+        {
+            labels.push_back(is_valid_waypoint(i)
+                ? make_stringf("Waypoint %d (replaces the one on %s)", i,
+                               waypoints[i].id.describe().c_str())
+                : make_stringf("Waypoint %d", i));
+            sends.push_back(string(1, char('0' + i)));
+        }
+        if (waypoints_exist)
+        {
+            labels.push_back("Delete a waypoint\u2026");
+            sends.push_back("d");
+        }
+        touch_choice_popup popup("Save this spot as a waypoint (travel "
+                                 "back with Travel > Waypoints):",
+                                 labels, sends, "Cancel", "\x1b");
+        keyin = toalower(get_ch());
+    }
+#else
     int keyin = toalower(get_ch());
+#endif
 
     if (waypoints_exist && keyin == 'd')
     {

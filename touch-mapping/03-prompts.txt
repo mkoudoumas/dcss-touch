@@ -160,45 +160,56 @@ shared UI code. 27 found, all listed.
 
 --- MED: some characters / situations ----------------------------------------
 
-[fix] P6  adjust.cc:33  adjust()
+[done 2026-12-14] P6  (letter grid popup + category popup)
+          was: P6  adjust.cc:33  adjust()
           "Adjust (g)ear, (s)pells, (a)bilities, (p)otions, sc(r)olls or
           e(v)ocables?"
           WHEN: = command (reorder inventory / spell / ability letters).
           TOUCH: popup with 6 category buttons.
-[fix] P7  adjust.cc:139  _adjust_spell()  "Adjust to which letter?"
-[fix] P8  adjust.cc:204  _adjust_ability() "Adjust which ability?" /
+[done 2026-12-14] P7  (spell list (button says Adjust) + letter grid)
+          was: P7  adjust.cc:139  _adjust_spell()  "Adjust to which letter?"
+[done 2026-12-14] P8  (ability list + letter grid)
+          was: P8  adjust.cc:204  _adjust_ability() "Adjust which ability?" /
           "Adjust to which letter?"
           TOUCH (P7, P8): pick from the list, then a LETTER GRID popup
           (a-z, A-Z) for the new letter.
           Note: letters matter less on touch, but they decide the ORDER of
           spells/abilities in our menus, so players still want this.
 
-[fix] P9  god-prayer.cc:72  _prompt_ecu_worship()
+[done 2026-12-14] P9  (About <god> buttons + Convert + Cancel)
+          was: P9  god-prayer.cc:72  _prompt_ecu_worship()
           Ecumenical altar: letter = learn about a god, Enter = convert,
           Esc = cancel.
           TOUCH: one "About <god>" button per possible god + Convert + Cancel.
 
-[fix] P10 god-abil.cc:3530  gozag_purchase_blessing()  "Purchase which
+[done 2026-12-14] P10 (one button per blessing with price, no Cancel (uncancellable))
+          was: P10 god-abil.cc:3530  gozag_purchase_blessing()  "Purchase which
           blessing?" [a] [b] [c]...
-[fix] P11 god-abil.cc:3721  _gozag_choose_shop()  "Fund which merchant?"
+[done 2026-12-14] P11 (one button per merchant with price, no Cancel)
+          was: P11 god-abil.cc:3721  _gozag_choose_shop()  "Fund which merchant?"
           WHEN: Gozag Ym Sagoz god abilities.
           TOUCH (P10, P11): one button per option (shows gold cost) + Cancel.
 
 --- LOW: rare, or only with changed options ----------------------------------
 
-[fix] P12 god-abil.cc:6320  _hepliaklqana_choose_gender()
+[done 2026-12-14] P12 (3 buttons + Cancel)
+          was: P12 god-abil.cc:6320  _hepliaklqana_choose_gender()
           "Was X a) male, b) female, or c) neither?"
           WHEN: Hepliaklqana god, naming the ancestor.
           TOUCH: 3 buttons + Cancel.
-[fix] P13 dgn-overview.cc:1188  _prompt_annotate_branch()
+[done 2026-12-14] P13 (This level / above / below / branch buttons)
+          was: P13 dgn-overview.cc:1188  _prompt_annotate_branch()
           "Annotate which branch?" letters, . = current, ? help, ! list
           TOUCH: list of branch buttons (-> 05-map-screen.txt).
-[fix] P14 travel.cc:4391  delete_waypoint()  digits 0-9, * = delete all
-[fix] P15 travel.cc:4436  add_waypoint()  "Assign waypoint to what number?
+[done 2026-12-14] P14 (Delete waypoint N (place) / Delete all / Done)
+          was: P14 travel.cc:4391  delete_waypoint()  digits 0-9, * = delete all
+[done 2026-12-14] P15 (Waypoint 0-9 + Delete a waypoint (game only takes 0-9 here); "Add a waypoint here" on long press yourself)
+          was: P15 travel.cc:4436  add_waypoint()  "Assign waypoint to what number?
           (0-9, D - delete)"
           TOUCH (P14, P15): digit buttons 0-9 + Delete + Cancel
           (-> 05-map-screen.txt).
-[fix] P16 view.cc:1097  _config_layers_menu()
+[done 2026-12-14] P16 (docked bar of switches (map stays visible), burger "Map layers")
+          was: P16 view.cc:1097  _config_layers_menu()
           | command: toggle map layers (monsters, items, clouds, health
           bars...) with letters, a = all, any other key exits.
           TOUCH: toggle switches, one per layer + Done.

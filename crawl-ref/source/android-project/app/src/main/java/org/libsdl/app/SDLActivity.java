@@ -1223,11 +1223,12 @@ public class SDLActivity extends AppCompatActivity {
         String[] labels = {
             "Character overview", "Skills", "Abilities & mutations",
             "Religion", "Message history", "Dungeon overview",
-            "Known items", "Help", "Movement settings\u2026",
-            "Game menu (save, quit, options)"
+            "Known items", "Map layers (hide monsters, items\u2026)",
+            "Change letters of items / spells\u2026", "Help",
+            "Movement settings\u2026", "Game menu (save, quit, options)"
         };
         String[] sends = {
-            "%", "m", "A", "^", "\u0010", "\u000f", "\\", "?",
+            "%", "m", "A", "^", "\u0010", "\u000f", "\\", "|", "=", "?",
             DCSSPlayScreen.MOVE_MENU, "~"
         };
         mMenuPopup.showPopup("Menu", labels, sends, "Close", "\u0001", false);

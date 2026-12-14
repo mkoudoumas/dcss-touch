@@ -222,13 +222,14 @@ static bool _touch_on_fire_button(spell_type spell)
 // A spell's description with Cast / Fire button. Fire button changes at
 // once and the description stays open (the button shows the new state).
 // Returns true if Cast was pressed.
-static bool _touch_spell_actions(spell_type spell, bool can_cast)
+static bool _touch_spell_actions(spell_type spell, bool can_cast,
+                                 const string &action = "cast")
 {
     while (true)
     {
         string bar;
         if (can_cast)
-            bar += "[c] Cast  ";
+            bar += "[c] " + uppercase_first(action) + "  ";
         bar += _touch_on_fire_button(spell) ? "[q] On Fire button \u2713"
                                            : "[q] Put on Fire button";
         const int key = describe_spell_touch(spell, bar, can_cast ? "cq" : "q");
@@ -302,6 +303,7 @@ public:
 #ifdef __ANDROID__
     bool touch_memorise = false;
     bool touch_can_cast = false;
+    string touch_action = "cast";
     int touch_cast_choice = 0;
 #endif
 protected:
@@ -345,7 +347,8 @@ protected:
         if (items[i]->hotkeys.size())
         {
             const int letter = items[i]->hotkeys[0];
-            if (_touch_spell_actions(get_spell_by_letter(letter), touch_can_cast))
+            if (_touch_spell_actions(get_spell_by_letter(letter), touch_can_cast,
+                                     touch_action))
             {
                 touch_cast_choice = letter;
                 return false;
@@ -407,17 +410,19 @@ int list_spells(bool toggle_with_I, bool transient, bool viewing,
 #ifdef __ANDROID__
     // Touch UI: a tap always opens the description first (Cast is there)
     spell_menu.touch_can_cast = !viewing;
+    spell_menu.touch_action = action;
     spell_menu.menu_action = Menu::ACT_EXAMINE;
     spell_menu.set_title(new ToggleableMenuEntry(
         make_stringf("Your spells: tap one to %s  (Fail, MP)",
-                     viewing ? "read it" : "cast or read it"),
+                     viewing ? "read it" : (action + " or read it").c_str()),
         make_stringf("Your spells: tap one to %s  (Fail, MP)",
-                     viewing ? "read it" : "cast or read it"),
+                     viewing ? "read it" : (action + " or read it").c_str()),
         MEL_TITLE), true, true);
     spell_menu.set_more(formatted_string::parse_string(make_stringf(
         "<lightgreen>%d spell level%s left</lightgreen>",
         player_spell_levels(), player_spell_levels() == 1 ? "" : "s")));
-    spell_menu.touch_keys = "[&] Memorise spells";
+    if (action == "cast")
+        spell_menu.touch_keys = "[&] Memorise spells";
 #endif
 
     int initial_hover = 0;

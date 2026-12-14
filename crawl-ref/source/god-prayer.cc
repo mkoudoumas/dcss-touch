@@ -30,6 +30,10 @@
 #include "transform.h"
 #include "unwind.h"
 #include "xom.h"
+#ifdef __ANDROID__
+#include "output.h"
+#include "syscalls.h"
+#endif
 
 string god_prayer_reaction()
 {
@@ -69,7 +73,31 @@ static bool _prompt_ecu_worship(const vector<god_type> &gods)
          "or press enter to convert or escape to cancel.", god_names.c_str());
     while (true) {
         flush_prev_message();
+#ifdef __ANDROID__
+        // Touch UI (03-prompts P9): About <god> buttons + Convert + Cancel
+        // (shown again after each god description)
+        vector<string> labels, sends;
+        for (size_t i = 0; i < gods.size(); ++i)
+        {
+            labels.push_back("About " + god_name(gods[i]));
+            sends.push_back(string(1, char('a' + i)));
+        }
+        labels.push_back("Convert (to one of them)");
+        sends.push_back("Y");
+        int ch;
+        {
+            touch_choice_popup popup("This altar belongs to one of these "
+                                     "gods, you can't tell which:",
+                                     labels, sends, "Cancel", "\x1b");
+            while ((ch = getch_ck()) == CK_REDRAW)
+            {
+                redraw_screen();
+                update_screen();
+            }
+        }
+#else
         int ch = getch_ck();
+#endif
         switch (ch)
         {
         case CK_ENTER:

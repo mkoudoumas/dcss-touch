@@ -21,6 +21,28 @@
 #ifdef USE_TILE_WEB
     #include "tileweb.h"
 #endif
+#ifdef __ANDROID__
+#include "stringutil.h"
+#include "syscalls.h"
+
+// Touch UI (03-prompts P6-P8): a grid of letter buttons (a-z, A-Z) + Cancel.
+// Returns the letter, or ESCAPE.
+static int _touch_pick_letter(const string &title)
+{
+    vector<string> labels, sends;
+    for (int i = 0; i < 52; i++)
+    {
+        const string l(1, index_to_letter(i));
+        labels.push_back(l);
+        sends.push_back(l);
+    }
+    touch_choice_popup popup(title, labels, sends, "Cancel", "\x1b");
+    int key;
+    while ((key = get_ch()) == CK_REDRAW)
+        ;
+    return isaalpha(key) ? key : ESCAPE;
+}
+#endif
 
 static void _adjust_spell();
 static void _adjust_ability();
@@ -30,7 +52,18 @@ void adjust()
     mprf(MSGCH_PROMPT, "Adjust (g)ear, (s)pells, (a)bilities, "
                        "(p)otions, sc(r)olls or e(v)ocables? ");
 
+#ifdef __ANDROID__
+    int keyin;
+    {
+        touch_choice_popup popup("Change the letter of:",
+            { "Gear (weapons, armour, jewellery\u2026)", "Spells", "Abilities",
+              "Potions", "Scrolls", "Evocables" },
+            { "g", "s", "a", "p", "r", "v" }, "Cancel", "\x1b");
+        keyin = toalower(get_ch());
+    }
+#else
     const int keyin = toalower(get_ch());
+#endif
 
     if (keyin == 'g' || keyin == 'i')
         adjust_item(OSEL_GEAR);
@@ -82,11 +115,19 @@ void adjust_item(int selector, item_def* to_adjust)
         mprf_nocap("%s", to_adjust->name(DESC_INVENTORY_EQUIP).c_str());
     }
 
+#ifdef __ANDROID__
+    const int to_letter = _touch_pick_letter(make_stringf(
+        "New letter for %s (an item already there swaps with it):",
+        to_adjust->name(DESC_A).c_str()));
+    const int to_slot = isaalpha(to_letter) ? letter_to_index(to_letter)
+                                            : PROMPT_ABORT;
+#else
     const int to_slot = prompt_invent_item("Adjust to which letter? ",
                                            menu_type::invlist,
                                            selector, OPER_ANY,
                                            invprompt_flag::unthings_ok
                                             | invprompt_flag::manual_list);
+#endif
     if (to_slot == PROMPT_ABORT
         || to_adjust->link == to_slot)
     {
@@ -136,7 +177,12 @@ static void _adjust_spell()
     while (!isaalpha(keyin))
     {
         mprf(MSGCH_PROMPT, "Adjust to which letter? ");
+#ifdef __ANDROID__
+        keyin = _touch_pick_letter(make_stringf("New letter for %s (a spell "
+            "already there swaps with it):", spell_title(spell)));
+#else
         keyin = get_ch();
+#endif
         if (key_is_escape(keyin))
         {
             canned_msg(MSG_OK);
@@ -201,7 +247,13 @@ static void _adjust_ability()
 
     mprf(MSGCH_PROMPT, "Adjust to which letter?");
 
+#ifdef __ANDROID__
+    const int keyin = _touch_pick_letter(make_stringf("New letter for %s (an "
+        "ability already there swaps with it):",
+        ability_name(talents[selected].which).c_str()));
+#else
     const int keyin = get_ch();
+#endif
 
     if (!isaalpha(keyin))
     {

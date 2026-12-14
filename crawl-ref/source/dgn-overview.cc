@@ -1203,6 +1203,22 @@ static int _prompt_annotate_branch(level_id lid)
     mprf(MSGCH_PROMPT, "Annotate which branch? (. - %s, ? - help, ! - show branch list)",
         lid.describe(false, true).c_str());
 
+#ifdef __ANDROID__
+    // Touch UI (03-prompts P13): this level / above / below, then one
+    // button per branch you know (a branch then asks which level)
+    vector<string> labels = {
+        "This level (" + lid.describe(false, true) + ")",
+        "The level above", "The level below",
+    };
+    vector<string> sends = { ".", "<", ">" };
+    for (branch_type br : brs)
+    {
+        labels.push_back(uppercase_first(branches[br].longname) + "\u2026");
+        sends.push_back(string(1, branches[br].travel_shortcut));
+    }
+    touch_choice_popup popup("Add a note to which level?", labels, sends,
+                             "Cancel", "\x1b");
+#endif
     while (true)
     {
         int keyin = get_ch();

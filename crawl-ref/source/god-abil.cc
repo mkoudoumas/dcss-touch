@@ -117,6 +117,9 @@ static bool _player_sacrificed_arcana();
 
 // Load the sacrifice_def definition and the sac_data array.
 #include "sacrifice-data.h"
+#ifdef __ANDROID__
+#include "syscalls.h"
+#endif
 
 /**
 * What piety rank do you need to unlock your capstone?
@@ -3527,6 +3530,23 @@ bool gozag_purchase_blessing()
             mpr_nojoin(MSGCH_PLAIN, line);
         }
         mprf(MSGCH_PROMPT, "Purchase which blessing?");
+#ifdef __ANDROID__
+        // Touch UI (03-prompts P10): one button per blessing with its
+        // price; no Cancel (the game does not allow one here)
+        vector<string> labels, sends;
+        for (int i = 0; i < GOZAG_MAX_POTIONS; i++)
+        {
+            vector<string> pot_names;
+            for (const CrawlStoreValue& store : *pots[i])
+                pot_names.emplace_back(potion_type_name(store.get_int()));
+            labels.push_back(make_stringf("%d gold: %s", prices[i],
+                comma_separated_line(pot_names.begin(), pot_names.end()).c_str()));
+            sends.push_back(string(1, char('a' + i)));
+        }
+        touch_choice_popup popup(make_stringf("Purchase which blessing? "
+                                              "(you have %d gold)", you.gold),
+                                 labels, sends);
+#endif
         keyin = toalower(get_ch()) - 'a';
         if (keyin < 0 || keyin > GOZAG_MAX_POTIONS - 1)
             continue;
@@ -3718,7 +3738,30 @@ static int _gozag_choose_shop()
         mpr_nojoin(MSGCH_PLAIN, _describe_gozag_shop(i).c_str());
 
     mprf(MSGCH_PROMPT, "Fund which merchant?");
+#ifdef __ANDROID__
+    // Touch UI (03-prompts P11): one button per offer; no Cancel (the
+    // game does not allow one here)
+    vector<string> labels, sends;
+    for (int i = 0; i < GOZAG_MAX_SHOPS; i++)
+    {
+        const string name = apostrophise(you.props[make_stringf(
+            GOZAG_SHOPKEEPER_NAME_KEY, i)].get_string());
+        labels.push_back(make_stringf("%d gold: %s %s %s",
+            _gozag_shop_price(i), name.c_str(),
+            shop_type_name(_gozag_shop_type(i)).c_str(),
+            you.props[make_stringf(GOZAG_SHOP_SUFFIX_KEY, i)].get_string().c_str()));
+        sends.push_back(string(1, char('a' + i)));
+    }
+    int shop_index;
+    {
+        touch_choice_popup popup(make_stringf("Fund which merchant? "
+                                              "(you have %d gold)", you.gold),
+                                 labels, sends);
+        shop_index = toalower(get_ch()) - 'a';
+    }
+#else
     const int shop_index = toalower(get_ch()) - 'a';
+#endif
     if (shop_index < 0 || shop_index > GOZAG_MAX_SHOPS - 1)
         return _gozag_choose_shop(); // tail recurse
 
@@ -6317,7 +6360,21 @@ static void _hepliaklqana_choose_gender()
          hepliaklqana_ally_name().c_str(),
          desc->c_str());
 
+#ifdef __ANDROID__
+    // Touch UI (03-prompts P12): three buttons + Cancel
+    int keyin;
+    {
+        touch_choice_popup popup(make_stringf("Was %s male, female, or "
+                                              "neither? (Currently %s.)",
+                                              hepliaklqana_ally_name().c_str(),
+                                              desc->c_str()),
+                                 { "Male", "Female", "Neither" },
+                                 { "a", "b", "c" }, "Cancel", "\x1b");
+        keyin = toalower(get_ch());
+    }
+#else
     int keyin = toalower(get_ch());
+#endif
     if (!isaalpha(keyin))
     {
         canned_msg(MSG_OK);

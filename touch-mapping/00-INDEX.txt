@@ -92,6 +92,13 @@ RESUME HERE (last session ended 2026-12-13)
   (what the map shows) - use cell.item() if it happens again.
   Not done: the remembered species is highlighted but may be scrolled
   out of view.
+  ALL TYPED-KEY QUESTIONS DONE 2026-12-14 (03-prompts P4-P16): nothing in
+  normal play needs a keyboard any more. Checked on the emulator: map
+  layers, Add note branch list, change letters + letter grid, waypoints
+  add/delete. Not reachable there: ecumenical altar, Gozag, Hepliaklqana.
+  Burger menu got "Map layers" (|) and "Change letters" (=).
+  JNI text is now made safe (syscalls.cc _jni_safe_utf8): bad UTF-8
+  aborted the whole app (found via 100 waypoint keys).
   SPELLS BATCH BUILT 2026-12-14 (see 01-design-decisions SPELLS AND
   FAVOURITE SPELLS): checked on the emulator with Ciroivath: list,
   description buttons, favourite toggle, Cast -> aiming with CAST,
