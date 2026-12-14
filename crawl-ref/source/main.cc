@@ -207,6 +207,7 @@ static void _prep_input();
 static command_type _get_next_cmd();
 #ifdef __ANDROID__
 static void _touch_pickup_on_arrival();
+static void _touch_here_refresh();
 static void _touch_apply_autofight_stop();
 #endif
 static keycode_type _get_next_keycode();
@@ -1279,6 +1280,7 @@ static void _input()
 
 #ifdef __ANDROID__
         _touch_pickup_on_arrival();
+        _touch_here_refresh(); // items / stairs / altar... under you
 #endif
         crawl_state.waiting_for_command = true;
         c_input_reset(true);
@@ -2853,6 +2855,52 @@ static string _touch_tile_info(const coord_def &gc)
     return text;
 }
 
+// "Here" strip: with nothing selected, the info strip tells what is on
+// YOUR tile when it is worth knowing (items, stairs, altar, shop, portal);
+// tapping it opens your tile's menu (pick up, examine, stairs...). Text
+// starting with \x01 = a Here strip ("tap for options" on the Java side).
+static bool _touch_here_shown = false;
+static string _touch_here_sent;
+
+static bool _touch_here_worth(const coord_def &gc)
+{
+    if (you.visible_igrd(gc) != NON_ITEM)
+        return true;
+    const dungeon_feature_type f = env.grid(gc);
+    return feat_is_stair(f) || feat_is_portal(f) || feat_is_altar(f)
+           || f == DNGN_ENTER_SHOP;
+}
+
+/** Show / hide / update the Here strip (only while nothing is selected). */
+static void _touch_here_refresh()
+{
+    if (!_touch_selected.origin())
+        return;
+    string text;
+    if (_touch_here_worth(you.pos()))
+    {
+        text = _touch_tile_info(you.pos());
+        if (text.rfind("You, ", 0) == 0)
+            text = text.substr(5);
+        text = "\x01Here: " + text;
+    }
+    _touch_here_shown = !text.empty();
+    // sent again each turn while shown: any bottom bar button hides the
+    // strip on the Java side
+    if (text.empty() && _touch_here_sent.empty())
+        return;
+    _touch_here_sent = text;
+    jni_tile_info(text);
+}
+
+/** The strip now shows a selected tile (not the Here text). */
+static void _touch_strip_tile(const string &text)
+{
+    _touch_here_shown = false;
+    _touch_here_sent = "\x02"; // shown text is not a Here strip
+    jni_tile_info(text);
+}
+
 static void _touch_select(const coord_def &gc)
 {
     if (gc == _touch_selected)
@@ -2860,13 +2908,14 @@ static void _touch_select(const coord_def &gc)
         // tap the selected tile again: unselect it
         _touch_selected = coord_def();
         tiles.place_cursor(CURSOR_MOUSE, NO_CURSOR);
-        jni_tile_info("");
+        _touch_strip_tile("");
+        _touch_here_refresh();
     }
     else
     {
         _touch_selected = gc;
         tiles.place_cursor(CURSOR_MOUSE, gc);
-        jni_tile_info(_touch_tile_info(gc));
+        _touch_strip_tile(_touch_tile_info(gc));
     }
     tiles.redraw();
 }
@@ -2877,7 +2926,8 @@ static void _touch_unselect()
         return;
     _touch_selected = coord_def();
     tiles.place_cursor(CURSOR_MOUSE, NO_CURSOR);
-    jni_tile_info("");
+    _touch_strip_tile("");
+    _touch_here_refresh();
 }
 
 enum touch_action_type { TA_CMD, TA_TRAVEL, TA_EXAMINE, TA_OPEN, TA_CLOSE,
@@ -3307,6 +3357,12 @@ static void _touch_map()
     }
     if (kind == 2)
     {
+        if (_touch_selected.origin() && _touch_here_shown)
+        {
+            // the Here strip: your tile's menu (pick up, stairs...)
+            _touch_action_menu(you.pos());
+            return;
+        }
         if (!_touch_selected.origin())
         {
             const coord_def gc = _touch_selected;

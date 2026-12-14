@@ -480,3 +480,14 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   over (odd count) was squeezed to 1 px.
   Application.mk: APP_OPTIM := release, so the APK we install (a debug
   build, NDK_DEBUG=1) runs the game compiled with -O2, not -O0.
+
+27. HERE STRIP (2026-12-14, user QoL request)
+  With no tile selected, the info strip under the bars shows what is on
+  YOUR tile when it matters: "Here: 4 poisoned darts" / "Here: a stone
+  staircase leading down" (items, stairs, portals, altars, shops; plain
+  floor shows nothing). "tap for options" = your tile's menu (Pick up,
+  Leave / stairs, Examine...), the same as holding your tile. Gone once
+  you step off or pick everything up; a selected tile replaces it, and
+  it comes back when that tile is unselected. main.cc _touch_here_refresh
+  runs each turn; "\x01" before the text tells the Java side it is a
+  Here strip. Tested on the emulator with a throwaway character.

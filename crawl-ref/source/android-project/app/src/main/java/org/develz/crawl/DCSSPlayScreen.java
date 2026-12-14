@@ -1044,9 +1044,17 @@ public class DCSSPlayScreen extends FrameLayout {
             updateLookHint();
             return;
         }
+        // "\u0001Here: ..." = what is on your own tile (main.cc Here strip):
+        // a tap opens your tile's menu
+        boolean here = text.charAt(0) == '\u0001';
+        if (here)
+            text = text.substring(1);
         SpannableStringBuilder sb = new SpannableStringBuilder(text);
+        if (here)
+            sb.setSpan(new ForegroundColorSpan(DCSSTheme.TITLE), 0,
+                       Math.min(5, sb.length()), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         int start = sb.length();
-        sb.append("   \u24D8 tap for details");
+        sb.append(here ? "   \u24D8 tap for options" : "   \u24D8 tap for details");
         sb.setSpan(new ForegroundColorSpan(Color.parseColor("#9a9a9a")), start,
                    sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         infoStrip.setText(sb);
