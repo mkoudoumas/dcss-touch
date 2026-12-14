@@ -27,8 +27,24 @@ RESUME HERE (last session ended 2026-12-13)
   as a TOP reserve so popups sit below it; prompt text wraps.
   Still open from 06-menus N7: Dungeon overview hints. The user installs
   phone builds themselves (Android Studio Run).
-  NEXT (user, 2026-12-14): a mage character on the emulator to work on
-  SPELLS.
+  START SCREENS (user, 2026-12-14, built + tested on the emulator, phone
+  cover screen NOT yet checked): every start-screen button with a
+  description: TAP ONCE = LOOK (highlight + description), tap again or
+  Choose = take it (outer-menu.cc); a dragging finger no longer moves the
+  highlight, no hover outline; rows are finger-sized (Menu size); species
+  / background / weapon / map lists go to ONE COLUMN when the columns do
+  not fit the screen width (OuterMenu::touch_stack_columns); bottom bar:
+  start menu Up / Down / Choose / Last game WITHOUT Close (bar mode 5,
+  Esc there quits), species + background Close / Choose / Random /
+  Suggested / Aptitudes / Help, weapon the same, map Choose / Random /
+  Aptitudes / Help, random combo Yes / Another. Saved games get an equal
+  share of the start menu. Bug fixed on the way: "\x02down" in C++ is
+  "\x02d" + "own" (hex escape) - split such literals.
+  Not done: the start-screen popups are only as wide as their text (rows
+  could stretch to the screen width); the remembered species is
+  highlighted but may be scrolled out of view.
+  NEXT (user, 2026-12-14): SPELLS with the mage (Ciroivath, Deep Elf
+  Hedge Wizard, saved on the emulator).
   CRASH SEEN ONCE (phone, 2026-12-14 09:29, user: "if it happens again
   I will tell you" - do nothing until then): ASSERT in macro.cc
   init_keybindings (command names registered twice) = the game started a

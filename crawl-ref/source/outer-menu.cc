@@ -12,10 +12,30 @@
 #include "tilepick.h"
 #include "tileweb.h"
 #include "unwind.h"
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+#include "syscalls.h"
+#include "tilesdl.h"
+#endif
 
 using namespace ui;
 
 bool OuterMenu::focus_button_on_mouseenter = false;
+
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+// Touch UI (start screens): the button that got the last "look" tap. A tap
+// on a button with a description first only shows it (focus); a second tap
+// on the same button chooses it. Only compared, never used as a pointer.
+static const MenuButton *_touch_looked = nullptr;
+
+// Finger-sized rows: 56 dp times the "Menu size" setting, in logical px.
+static int _touch_min_row_height()
+{
+    static int cached = -1;
+    if (cached < 0)
+        cached = max(0, display_density.device_to_logical(jni_menu_row_px()));
+    return cached;
+}
+#endif
 
 MenuButton::MenuButton()
 {
@@ -44,12 +64,35 @@ void MenuButton::_render()
 
 SizeReq MenuButton::_get_preferred_size(Direction dim, int prosp_width)
 {
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    SizeReq sr = m_child->get_preferred_size(dim, prosp_width);
+    if (dim == VERT && !touch_compact)
+    {
+        sr.min = max(sr.min, _touch_min_row_height());
+        sr.nat = max(sr.nat, _touch_min_row_height());
+    }
+    return sr;
+#else
     return m_child->get_preferred_size(dim, prosp_width);
+#endif
 }
 
 void MenuButton::_allocate_region()
 {
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    {   // a tall touch row: the contents in the middle of it
+        ui::Region r = m_region;
+        const int h = m_child->get_preferred_size(VERT, r.width).nat;
+        if (h < r.height)
+        {
+            r.y += (r.height - h) / 2;
+            r.height = h;
+        }
+        m_child->allocate_region(r);
+    }
+#else
     m_child->allocate_region(m_region);
+#endif
 #ifdef USE_TILE_LOCAL
     m_buf.clear();
     m_line_buf.clear();
@@ -111,8 +154,10 @@ bool MenuButton::on_event(const Event& event)
 
     bool old_focused = focused, old_active = active, old_hovered = hovered;
 
+#ifndef __ANDROID__ // a finger does not hover: no outline where it passed
     if (event.type() == Event::Type::MouseEnter)
         hovered = true;
+#endif
     if (event.type() == Event::Type::MouseLeave)
         hovered = false;
     if (event.type() == Event::Type::FocusIn)
@@ -147,6 +192,18 @@ bool MenuButton::on_event(const Event& event)
         _queue_allocation();
 
     const bool left_mouse_button = old_active && !active;
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    // tap once to look (show the description), tap again to choose
+    if (left_mouse_button && !description.empty() && _touch_looked != this)
+    {
+        _touch_looked = this;
+        ui::set_focused_widget(this);
+        _queue_allocation();
+        return true;
+    }
+    if (left_mouse_button)
+        _touch_looked = nullptr;
+#endif
     if (left_mouse_button)
         return activate();
     else if (event.type() == Event::Type::KeyDown)
@@ -269,8 +326,48 @@ bool OuterMenu::on_event(const Event& event)
     return Widget::on_event(event);
 }
 
+#ifdef __ANDROID__
+void OuterMenu::touch_stack_columns()
+{
+    ASSERT(m_labels.empty());
+    if (m_width <= 1)
+        return;
+    m_touch_col_h = m_height;
+    m_height = m_width * m_height;
+    m_width = 1;
+    m_buttons.assign(m_height, nullptr);
+    m_description_indexes.assign(m_height, -1);
+}
+
+int OuterMenu::touch_row_height()
+{
+#ifdef USE_TILE_LOCAL
+    return _touch_min_row_height();
+#else
+    return 1;
+#endif
+}
+
+bool OuterMenu::touch_columns_fit(int cols, int chars)
+{
+#ifdef USE_TILE_LOCAL
+    const int cw = tiles.get_crt_font()->char_width();
+    // per column: icon (32 + margins), text, button margins; then the
+    // popup's padding on both sides
+    const int need = cols * (32 + 6 + 12 + chars * cw) + 2 * 23 + 20;
+    return need <= tiles.touch_window_width();
+#else
+    UNUSED(cols, chars);
+    return true;
+#endif
+}
+#endif
+
 void OuterMenu::add_label(shared_ptr<Text> label, int x, int y)
 {
+#ifdef __ANDROID__
+    touch_pos(x, y);
+#endif
     ASSERT(x >= 0 && x < m_width);
     ASSERT(y >= 0 && y < m_height);
     ASSERT(m_buttons[y*m_width + x] == nullptr);
@@ -280,6 +377,9 @@ void OuterMenu::add_label(shared_ptr<Text> label, int x, int y)
 
 void OuterMenu::add_button(shared_ptr<MenuButton> btn, int x, int y)
 {
+#ifdef __ANDROID__
+    touch_pos(x, y);
+#endif
     ASSERT(x >= 0 && x < m_width);
     ASSERT(y >= 0 && y < m_height);
 
@@ -298,10 +398,14 @@ void OuterMenu::add_button(shared_ptr<MenuButton> btn, int x, int y)
             ui::set_focused_widget(btn.get());
         return false;
     });
+#ifndef __ANDROID__
+    // (touch: a finger dragging the list must not move the highlight; only
+    // a tap picks what is highlighted)
     btn->on_mousemove_event([btn](const MouseEvent&) {
         ui::set_focused_widget(btn.get());
         return false;
     });
+#endif
 
     if (descriptions)
     {
@@ -425,6 +529,9 @@ bool OuterMenu::scroller_event_hook(const Event& ev)
 
 MenuButton* OuterMenu::get_button(int x, int y)
 {
+#ifdef __ANDROID__
+    touch_pos(x, y);
+#endif
     ASSERT(x >= 0 && x < m_width);
     ASSERT(y >= 0 && y < m_height);
     return m_buttons[y*m_width + x];

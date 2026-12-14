@@ -671,6 +671,13 @@ public:
 
             grid->row_flex_grow(1) = 1000;
             grid->row_flex_grow(2) = 1;
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+            // Touch UI: the saved games (how a game is continued) get an
+            // equal share and at least two finger-sized rows
+            grid->row_flex_grow(1) = 1;
+            save_games_menu->min_size().height =
+                OuterMenu::touch_row_height() * min(num_saves + 1, 2);
+#endif
         }
 
         m_root->on_activate_event([this](const ActivateEvent& event) {
@@ -1001,6 +1008,12 @@ static void _show_startup_menu(newgame_def& ng_choice,
 
     auto startup_ui = make_shared<UIStartupMenu>(ng_choice, defaults);
     auto popup = make_shared<ui::Popup>(startup_ui);
+#ifdef __ANDROID__
+    // Touch UI: big buttons under the start menu; no Close (Esc quits)
+    touch_no_close_button touch_no_close;
+    touch_screen_keys touch_keys("[<w>Up</w>] Up  [<w>Down</w>] Down  "
+                                 "[<w>Enter</w>] Choose  [<w>Tab</w>] Last game");
+#endif
 
     ui::run_layout(std::move(popup), startup_ui->done);
 

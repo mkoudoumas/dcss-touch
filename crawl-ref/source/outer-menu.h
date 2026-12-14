@@ -31,6 +31,10 @@ public:
     colour_t fg_highlight = BLACK;
 #endif
     string description;
+#ifdef __ANDROID__
+    // Touch UI: keep the row as short as its text (no finger-sized row)
+    bool touch_compact = false;
+#endif
 
     bool activate();
 
@@ -75,6 +79,15 @@ public:
         return m_root;
     }
 
+#ifdef __ANDROID__
+    // Touch UI: put the columns under each other (call before adding
+    // anything), for a screen too narrow for them side by side.
+    void touch_stack_columns();
+    // Do `cols` columns of `chars` characters (plus an icon) fit the screen?
+    static bool touch_columns_fit(int cols, int chars);
+    // Height of a finger-sized row (logical px).
+    static int touch_row_height();
+#endif
     void add_button(shared_ptr<MenuButton> btn, int x, int y);
     void add_label(shared_ptr<ui::Text> label, int x, int y);
     MenuButton* get_button(int x, int y);
@@ -102,6 +115,17 @@ protected:
     vector<int> m_description_indexes;
     int m_width;
     int m_height;
+#ifdef __ANDROID__
+    int m_touch_col_h = 0; // > 0: columns stacked, this was their height
+    void touch_pos(int &x, int &y) const
+    {
+        if (m_touch_col_h)
+        {
+            y = x * m_touch_col_h + y;
+            x = 0;
+        }
+    }
+#endif
     MenuButton* m_initial_focus {nullptr};
 
     bool have_allocated {false};

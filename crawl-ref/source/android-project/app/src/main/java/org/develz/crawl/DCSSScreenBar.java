@@ -43,6 +43,17 @@ public class DCSSScreenBar extends LinearLayout {
         rebuild();
     }
 
+    private boolean closeShown = true;
+
+    /** Hide Close on a screen where Esc must not be sent (the start menu).
+     *  UI thread. */
+    public void setCloseShown(boolean shown) {
+        if (shown == closeShown)
+            return;
+        closeShown = shown;
+        rebuild();
+    }
+
     /** New buttons for the screen on top (empty = only Close). UI thread. */
     public void setKeys(String[] labels, String[] sends) {
         this.labels = labels == null ? new String[0] : labels;
@@ -54,8 +65,9 @@ public class DCSSScreenBar extends LinearLayout {
         removeAllViews();
         int n = Math.min(labels.length, sends.length);
         LinearLayout row = null;
-        for (int i = -1; i < n; i++) {
-            if ((i + 1) % PER_ROW == 0) {
+        int placed = 0;
+        for (int i = closeShown ? -1 : 0; i < n; i++, placed++) {
+            if (placed % PER_ROW == 0) {
                 row = new LinearLayout(getContext());
                 row.setOrientation(HORIZONTAL);
                 row.setBaselineAligned(false);

@@ -1070,6 +1070,8 @@ public class SDLActivity extends AppCompatActivity {
                      : text.equals("\u0002left") ? KeyEvent.KEYCODE_DPAD_LEFT
                      : text.equals("\u0002right") ? KeyEvent.KEYCODE_DPAD_RIGHT
                      : text.equals("\u0002home") ? KeyEvent.KEYCODE_MOVE_HOME
+                     : text.equals("\u0002up") ? KeyEvent.KEYCODE_DPAD_UP
+                     : text.equals("\u0002down") ? KeyEvent.KEYCODE_DPAD_DOWN
                      : 0;
             if (code != 0) {
                 SDLActivity.onNativeKeyDown(code);
@@ -1157,8 +1159,10 @@ public class SDLActivity extends AppCompatActivity {
                 mPlayScreen.setBarMode(mode == 3, mode == 4);
                 mPlayScreen.setActive(mode == 1 || mode == 3 || mode == 4);
             }
-            if (mCloseBar != null)
-                mCloseBar.setVisibility(mode == 2 ? View.VISIBLE : View.GONE);
+            if (mCloseBar != null) {
+                mCloseBar.setCloseShown(mode != 5);
+                mCloseBar.setVisibility(mode == 2 || mode == 5 ? View.VISIBLE : View.GONE);
+            }
             if (mode != 1 && mode != 3 && mode != 4
                     && mMenuPopup != null && mMenuPopup.isOpen())
                 mMenuPopup.hidePopup();

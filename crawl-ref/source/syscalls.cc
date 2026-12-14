@@ -294,6 +294,10 @@ static std::string _touch_key_send(const std::string &k)
         return "\x02right";
     if (l == "home")
         return "\x02home";
+    if (l == "up")
+        return "\x02up";
+    if (l == "down")
+        return "\x02" "down"; // (not "\x02down": \x02d would be one char)
     if (l == "enter" || l == "ret" || l == "return")
         return "\r";
     if ((l.rfind("ctrl-", 0) == 0 && l.size() == 6)
@@ -632,6 +636,20 @@ void touch_report_layout(int map_top, int map_bottom, int msg_top,
 // creation...), 1 = the play screen, 2 = a game menu / popup is open in a
 // game or at its end: Android shows a Close bar (sends Esc), so no screen
 // depends on the back gesture.
+static int _touch_no_close = 0;
+
+touch_no_close_button::touch_no_close_button()
+{
+    _touch_no_close++;
+    touch_update_play_screen();
+}
+
+touch_no_close_button::~touch_no_close_button()
+{
+    _touch_no_close--;
+    touch_update_play_screen();
+}
+
 void touch_update_play_screen()
 {
     static int shown = -1;
@@ -639,6 +657,10 @@ void touch_update_play_screen()
     int mode = 0;
     if (in_game && ui::has_layout())
         mode = touch_aim_on_top() ? 3 : touch_levelmap_on_top() ? 4 : 2;
+    // the start screens (start menu, species, background...): the screen
+    // bar too, without Close on the start menu itself (5)
+    else if (!in_game && ui::has_layout())
+        mode = _touch_no_close > 0 ? 5 : 2;
     else if (crawl_state.need_save && !crawl_state.updating_scores
              && !crawl_state.saving_game && !tiles.get_map_display())
     {

@@ -32,6 +32,9 @@
 #include "species-groups.h"
 #include "state.h"
 #include "stringutil.h"
+#ifdef __ANDROID__
+#include "syscalls.h"
+#endif
 #include "tilepick.h"
 #ifdef USE_TILE
 #include "tilereg-crt.h"
@@ -396,6 +399,9 @@ static bool _reroll_random(newgame_def& ng)
     tiles.push_ui_layout("newgame-random-combo", 0);
     popup->on_layout_pop([](){ tiles.pop_ui_layout(); });
 #endif
+#ifdef __ANDROID__
+    touch_screen_keys touch_keys("[<w>Y</w>] Yes, play it  [<w>n</w>] Another one");
+#endif
     ui::run_layout(std::move(popup), done);
 
     // XX mouse interface in local tiles for `y` -- right now right click does
@@ -543,6 +549,9 @@ static void _add_menu_sub_item(shared_ptr<OuterMenu>& menu, int x, int y, const 
     btn->description = description;
     btn->hotkey = letter;
     btn->highlight_colour = STARTUP_HIGHLIGHT_CONTROL;
+#ifdef __ANDROID__
+    btn->touch_compact = true; // the bottom bar has big buttons for these
+#endif
     menu->add_button(std::move(btn), x, y);
 }
 
@@ -1164,6 +1173,11 @@ public:
         descriptions = make_shared<Switcher>();
 
         m_main_items = make_shared<OuterMenu>(true, 3, 20);
+#ifdef __ANDROID__
+        // Touch UI: one list when three columns do not fit the screen
+        if (!OuterMenu::touch_columns_fit(3, 20))
+            m_main_items->touch_stack_columns();
+#endif
         m_main_items->menu_id = m_choice_type == C_JOB ?
             "background-main" : "species-main";
         m_main_items->set_margin_for_crt(1, 0);
@@ -1188,6 +1202,10 @@ public:
             _construct_species_menu(m_ng, m_defaults, this);
 
         m_sub_items = make_shared<OuterMenu>(false, 2, 4);
+#ifdef __ANDROID__
+        if (!OuterMenu::touch_columns_fit(2, 30))
+            m_sub_items->touch_stack_columns();
+#endif
         m_sub_items->menu_id = m_choice_type == C_JOB ?
             "background-sub" : "species-sub";
         m_sub_items->descriptions = descriptions;
@@ -1635,6 +1653,11 @@ static void _prompt_choice(int choice_type, newgame_def& ng, newgame_def& ng_cho
     popup->on_layout_pop([](){ tiles.pop_ui_layout(); });
 #endif
 
+#ifdef __ANDROID__
+    // Touch UI: tap = look at an entry, tap again or Choose = take it
+    touch_screen_keys touch_keys("[<w>Enter</w>] Choose  [<w>*</w>] Random  "
+        "[<w>+</w>] Suggested  [<w>%</w>] Aptitudes  [<w>?</w>] Help");
+#endif
     ui::run_layout(std::move(popup), newgame_ui->done);
 
     if (newgame_ui->end_game)
@@ -1825,6 +1848,10 @@ static bool _prompt_weapon(const newgame_def& ng, newgame_def& ng_choice,
     vbox->add_child(main_items);
 
     auto sub_items = make_shared<OuterMenu>(false, 2, 3);
+#ifdef __ANDROID__
+    if (!OuterMenu::touch_columns_fit(2, 30))
+        sub_items->touch_stack_columns();
+#endif
     sub_items->menu_id = "weapon-sub";
     vbox->add_child(sub_items);
 
@@ -1905,6 +1932,10 @@ static bool _prompt_weapon(const newgame_def& ng, newgame_def& ng_choice,
     tiles.send_doll(doll, false, false);
     tiles.push_ui_layout("newgame-choice", 1);
     popup->on_layout_pop([](){ tiles.pop_ui_layout(); });
+#endif
+#ifdef __ANDROID__
+    touch_screen_keys touch_keys("[<w>Enter</w>] Choose  [<w>*</w>] Random  "
+        "[<w>+</w>] Suggested  [<w>%</w>] Aptitudes  [<w>?</w>] Help");
 #endif
     ui::run_layout(std::move(popup), done);
 
@@ -2200,6 +2231,10 @@ static void _prompt_gamemode_map(newgame_def& ng, newgame_def& ng_choice,
     vbox->add_child(main_items);
 
     auto sub_items = make_shared<OuterMenu>(false, 2, 2);
+#ifdef __ANDROID__
+    if (!OuterMenu::touch_columns_fit(2, 30))
+        sub_items->touch_stack_columns();
+#endif
     sub_items->menu_id = "map-sub";
     vbox->add_child(sub_items);
 
@@ -2270,6 +2305,10 @@ static void _prompt_gamemode_map(newgame_def& ng, newgame_def& ng_choice,
     sub_items->serialize("sub-items");
     tiles.push_ui_layout("newgame-choice", 1);
     popup->on_layout_pop([](){ tiles.pop_ui_layout(); });
+#endif
+#ifdef __ANDROID__
+    touch_screen_keys touch_keys("[<w>Enter</w>] Choose  [<w>*</w>] Random  "
+        "[<w>%</w>] Aptitudes  [<w>?</w>] Help");
 #endif
     ui::run_layout(std::move(popup), done);
 

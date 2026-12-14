@@ -146,6 +146,15 @@ void jni_tile_info(const std::string &text);
 void touch_report_layout(int map_top, int map_bottom, int msg_top,
                          int msg_bottom);
 void touch_update_play_screen();
+// While one lives, the screen bar has no Close button (the start menu,
+// where Esc would quit the game).
+struct touch_no_close_button
+{
+    touch_no_close_button();
+    ~touch_no_close_button();
+    touch_no_close_button(const touch_no_close_button&) = delete;
+    touch_no_close_button &operator=(const touch_no_close_button&) = delete;
+};
 void touch_push_stats();
 
 // Touch UI saving (01-design-decisions section 7, must-do 1h).
