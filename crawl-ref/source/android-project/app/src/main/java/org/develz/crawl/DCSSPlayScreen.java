@@ -83,7 +83,7 @@ public class DCSSPlayScreen extends FrameLayout {
     public static final int BOTTOM_BAR_DP = 64;
 
     private static final int SWIPE_MIN_DP = 28;
-    private static final int COLOR_BAR = Color.parseColor("#141414");
+    private static final int COLOR_BAR = DCSSTheme.BAR;
     private static final int COLOR_BUTTON = Color.parseColor("#242424");
 
     // DCSS colour numbers 0-15 (BLACK ... WHITE) for status effects
@@ -181,7 +181,7 @@ public class DCSSPlayScreen extends FrameLayout {
             padSize = 0;
         setWillNotDraw(false);
         setVisibility(View.GONE);
-        arrowPaint.setColor(Color.argb(200, 255, 255, 255));
+        arrowPaint.setColor(Color.argb(210, 238, 226, 198)); // DCSSTheme.TEXT
         arrowPaint.setStrokeWidth(dp(6));
         arrowPaint.setStrokeCap(Paint.Cap.ROUND);
         arrowPaint.setStyle(Paint.Style.STROKE);
@@ -189,7 +189,7 @@ public class DCSSPlayScreen extends FrameLayout {
         // ---- top bar ----
         topBar = new LinearLayout(context);
         topBar.setOrientation(LinearLayout.VERTICAL);
-        topBar.setBackgroundColor(COLOR_BAR);
+        topBar.setBackground(DCSSTheme.bar(context, false));
         topBar.setPadding(dp(6), dp(4), dp(6), dp(4));
         topBar.setClickable(true);
         topBar.setOnClickListener(v -> {
@@ -242,7 +242,7 @@ public class DCSSPlayScreen extends FrameLayout {
 
         statusLine = new TextView(context);
         statusLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        statusLine.setTypeface(Typeface.DEFAULT_BOLD);
+        DCSSTheme.font(statusLine, true);
         statusLine.setSingleLine(true);
         statusLine.setEllipsize(TextUtils.TruncateAt.END);
         topBar.addView(statusLine);
@@ -253,7 +253,7 @@ public class DCSSPlayScreen extends FrameLayout {
         // ---- info strip: what is on the selected tile (tap = examine) ----
         infoStrip = new TextView(context);
         infoStrip.setTextColor(Color.WHITE);
-        infoStrip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        infoStrip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15); DCSSTheme.font(infoStrip, true);
         infoStrip.setMaxLines(3);
         infoStrip.setEllipsize(TextUtils.TruncateAt.END);
         infoStrip.setPadding(dp(12), dp(8), dp(12), dp(8));
@@ -273,7 +273,7 @@ public class DCSSPlayScreen extends FrameLayout {
         lookHint.setText("LOOK: drag to move the map, pinch to zoom");
         lookHint.setTextColor(Color.BLACK);
         lookHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        lookHint.setTypeface(Typeface.DEFAULT_BOLD);
+        DCSSTheme.font(lookHint, true);
         lookHint.setPadding(dp(10), dp(4), dp(10), dp(4));
         lookHint.setBackground(rounded(Color.parseColor("#e8c040")));
         lookHint.setVisibility(View.GONE);
@@ -304,7 +304,7 @@ public class DCSSPlayScreen extends FrameLayout {
         // ---- bottom bar ----
         bottomBar = new LinearLayout(context);
         bottomBar.setOrientation(LinearLayout.HORIZONTAL);
-        bottomBar.setBackgroundColor(COLOR_BAR);
+        bottomBar.setBackground(DCSSTheme.bar(context, true));
         bottomBar.setPadding(dp(2), dp(3), dp(2), dp(3));
         bottomBar.setClickable(true);
         // Long presses (01-design-decisions section 22): Items = use an
@@ -330,7 +330,7 @@ public class DCSSPlayScreen extends FrameLayout {
             // turns); 0 N s = the game's "repeat command N times" with
             // wait. Both stop by themselves when a monster comes into view.
             host.showChoices("Rest or wait", new String[] {
-                "Rest until healed", "Wait 10 turns", "Wait 50 turns",
+                "*Rest until healed", "Wait 10 turns", "Wait 50 turns",
             }, new String[] { "5", "010s", "050s" });
             return true;
         });
@@ -360,7 +360,7 @@ public class DCSSPlayScreen extends FrameLayout {
         // ---- aiming bar (replaces the bottom bar while aiming) ----
         aimBar = new LinearLayout(context);
         aimBar.setOrientation(LinearLayout.HORIZONTAL);
-        aimBar.setBackgroundColor(COLOR_BAR);
+        aimBar.setBackground(DCSSTheme.bar(context, true));
         aimBar.setPadding(dp(2), dp(3), dp(2), dp(3));
         aimBar.setClickable(true);
         aimBar.addView(aimButton("Cancel", COLOR_BUTTON, 1f, v -> host.send("\u001b")));
@@ -376,7 +376,7 @@ public class DCSSPlayScreen extends FrameLayout {
         // ---- map bar (replaces the bottom bar on the level map) ----
         mapBar = new LinearLayout(context);
         mapBar.setOrientation(LinearLayout.HORIZONTAL);
-        mapBar.setBackgroundColor(COLOR_BAR);
+        mapBar.setBackground(DCSSTheme.bar(context, true));
         mapBar.setPadding(dp(2), dp(3), dp(2), dp(3));
         mapBar.setClickable(true);
         mapBar.addView(aimButton("Close", COLOR_BUTTON, 1f, v -> host.send("\u001b")));
@@ -404,7 +404,7 @@ public class DCSSPlayScreen extends FrameLayout {
     private View padButton(String label, int dir) {
         TextView b = new TextView(getContext());
         b.setText(label);
-        b.setTextColor(Color.WHITE);
+        b.setTextColor(DCSSTheme.TEXT);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, dir < 0 ? 22 : 26);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setGravity(Gravity.CENTER);
@@ -431,7 +431,7 @@ public class DCSSPlayScreen extends FrameLayout {
                 case MotionEvent.ACTION_DOWN:
                     held[0] = false;
                     stopRunIfAny();
-                    v.setBackground(rounded(Color.parseColor("#3a3a3a")));
+                    v.setBackground(rounded(COLOR_PRESSED));
                     v.postDelayed(hold, dir < 0
                             ? ViewConfiguration.getLongPressTimeout() : runDelayMs);
                     return true;
@@ -576,7 +576,7 @@ public class DCSSPlayScreen extends FrameLayout {
 
         statsPanel = new LinearLayout(context);
         statsPanel.setOrientation(LinearLayout.VERTICAL);
-        statsPanel.setBackgroundColor(Color.parseColor("#1c1c1c"));
+        statsPanel.setBackground(DCSSTheme.bar(context, false));
         statsPanel.setPadding(dp(12), dp(8), dp(12), 0);
         statsPanel.setClickable(true); // touches stop here
         String[][] labels = {
@@ -592,12 +592,12 @@ public class DCSSPlayScreen extends FrameLayout {
                 TextView label = new TextView(context);
                 label.setText(labels[r][c]);
                 label.setTextColor(Color.parseColor("#9a9a9a"));
-                label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12); DCSSTheme.font(label, false);
                 cell.addView(label);
                 TextView value = new TextView(context);
                 value.setTextColor(Color.WHITE);
                 value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-                value.setTypeface(Typeface.DEFAULT_BOLD);
+                DCSSTheme.font(value, true);
                 value.setSingleLine(true);
                 value.setEllipsize(TextUtils.TruncateAt.END);
                 cell.addView(value);
@@ -613,7 +613,7 @@ public class DCSSPlayScreen extends FrameLayout {
         TextView noiseLabel = new TextView(context);
         noiseLabel.setText("Noise");
         noiseLabel.setTextColor(Color.parseColor("#9a9a9a"));
-        noiseLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        noiseLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12); DCSSTheme.font(noiseLabel, false);
         noiseLabel.setPadding(dp(4), dp(8), dp(4), dp(2));
         statsPanel.addView(noiseLabel);
         noiseBar = new StatBar(context, Color.LTGRAY, "");
@@ -624,7 +624,7 @@ public class DCSSPlayScreen extends FrameLayout {
 
         panelStatus = new TextView(context);
         panelStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        panelStatus.setTypeface(Typeface.DEFAULT_BOLD);
+        DCSSTheme.font(panelStatus, true);
         panelStatus.setPadding(dp(4), dp(10), dp(4), dp(2));
         statsPanel.addView(panelStatus);
 
@@ -657,7 +657,7 @@ public class DCSSPlayScreen extends FrameLayout {
         TextView handle = new TextView(context);
         handle.setText("\u25B2");
         handle.setTextColor(Color.parseColor("#9a9a9a"));
-        handle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        handle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16); DCSSTheme.font(handle, true);
         handle.setGravity(Gravity.CENTER);
         handle.setPadding(0, dp(6), 0, dp(8));
         handle.setOnClickListener(v -> setPanelOpen(false));
@@ -676,12 +676,12 @@ public class DCSSPlayScreen extends FrameLayout {
         TextView l = new TextView(context);
         l.setText(label);
         l.setTextColor(Color.parseColor("#9a9a9a"));
-        l.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        l.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12); DCSSTheme.font(l, false);
         l.setPadding(dp(4), dp(8), dp(4), 0);
         statsPanel.addView(l);
         TextView v = new TextView(context);
         v.setTextColor(Color.WHITE);
-        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16); DCSSTheme.font(v, true);
         v.setPadding(dp(4), 0, dp(4), 0);
         statsPanel.addView(v);
         return v;
@@ -1280,12 +1280,12 @@ public class DCSSPlayScreen extends FrameLayout {
         } else {
             TextView tv = new TextView(getContext());
             tv.setText(label);
-            tv.setTextColor(Color.WHITE);
+            tv.setTextColor(DCSSTheme.TEXT);
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
             tv.setGravity(Gravity.CENTER);
             v = tv;
         }
-        v.setBackground(rounded(COLOR_BUTTON));
+        v.setBackground(pressable(COLOR_BUTTON));
         v.setOnClickListener(x -> {
             x.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             click.onClick(x);
@@ -1299,12 +1299,12 @@ public class DCSSPlayScreen extends FrameLayout {
     private View aimButton(String label, int color, float weight, View.OnClickListener click) {
         TextView tv = new TextView(getContext());
         tv.setText(label);
-        tv.setTextColor(Color.WHITE);
+        tv.setTextColor(color == COLOR_BUTTON ? DCSSTheme.TEXT : Color.WHITE);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        DCSSTheme.font(tv, true);
         tv.setGravity(Gravity.CENTER);
         tv.setSingleLine(true);
-        tv.setBackground(rounded(color));
+        tv.setBackground(pressable(color));
         tv.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             click.onClick(v);
@@ -1331,15 +1331,16 @@ public class DCSSPlayScreen extends FrameLayout {
         LinearLayout b = new LinearLayout(getContext());
         b.setOrientation(LinearLayout.VERTICAL);
         b.setGravity(Gravity.CENTER);
-        b.setBackground(rounded(COLOR_BUTTON));
+        b.setBackground(pressable(COLOR_BUTTON));
         ImageView iv = new ImageView(getContext());
         iv.setImageDrawable(pixelArt(icon));
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         b.addView(iv, new LinearLayout.LayoutParams(dp(34), dp(34)));
         TextView tv = new TextView(getContext());
         tv.setText(label);
-        tv.setTextColor(Color.parseColor("#cccccc"));
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        tv.setTextColor(DCSSTheme.TEXT_DIM);
+        DCSSTheme.font(tv, true);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         tv.setSingleLine(true);
         tv.setGravity(Gravity.CENTER);
         b.addView(tv, new LinearLayout.LayoutParams(
@@ -1376,11 +1377,21 @@ public class DCSSPlayScreen extends FrameLayout {
         return d;
     }
 
+    // (DCSSTheme: the plain button colour is stone with a bronze edge, the
+    // held-down grey is the theme's pressed look, others keep their colour)
+    private static final int COLOR_PRESSED = Color.parseColor("#3a3a3a");
+
     private GradientDrawable rounded(int color) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(color);
-        g.setCornerRadius(dp(8));
-        return g;
+        if (color == COLOR_BUTTON)
+            return DCSSTheme.button(getContext(), DCSSTheme.Kind.NORMAL);
+        if (color == COLOR_PRESSED)
+            return DCSSTheme.pressed(getContext());
+        return DCSSTheme.coloured(getContext(), color);
+    }
+
+    /** A clickable view's background: shows itself pressed while held. */
+    private android.graphics.drawable.Drawable pressable(int color) {
+        return DCSSTheme.stateful(getContext(), rounded(color));
     }
 
     private static int num(String s) {
@@ -1409,7 +1420,8 @@ public class DCSSPlayScreen extends FrameLayout {
             back.setColor(Color.parseColor("#333333"));
             fill.setColor(color);
             text.setColor(Color.WHITE);
-            text.setTypeface(Typeface.DEFAULT_BOLD);
+            text.setTypeface(DCSSTheme.bold(context));
+            text.setFontFeatureSettings("lnum");
             text.setTextSize(12 * context.getResources().getDisplayMetrics().scaledDensity);
         }
 

@@ -408,3 +408,27 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
                repeat command: "0", number, "s"); both stop by themselves
                when a monster comes into view.
   Game-side ones use nativeMapTouch kinds 3-6 (main.cc _touch_map).
+
+23. LOOK: ONE "DUNGEON" THEME (2026-12-14)
+  Every Android-drawn part (popups, the menu, docked bars, text entry,
+  top / bottom bars, d-pad, aim and map bars) uses DCSSTheme.java: dark
+  stone buttons with a thin bronze edge, parchment text, panels with a
+  gold frame (like the game's own menus). Held buttons light up.
+  Colour means something:
+    gold filled  = the main / usual choice  (label starts with '*')
+    red          = dangerous                (label starts with '!')
+    dim grey     = Close / Cancel / rare (More...)
+  The marks work in C++ popup labels too (only labels longer than one
+  character). Marked so far: "*Rest until healed", "!Delete all
+  waypoints", "!Convert (to one of them)". Fire (red), Travel (green)
+  and Look (yellow) keep their own colours.
+  FONT: Alegreya (serif, SIL OFL; app/src/main/touch-assets/fonts
+  with OFL-Alegreya.txt: a second assets folder in build.gradle(.in),
+  because assets/ itself is made by the build and gitignored)
+  for every Android-drawn text: Bold for buttons, Medium for titles and
+  plain text, "lnum" so numbers are modern (its book-style 10 reads as
+  1o). Static cuts made from the variable font with fontTools (Android
+  before 8 cannot pick a variable font's weight). The game's own text
+  (log, menus, map) keeps DejaVu. The stat line stays monospace.
+  Next ideas (not done): long-press dot on bottom buttons; icons on
+  popup choices; grouped / grid menu; d-pad polish; small animations.

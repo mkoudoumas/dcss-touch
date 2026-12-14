@@ -82,7 +82,7 @@ static bool _prompt_ecu_worship(const vector<god_type> &gods)
             labels.push_back("About " + god_name(gods[i]));
             sends.push_back(string(1, char('a' + i)));
         }
-        labels.push_back("Convert (to one of them)");
+        labels.push_back("!Convert (to one of them)");
         sends.push_back("Y");
         int ch;
         {

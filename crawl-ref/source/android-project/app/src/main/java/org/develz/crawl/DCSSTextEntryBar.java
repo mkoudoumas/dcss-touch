@@ -39,10 +39,9 @@ public class DCSSTextEntryBar extends FrameLayout {
     public static final int MODE_NUMBER = 2;
     public static final int MODE_DECIMAL = 3;
 
-    private static final int COLOR_PANEL = Color.parseColor("#171717");
-    private static final int COLOR_KEY = Color.parseColor("#333333");
-    private static final int COLOR_OK = Color.parseColor("#268868");
-    private static final int COLOR_CANCEL = Color.parseColor("#404040");
+    private static final DCSSTheme.Kind COLOR_KEY = DCSSTheme.Kind.NORMAL;
+    private static final DCSSTheme.Kind COLOR_OK = DCSSTheme.Kind.PRIMARY;
+    private static final DCSSTheme.Kind COLOR_CANCEL = DCSSTheme.Kind.QUIET;
 
     private final Listener listener;
     private final LinearLayout textPanel; // question (if any) + textBar
@@ -79,7 +78,8 @@ public class DCSSTextEntryBar extends FrameLayout {
         textPanel.setBackground(panelBackground());
         textPanel.setClickable(true);
         promptView = new TextView(context);
-        promptView.setTextColor(Color.WHITE);
+        promptView.setTextColor(DCSSTheme.TITLE);
+        DCSSTheme.font(promptView, false);
         promptView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         promptView.setPadding(dp(12), dp(10), dp(12), dp(2));
         promptView.setVisibility(View.GONE);
@@ -157,18 +157,15 @@ public class DCSSTextEntryBar extends FrameLayout {
         return r;
     }
 
-    private TextView makeKey(String label, String send, int color) {
+    private TextView makeKey(String label, String send, DCSSTheme.Kind color) {
         TextView b = new TextView(getContext());
         b.setText(label);
-        b.setTextColor(Color.WHITE);
+        b.setTextColor(DCSSTheme.textColor(color));
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        b.setTypeface(Typeface.DEFAULT_BOLD);
+        DCSSTheme.font(b, true);
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(dp(56));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(color);
-        bg.setCornerRadius(dp(8));
-        b.setBackground(bg);
+        b.setBackground(DCSSTheme.stateful(getContext(), color));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         lp.setMargins(dp(3), dp(3), dp(3), dp(3));
@@ -184,8 +181,8 @@ public class DCSSTextEntryBar extends FrameLayout {
 
     private GradientDrawable panelBackground() {
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(COLOR_PANEL);
-        bg.setStroke(dp(1), Color.parseColor("#404040"));
+        bg.setColor(DCSSTheme.PANEL);
+        bg.setStroke(dp(1), DCSSTheme.PANEL_BORDER);
         return bg;
     }
 

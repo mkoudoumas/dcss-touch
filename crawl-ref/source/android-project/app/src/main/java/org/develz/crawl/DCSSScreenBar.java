@@ -26,9 +26,8 @@ public class DCSSScreenBar extends LinearLayout {
     }
 
     private static final int PER_ROW = 4;
-    private static final int COLOR_BAR = Color.parseColor("#2a2a2a");
-    private static final int COLOR_CLOSE = Color.parseColor("#3a3a3a");
-    private static final int COLOR_KEY = Color.parseColor("#268868");
+    private static final DCSSTheme.Kind COLOR_CLOSE = DCSSTheme.Kind.QUIET;
+    private static final DCSSTheme.Kind COLOR_KEY = DCSSTheme.Kind.NORMAL;
 
     private final Sender sender;
     private String[] labels = new String[0];
@@ -38,7 +37,7 @@ public class DCSSScreenBar extends LinearLayout {
         super(context);
         this.sender = sender;
         setOrientation(VERTICAL);
-        setBackgroundColor(COLOR_BAR);
+        setBackground(DCSSTheme.bar(context, true));
         setPadding(dp(4), dp(4), dp(4), dp(4));
         rebuild();
     }
@@ -81,22 +80,19 @@ public class DCSSScreenBar extends LinearLayout {
         // a lone Close stretches over the whole bar, like before
     }
 
-    private TextView makeButton(String label, String send, int color) {
+    private TextView makeButton(String label, String send, DCSSTheme.Kind color) {
         TextView b = new TextView(getContext());
         if (label.contains("<"))
             b.setText(fromHtml(label));
         else
             b.setText(label.replace("&lt;", "<").replace("&amp;", "&"));
-        b.setTextColor(Color.WHITE);
+        b.setTextColor(DCSSTheme.textColor(color));
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        b.setTypeface(Typeface.DEFAULT_BOLD);
+        DCSSTheme.font(b, true);
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(dp(48));
         b.setPadding(dp(4), dp(4), dp(4), dp(4));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(color);
-        bg.setCornerRadius(dp(8));
-        b.setBackground(bg);
+        b.setBackground(DCSSTheme.stateful(getContext(), color));
         LayoutParams lp = new LayoutParams(0, LayoutParams.MATCH_PARENT, 1f);
         lp.setMargins(dp(3), dp(3), dp(3), dp(3));
         b.setLayoutParams(lp);

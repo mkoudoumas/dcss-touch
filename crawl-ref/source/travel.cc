@@ -4419,7 +4419,7 @@ void TravelCache::delete_waypoint()
                                           waypoints[i].id.describe().c_str()));
             sends.push_back(string(1, char('0' + i)));
         }
-        labels.push_back("Delete all waypoints");
+        labels.push_back("!Delete all waypoints");
         sends.push_back("*");
         int key;
         {

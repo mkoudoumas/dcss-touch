@@ -36,9 +36,9 @@ public class DCSSChoicePopup extends FrameLayout {
     private static final long READY_DELAY_MS = 500;
     private static final long REPEAT_GUARD_MS = 400;
 
-    private static final int COLOR_PANEL = Color.parseColor("#171717");
-    private static final int COLOR_BUTTON = Color.parseColor("#268868");
-    private static final int COLOR_CANCEL = Color.parseColor("#404040");
+    // button kinds (DCSSTheme): NORMAL actions, QUIET cancel / rare
+    private static final DCSSTheme.Kind COLOR_BUTTON = DCSSTheme.Kind.NORMAL;
+    private static final DCSSTheme.Kind COLOR_CANCEL = DCSSTheme.Kind.QUIET;
 
     private final Sender sender;
     private final LinearLayout panel;
@@ -51,7 +51,7 @@ public class DCSSChoicePopup extends FrameLayout {
     public DCSSChoicePopup(Context context, Sender sender) {
         super(context);
         this.sender = sender;
-        setBackgroundColor(Color.argb(170, 0, 0, 0));
+        setBackgroundColor(DCSSTheme.DIM);
         setClickable(true); // swallow taps outside the panel
         setVisibility(View.GONE);
 
@@ -59,15 +59,12 @@ public class DCSSChoicePopup extends FrameLayout {
         panel.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(16);
         panel.setPadding(pad, pad, pad, pad);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(COLOR_PANEL);
-        bg.setCornerRadius(dp(12));
-        bg.setStroke(dp(1), Color.parseColor("#404040"));
-        panel.setBackground(bg);
+        panel.setBackground(DCSSTheme.panel(context, false));
         panel.setClickable(true);
 
         titleView = new TextView(context);
-        titleView.setTextColor(Color.WHITE);
+        titleView.setTextColor(DCSSTheme.TITLE);
+        DCSSTheme.font(titleView, false);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         titleView.setGravity(Gravity.CENTER);
         titleView.setPadding(0, 0, 0, dp(12));
@@ -93,7 +90,8 @@ public class DCSSChoicePopup extends FrameLayout {
         final boolean refresh = docked && this.docked && isOpen();
         this.docked = docked;
         // Docked: no dimming, panel along the bottom, game screen visible
-        setBackgroundColor(docked ? Color.TRANSPARENT : Color.argb(170, 0, 0, 0));
+        setBackgroundColor(docked ? Color.TRANSPARENT : DCSSTheme.DIM);
+        panel.setBackground(DCSSTheme.panel(getContext(), docked));
         // Docked: taps above the panel reach the game (e.g. to scroll)
         setClickable(!docked);
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
@@ -137,7 +135,8 @@ public class DCSSChoicePopup extends FrameLayout {
                 buttons.addView(makeButton(cancelLabel, cancelSend, COLOR_CANCEL));
         } else {
             for (int i = 0; i < labels.length && i < sends.length; i++)
-                buttons.addView(makeButton(labels[i], sends[i], COLOR_BUTTON));
+                buttons.addView(makeButton(labels[i], sends[i],
+                                           DCSSTheme.kindOf(labels[i])));
             if (cancelLabel != null && !cancelLabel.isEmpty())
                 buttons.addView(makeButton(cancelLabel, cancelSend, COLOR_CANCEL));
         }
@@ -209,7 +208,8 @@ public class DCSSChoicePopup extends FrameLayout {
             if (labels[i].startsWith("~"))
                 rare.add(makeButton(labels[i].substring(1), sends[i], COLOR_CANCEL));
             else
-                main.add(makeButton(labels[i], sends[i], COLOR_BUTTON));
+                main.add(makeButton(labels[i], sends[i],
+                                    DCSSTheme.kindOf(labels[i])));
         }
         final LinearLayout rareRows = new LinearLayout(getContext());
         rareRows.setOrientation(LinearLayout.VERTICAL);
@@ -250,7 +250,7 @@ public class DCSSChoicePopup extends FrameLayout {
     }
 
     /** A button that does something inside the popup (sends nothing). */
-    private TextView makeLocalButton(String label, int color) {
+    private TextView makeLocalButton(String label, DCSSTheme.Kind color) {
         TextView b = makeButton(label, "", color);
         b.setOnTouchListener(null);
         b.setClickable(true);
@@ -266,19 +266,18 @@ public class DCSSChoicePopup extends FrameLayout {
         return true;
     }
 
-    private TextView makeButton(String label, String send, int color) {
+    private TextView makeButton(String label, String send, DCSSTheme.Kind kind) {
         TextView b = new TextView(getContext());
-        b.setText(label);
-        b.setTextColor(Color.WHITE);
+        b.setText(DCSSTheme.stripKind(label));
+        b.setTextColor(DCSSTheme.textColor(kind));
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        b.setTypeface(Typeface.DEFAULT_BOLD);
+        DCSSTheme.font(b, true);
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(dp(56));
         b.setPadding(dp(12), dp(8), dp(12), dp(8));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(color);
-        bg.setCornerRadius(dp(8));
-        b.setBackground(bg);
+        final android.graphics.drawable.Drawable normalBg =
+                DCSSTheme.button(getContext(), kind);
+        b.setBackground(normalBg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, dp(6), 0, dp(6));
@@ -288,10 +287,11 @@ public class DCSSChoicePopup extends FrameLayout {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     armed[0] = isReady();
-                    v.setAlpha(armed[0] ? 0.7f : 1f);
+                    if (armed[0])
+                        v.setBackground(DCSSTheme.pressed(getContext()));
                     return true;
                 case MotionEvent.ACTION_UP:
-                    v.setAlpha(1f);
+                    v.setBackground(normalBg);
                     boolean inside = event.getX() >= 0 && event.getX() <= v.getWidth()
                             && event.getY() >= 0 && event.getY() <= v.getHeight();
                     if (armed[0] && inside)
@@ -299,7 +299,7 @@ public class DCSSChoicePopup extends FrameLayout {
                     armed[0] = false;
                     return true;
                 case MotionEvent.ACTION_CANCEL:
-                    v.setAlpha(1f);
+                    v.setBackground(normalBg);
                     armed[0] = false;
                     return true;
                 default:

@@ -49,6 +49,9 @@ android {
         main {
             java.srcDirs = ['src/main/java']
             res.srcDirs = ['src/main/res']
+            // assets/ is made by the build (gitignored); the touch UI's own
+            // assets (fonts) are kept here
+            assets.srcDirs = ['src/main/assets', 'src/main/touch-assets']
             manifest.srcFile 'src/main/AndroidManifest.xml'
         }
     }
