@@ -37,6 +37,13 @@ public final class DCSSTheme {
     public static final int TEXT_DIM = Color.parseColor("#b3a891");
     public static final int TITLE = Color.parseColor("#e2c48a");
 
+    // stat gauges: the usual green / yellow / red, in the game's tones
+    public static final int HP_OK = Color.parseColor("#4f8a35");
+    public static final int HP_WARN = Color.parseColor("#b88a2a");
+    public static final int HP_DANGER = Color.parseColor("#a5322a");
+    public static final int MP = Color.parseColor("#3c5ea6");
+    public static final int XL = Color.parseColor("#a8842f");
+
     public enum Kind { NORMAL, PRIMARY, QUIET, DANGER }
 
     private static int fill(Kind k) {

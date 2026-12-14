@@ -133,6 +133,10 @@ public class DCSSChoicePopup extends FrameLayout {
             }
             if (cancelLabel != null && !cancelLabel.isEmpty())
                 buttons.addView(makeButton(cancelLabel, cancelSend, COLOR_CANCEL));
+        } else if (hasHeadings(labels)) {
+            buildSections(labels, sends);
+            if (cancelLabel != null && !cancelLabel.isEmpty())
+                buttons.addView(makeButton(cancelLabel, cancelSend, COLOR_CANCEL));
         } else {
             for (int i = 0; i < labels.length && i < sends.length; i++)
                 buttons.addView(makeButton(labels[i], sends[i],
@@ -257,6 +261,107 @@ public class DCSSChoicePopup extends FrameLayout {
         return b;
     }
 
+    /*
+     * Sections (the menu): a label "#Name" is a heading, not a button (its
+     * send is ignored); the buttons under a heading go two per row.
+     * Any label may start with "{icon}" (after a '*' / '!' kind mark): the
+     * picture res/drawable-nodpi/dcss_ic_<icon>.png left of the text.
+     */
+    private static boolean hasHeadings(String[] labels) {
+        for (String l : labels)
+            if (l.length() > 1 && l.charAt(0) == '#')
+                return true;
+        return false;
+    }
+
+    private void buildSections(String[] labels, String[] sends) {
+        LinearLayout row = null;
+        int inRow = 0;
+        int n = Math.min(labels.length, sends.length);
+        for (int i = 0; i < n; i++) {
+            if (labels[i].length() > 1 && labels[i].charAt(0) == '#') {
+                fillRow(row, inRow);
+                row = null;
+                buttons.addView(makeHeading(labels[i].substring(1)));
+                continue;
+            }
+            if (row == null || inRow == 2) {
+                fillRow(row, inRow);
+                row = new LinearLayout(getContext());
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setBaselineAligned(false);
+                buttons.addView(row, new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT));
+                inRow = 0;
+            }
+            TextView b = makeButton(labels[i], sends[i], DCSSTheme.kindOf(labels[i]));
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            b.setMinHeight(dp(52));
+            b.setPadding(dp(10), dp(6), dp(6), dp(6));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+            lp.setMargins(dp(3), dp(3), dp(3), dp(3));
+            row.addView(b, lp);
+            inRow++;
+        }
+        fillRow(row, inRow);
+    }
+
+    /** An odd button out keeps half the width: an empty cell beside it. */
+    private void fillRow(LinearLayout row, int inRow) {
+        if (row == null || inRow != 1)
+            return;
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 1, 1f);
+        lp.setMargins(dp(3), dp(3), dp(3), dp(3));
+        row.addView(new View(getContext()), lp);
+    }
+
+    /** A section heading: gold text over a thin bronze line. */
+    private View makeHeading(String text) {
+        LinearLayout box = new LinearLayout(getContext());
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(3), dp(10), dp(3), dp(3));
+        TextView h = new TextView(getContext());
+        h.setText(text);
+        h.setTextColor(DCSSTheme.TITLE);
+        h.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        DCSSTheme.font(h, true);
+        h.setLetterSpacing(0.06f);
+        h.setPadding(dp(2), 0, dp(2), dp(3));
+        box.addView(h);
+        View line = new View(getContext());
+        line.setBackgroundColor(Color.argb(140, 139, 109, 63));
+        box.addView(line, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
+        return box;
+    }
+
+    /** The "{icon}" at the start of a label, or null. */
+    private static String iconOf(String text) {
+        if (text.length() > 2 && text.charAt(0) == '{') {
+            int end = text.indexOf('}');
+            if (end > 1)
+                return text.substring(1, end);
+        }
+        return null;
+    }
+
+    private android.graphics.drawable.Drawable iconDrawable(String name) {
+        int id = getResources().getIdentifier("dcss_ic_" + name, "drawable",
+                                              getContext().getPackageName());
+        if (id == 0)
+            return null;
+        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+        o.inScaled = false;
+        android.graphics.drawable.BitmapDrawable d = new android.graphics.drawable.BitmapDrawable(
+                getResources(), android.graphics.BitmapFactory.decodeResource(getResources(), id, o));
+        d.setFilterBitmap(false); // pixel art: sharp, not blurred
+        d.setBounds(0, 0, dp(30), dp(30));
+        return d;
+    }
+
     private static boolean isLetterGrid(String[] labels) {
         if (labels.length < 10)
             return false;
@@ -268,7 +373,17 @@ public class DCSSChoicePopup extends FrameLayout {
 
     private TextView makeButton(String label, String send, DCSSTheme.Kind kind) {
         TextView b = new TextView(getContext());
-        b.setText(DCSSTheme.stripKind(label));
+        String text = DCSSTheme.stripKind(label);
+        String icon = iconOf(text);
+        if (icon != null) {
+            text = text.substring(icon.length() + 2);
+            android.graphics.drawable.Drawable d = iconDrawable(icon);
+            if (d != null) {
+                b.setCompoundDrawables(d, null, null, null);
+                b.setCompoundDrawablePadding(dp(10));
+            }
+        }
+        b.setText(text);
         b.setTextColor(DCSSTheme.textColor(kind));
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         DCSSTheme.font(b, true);

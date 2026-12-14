@@ -434,5 +434,14 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   1o). Static cuts made from the variable font with fontTools (Android
   before 8 cannot pick a variable font's weight). The game's own text
   (log, menus, map) keeps DejaVu. The stat line stays monospace.
+  Bars: HP keeps green / yellow / red (DCSSTheme.HP_OK / WARN / DANGER,
+  deeper game tones), MP deep blue, XL dark gold; rounded gauges with
+  a soft light-to-dark shade and a bronze edge. No flashing (the user
+  did not want it). The aiming hint is a dark banner with gold text.
+  Popup labels: "#Name" = a section heading (buttons under it go two
+  per row); "{icon}" (after a '*' / '!' mark) = the game's picture
+  res/drawable-nodpi/dcss_ic_<icon>.png (from rltiles/gui/commands)
+  left of the text. The menu uses both: Character / Map and log /
+  Settings / Game, all visible without scrolling.
   Next ideas (not done): long-press dot on bottom buttons; icons on
   popup choices; grouped / grid menu; d-pad polish; small animations.

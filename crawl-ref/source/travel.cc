@@ -4483,9 +4483,9 @@ void TravelCache::add_waypoint(int x, int y)
         for (int i = 0; i < 10 && i < TRAVEL_WAYPOINT_COUNT; ++i)
         {
             labels.push_back(is_valid_waypoint(i)
-                ? make_stringf("Waypoint %d (replaces the one on %s)", i,
+                ? make_stringf("{add_waypoint}Waypoint %d (replaces the one on %s)", i,
                                waypoints[i].id.describe().c_str())
-                : make_stringf("Waypoint %d", i));
+                : make_stringf("{add_waypoint}Waypoint %d", i));
             sends.push_back(string(1, char('0' + i)));
         }
         if (waypoints_exist)

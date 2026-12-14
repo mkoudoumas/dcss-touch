@@ -2952,11 +2952,11 @@ static void _touch_action_menu(const coord_def &gc)
         const command_type stairs = feat_stair_direction(feat);
         if (stairs != CMD_NO_CMD)
             opts.push_back({_touch_stairs_label(feat, stairs), TA_CMD, stairs});
-        opts.push_back({"Wait a turn", TA_CMD, CMD_WAIT});
-        opts.push_back({"Rest until healed", TA_CMD, CMD_REST});
+        opts.push_back({"{waiting}Wait a turn", TA_CMD, CMD_WAIT});
+        opts.push_back({"{resting}Rest until healed", TA_CMD, CMD_REST});
         opts.push_back({"Swap weapons", TA_CMD, CMD_WEAPON_SWAP});
         opts.push_back({"Shout / command allies", TA_CMD, CMD_SHOUT});
-        opts.push_back({"Add a waypoint here", TA_CMD, CMD_FIX_WAYPOINT});
+        opts.push_back({"{add_waypoint}Add a waypoint here", TA_CMD, CMD_FIX_WAYPOINT});
         opts.push_back({"Examine", TA_EXAMINE, CMD_NO_CMD});
     }
     else
@@ -2998,7 +2998,7 @@ static void _touch_action_menu(const coord_def &gc)
         else if (seen && (feat_is_traversable(feat)
                           || feat_is_closed_door(feat)))
         {
-            opts.push_back({"Travel here", TA_TRAVEL, CMD_NO_CMD});
+            opts.push_back({"{travel}Travel here", TA_TRAVEL, CMD_NO_CMD});
             if (you.visible_igrd(gc) != NON_ITEM)
             {
                 opts.push_back({"Travel here and pick up", TA_TRAVEL_PICKUP,
@@ -3160,7 +3160,7 @@ static void _touch_fight_menu()
     const int stop = you.props.exists(TOUCH_AF_STOP_KEY)
                      ? you.props[TOUCH_AF_STOP_KEY].get_int() : 50;
     const int c = _touch_pick("Auto-fight", {
-        "Fight without moving",
+        "{autofight}Fight without moving",
         make_stringf("Stop auto-fight below: %s (change)",
                      stop ? make_stringf("%d%% HP", stop).c_str() : "never"),
     });

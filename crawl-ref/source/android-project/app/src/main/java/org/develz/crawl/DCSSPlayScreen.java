@@ -202,9 +202,9 @@ public class DCSSPlayScreen extends FrameLayout {
         row1.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout bars = new LinearLayout(context);
         bars.setOrientation(LinearLayout.VERTICAL);
-        hpBar = new StatBar(context, Color.parseColor("#2fa84f"), "HP");
-        mpBar = new StatBar(context, Color.parseColor("#3a6fd8"), "MP");
-        xpBar = new StatBar(context, Color.parseColor("#c8a23a"), "XL");
+        hpBar = new StatBar(context, DCSSTheme.HP_OK, "HP");
+        mpBar = new StatBar(context, DCSSTheme.MP, "MP");
+        xpBar = new StatBar(context, DCSSTheme.XL, "XL");
         bars.addView(hpBar, barParams());
         bars.addView(mpBar, barParams());
         bars.addView(xpBar, barParams());
@@ -273,11 +273,12 @@ public class DCSSPlayScreen extends FrameLayout {
         // ---- look mode hint, under the top bar ----
         lookHint = new TextView(context);
         lookHint.setText("LOOK: drag to move the map, pinch to zoom");
-        lookHint.setTextColor(Color.BLACK);
+        lookHint.setTextColor(DCSSTheme.TITLE);
         lookHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         DCSSTheme.font(lookHint, true);
-        lookHint.setPadding(dp(10), dp(4), dp(10), dp(4));
-        lookHint.setBackground(rounded(Color.parseColor("#e8c040")));
+        lookHint.setPadding(dp(14), dp(6), dp(14), dp(6));
+        lookHint.setBackground(DCSSTheme.panel(context, false));
+        lookHint.setElevation(dp(4));
         lookHint.setVisibility(View.GONE);
         FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(
                 LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
@@ -332,7 +333,8 @@ public class DCSSPlayScreen extends FrameLayout {
             // turns); 0 N s = the game's "repeat command N times" with
             // wait. Both stop by themselves when a monster comes into view.
             host.showChoices("Rest or wait", new String[] {
-                "*Rest until healed", "Wait 10 turns", "Wait 50 turns",
+                "*{resting}Rest until healed", "{waiting}Wait 10 turns",
+                "{waiting}Wait 50 turns",
             }, new String[] { "5", "010s", "050s" });
             return true;
         });
@@ -781,8 +783,9 @@ public class DCSSPlayScreen extends FrameLayout {
     private void showTravelMenu(boolean fromMap) {
         String pre = fromMap ? ESC_THEN : "";
         host.showChoices("Travel", new String[] {
-            "Down one level", "Up one level", "Last destination",
-            "Go to level\u2026", "Find an item\u2026",
+            "{find_downstair}Down one level", "{find_upstair}Up one level",
+            "{travel}Last destination",
+            "{goto_level}Go to level\u2026", "{find_stash}Find an item\u2026",
         }, new String[] {
             pre + "G>", pre + "G<", pre + "G\t", pre + "G", pre + "\u0006",
         });
@@ -936,7 +939,7 @@ public class DCSSPlayScreen extends FrameLayout {
             return;
         lookMode = on;
         cancelSwipe();
-        lookButton.setBackground(rounded(on ? Color.parseColor("#e8c040") : COLOR_BUTTON));
+        lookButton.setBackground(rounded(on ? COLOR_MAIN : COLOR_BUTTON));
         recentreButton.setVisibility(on || aimMode || mapMode ? View.VISIBLE : View.GONE);
         updateLookHint();
         if (!on)
@@ -967,9 +970,9 @@ public class DCSSPlayScreen extends FrameLayout {
         int hp = num(f[0]), hpMax = num(f[1]), mp = num(f[2]), mpMax = num(f[3]);
         int xl = num(f[4]), xp = num(f[5]);
         hpBar.set(hp, hpMax, "HP " + hp + "/" + hpMax);
-        hpBar.setFill(hp * 4 <= hpMax ? Color.parseColor("#c83232")
-                      : hp * 2 <= hpMax ? Color.parseColor("#c8a23a")
-                      : Color.parseColor("#2fa84f"));
+        hpBar.setFill(hp * 4 <= hpMax ? DCSSTheme.HP_DANGER
+                      : hp * 2 <= hpMax ? DCSSTheme.HP_WARN
+                      : DCSSTheme.HP_OK);
         mpBar.setVisibility(mpMax > 0 ? View.VISIBLE : View.GONE);
         mpBar.set(mp, mpMax, "MP " + mp + "/" + mpMax);
         xpBar.set(Math.max(xp, 0), 100, xp < 0 ? "XL " + xl : "XL " + xl + "  " + xp + "%");
@@ -1000,13 +1003,13 @@ public class DCSSPlayScreen extends FrameLayout {
         panelQuiver.setText(f[16]);
         int noise = num(f[17]);
         if (noise < 0) {
-            noiseBar.setFill(Color.parseColor("#c060c0"));
+            noiseBar.setFill(Color.parseColor("#8e4f92"));
             noiseBar.set(1000, 1000, "Silenced");
         } else {
-            noiseBar.setFill(noise <= 333 ? Color.parseColor("#9a9a9a")
-                             : noise <= 666 ? Color.parseColor("#d8c040")
-                             : noise < 1000 ? Color.parseColor("#d04040")
-                             : Color.parseColor("#e070e0"));
+            noiseBar.setFill(noise <= 333 ? Color.parseColor("#7d766a")
+                             : noise <= 666 ? DCSSTheme.HP_WARN
+                             : noise < 1000 ? DCSSTheme.HP_DANGER
+                             : Color.parseColor("#8e4f92"));
             noiseBar.set(noise, 1000, noise <= 333 ? "quiet"
                          : noise <= 666 ? "may be heard nearby"
                          : noise < 1000 ? "loud" : "very loud");
@@ -1437,12 +1440,25 @@ public class DCSSPlayScreen extends FrameLayout {
         private float frac = 0;
         private String label;
 
+        private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF box = new android.graphics.RectF();
+        private final android.graphics.Path clip = new android.graphics.Path();
+        private int color;
+        private final float density;
+
         StatBar(Context context, int color, String label) {
             super(context);
             this.label = label;
-            back.setColor(Color.parseColor("#333333"));
+            this.color = color;
+            density = context.getResources().getDisplayMetrics().density;
+            back.setColor(Color.parseColor("#211d18"));
+            back.setAntiAlias(true);
             fill.setColor(color);
-            text.setColor(Color.WHITE);
+            edge.setStyle(Paint.Style.STROKE);
+            edge.setStrokeWidth(Math.max(1f, density));
+            edge.setColor(Color.parseColor("#6a5636"));
+            text.setColor(DCSSTheme.TEXT);
+            text.setShadowLayer(2 * density, 0, density * 0.5f, Color.BLACK);
             text.setTypeface(DCSSTheme.bold(context));
             text.setFontFeatureSettings("lnum");
             text.setTextSize(12 * context.getResources().getDisplayMetrics().scaledDensity);
@@ -1455,15 +1471,40 @@ public class DCSSPlayScreen extends FrameLayout {
         }
 
         void setFill(int color) {
-            fill.setColor(color);
+            this.color = color;
             invalidate();
         }
 
+        /** A colour made lighter (f > 0) or darker (f < 0). */
+        private static int shade(int c, float f) {
+            float r = Color.red(c), g = Color.green(c), b = Color.blue(c);
+            if (f > 0) {
+                r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f;
+            } else {
+                r *= 1 + f; g *= 1 + f; b *= 1 + f;
+            }
+            return Color.rgb(Math.round(r), Math.round(g), Math.round(b));
+        }
+
+        // DCSSTheme: a gauge with a soft light-to-dark shade, rounded,
+        // with a bronze edge
         @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
-            c.drawRect(0, 0, w, h, back);
+            float r = 3 * density, e = edge.getStrokeWidth() / 2f;
+            box.set(e, e, w - e, h - e);
+            c.drawRoundRect(box, r, r, back);
+            c.save();
+            clip.reset();
+            clip.addRoundRect(box, r, r, android.graphics.Path.Direction.CW);
+            c.clipPath(clip);
+            fill.setShader(new android.graphics.LinearGradient(0, 0, 0, h,
+                    new int[] { shade(color, 0.22f), color, shade(color, -0.35f) },
+                    new float[] { 0f, 0.45f, 1f },
+                    android.graphics.Shader.TileMode.CLAMP));
             c.drawRect(0, 0, w * frac, h, fill);
+            c.restore();
+            c.drawRoundRect(box, r, r, edge);
             float ty = h / 2f - (text.descent() + text.ascent()) / 2f;
             c.drawText(label, h / 3f, ty, text);
         }

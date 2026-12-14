@@ -1220,16 +1220,31 @@ public class SDLActivity extends AppCompatActivity {
     static void showBurgerMenu() {
         if (mMenuPopup == null)
             return;
+        // Sections, two buttons a row, an icon on each (DCSSChoicePopup;
+        // 01-design-decisions section 23)
         String[] labels = {
-            "Character overview", "Skills", "Abilities & mutations",
-            "Religion", "Message history", "Dungeon overview",
-            "Known items", "Map layers (hide monsters, items\u2026)",
-            "Change letters of items / spells\u2026", "Help",
-            "Movement settings\u2026", "Game menu (save, quit, options)"
+            "#Character",
+            "{status}Character", "{skills}Skills",
+            "{mutations}Abilities", "{religion}Religion",
+            "#Map and log",
+            "{overview}Dungeon", "{display_map}Map layers",
+            "{message_history}Messages", "{known_items}Known items",
+            "#Settings",
+            "{travel}Movement", "{inventory}Item letters",
+            "#Game",
+            "{help}Help", "{game_menu}Save / quit\u2026"
         };
         String[] sends = {
-            "%", "m", "A", "^", "\u0010", "\u000f", "\\", "|", "=", "?",
-            DCSSPlayScreen.MOVE_MENU, "~"
+            "",
+            "%", "m",
+            "A", "^",
+            "",
+            "\u000f", "|",
+            "\u0010", "\\",
+            "",
+            DCSSPlayScreen.MOVE_MENU, "=",
+            "",
+            "?", "~"
         };
         mMenuPopup.showPopup("Menu", labels, sends, "Close", "\u0001", false);
     }
