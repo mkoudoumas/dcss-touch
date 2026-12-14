@@ -215,6 +215,13 @@ public:
     bool fonts_initialized();
 
     FontWrapper* get_crt_font() const { return m_crt_font; }
+#ifdef __ANDROID__
+    // Touch UI: the text font made smaller (never below 60%) until a line
+    // of `chars` characters fits in `width` pixels; the normal font if it
+    // already fits.
+    FontWrapper* touch_fit_crt_font(int chars, int width);
+    int touch_window_width() const { return m_windowsz.x; }
+#endif
     FontWrapper* get_msg_font() const { return m_msg_font; }
     FontWrapper* get_stat_font() const { return m_stat_font; }
     FontWrapper* get_tip_font() const { return m_tip_font; }

@@ -7,6 +7,10 @@
 
 #include "scroller.h"
 #include "stringutil.h"
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+#include "tilesdl.h"
+#include "unicode.h"
+#endif
 
 using namespace ui;
 
@@ -59,6 +63,21 @@ void formatted_scroller::scroll_to_end()
     m_scroll_dirty = true;
 }
 
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+// Touch UI: text that must not be re-wrapped (help files, the aptitude
+// table: up to 80 columns) gets a smaller font when its widest line is
+// wider than a narrow phone screen.
+static void _touch_fit_prewrapped(Text &text, const formatted_string &fs)
+{
+    int widest = 0;
+    for (const string &line : split_string("\n", fs.tostring(), false, true))
+        widest = max(widest, strwidth(line));
+    // popup padding (23 a side) and the scrollbar
+    const int room = tiles.touch_window_width() - 2 * 23 - 20;
+    text.set_font(tiles.touch_fit_crt_font(widest, room));
+}
+#endif
+
 int formatted_scroller::show()
 {
     auto vbox = make_shared<Box>(Widget::VERT);
@@ -92,6 +111,10 @@ int formatted_scroller::show()
     text->set_text(c);
     text->set_highlight_pattern(highlight, true);
     text->set_wrap_text(!(m_flags & FS_PREWRAPPED_TEXT));
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    if (m_flags & FS_PREWRAPPED_TEXT)
+        _touch_fit_prewrapped(*text, c);
+#endif
     m_scroller->set_child(text);
     vbox->add_child(m_scroller);
 
@@ -117,6 +140,10 @@ int formatted_scroller::show()
         {
             m_contents_dirty = false;
             text->set_text(contents);
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+            if (m_flags & FS_PREWRAPPED_TEXT)
+                _touch_fit_prewrapped(*text, contents);
+#endif
 #ifdef USE_TILE_WEB
             tiles.json_open_object();
             tiles.json_write_string("text", contents.to_colour_string(LIGHTGRAY));

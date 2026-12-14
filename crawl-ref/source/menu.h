@@ -532,6 +532,10 @@ public:
 
     vector<formatted_string> formatted_lines() const;
 
+    // Touch UI: put every column under the first one instead of beside it
+    // (a narrow phone screen cannot show two text columns side by side).
+    void set_stacked(bool s) { stacked = s; }
+
 private:
     struct column;
     void compose_formatted_column(
@@ -551,6 +555,8 @@ private:
 
     vector<column> columns;
     vector<formatted_string> flines;
+    bool stacked = false;
+    int last_col = 0;
 };
 
 int linebreak_string(string& s, int maxcol, bool indent = false, int force_indent=-1);

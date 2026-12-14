@@ -831,19 +831,8 @@ static void _add_formatted_help_menu(column_composer &cols)
         "<w>V</w>: Version information\n"
         "<w>!</w>: Display diagnostics\n"
         "<w>Home</w>: This screen\n"
-#ifdef __ANDROID__
-        // XX is this the bet place for this? It should at least be duplicated
-        // in `??`.
-        "\n"
-        "<h>Android Controls\n"
-        "\n"
-        "<w>Back key</w>: Alias for escape\n"
-        "<w>Volume keys</w>: Zoom dungeon & map\n"
-        "Long press for right click.\n"
-        "Touch with two fingers for scrolling.\n"
-        "Toggle keyboard icon controls the\n"
-        "virtual keyboard visibility.\n"
-#endif
+// Touch UI: the old "Android Controls" notes (Back key, volume keys,
+// keyboard icon) no longer describe this touch version, so they are gone.
         , false);
 
     // TODO: generate this from the manual somehow
@@ -1308,6 +1297,9 @@ static void _add_formatted_hints_help(column_composer &cols)
 static formatted_string _col_conv(void (*func)(column_composer &))
 {
     column_composer cols(2, 42);
+#ifdef __ANDROID__
+    cols.set_stacked(true);
+#endif
     func(cols);
     formatted_string contents;
     for (const auto& line : cols.formatted_lines())
@@ -1478,6 +1470,14 @@ void show_help(int section, string highlight_string)
         return;
     help_popup help(section);
     help.highlight = highlight_string;
+#ifdef __ANDROID__
+    // Touch UI (06-menus N7): the help pages as screen bar buttons; the
+    // manual's sections (A, B, ...) are reached by scrolling the Manual.
+    touch_screen_keys touch_keys(
+        "[<w>Home</w>] Help home  [<w>?</w>] Commands  [<w>*</w>] Manual  "
+        "[<w>^</w>] Quickstart  [<w>%</w>] Aptitudes  [<w>/</w>] Lookup  "
+        "[<w>Q</w>] FAQ");
+#endif
     int key = toalower(help.show());
     // handle the case where one of the special case help sections is triggered
     // from the help main menu.

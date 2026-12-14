@@ -3630,6 +3630,16 @@ void column_composer::add_formatted(int ncol,
 {
     ASSERT_RANGE(ncol, 0, (int) columns.size());
 
+    if (stacked)
+    {
+        // one column: a switch to another column starts a new block
+        if (ncol != last_col)
+            add_separator = true;
+        last_col = ncol;
+        ncol = 0;
+        margin = -1;
+    }
+
     column &col = columns[ncol];
     vector<string> segs = split_string("\n", s, false, true);
 

@@ -15,8 +15,27 @@ RESUME HERE (last session ended 2026-12-13)
   only the newest screen is drawn (an item description no longer shows
   the half-covered inventory under it, ui.cc UIRoot::render); item action
   "Change letter" renamed "Adjust letter" (matches "(=)adjust").
-  Still open from 06-menus N7: Help screen buttons and width, Dungeon
-  overview hints. The user installs phone builds themselves.
+  Also 2026-12-14, tested by the user on the phone: HELP in one column
+  (column_composer set_stacked), help pages as screen bar buttons (Help
+  home, Commands, Manual, Quickstart, Aptitudes, Lookup, FAQ), stale
+  "Android Controls" text removed, help files / aptitude table get a
+  smaller font when 80 columns do not fit (scroller.cc). PHONE KEYBOARD
+  FIXED for every text box: the hidden DummyEdit was 0 px wide so it
+  could not take focus (Android 9+) and showSoftInput was ignored; the
+  keyboard now slides over the game (adjustNothing) and its height is
+  reported as bottom reserve; the Cancel / Keyboard / OK bar is reported
+  as a TOP reserve so popups sit below it; prompt text wraps.
+  Still open from 06-menus N7: Dungeon overview hints. The user installs
+  phone builds themselves (Android Studio Run).
+  NEXT (user, 2026-12-14): a mage character on the emulator to work on
+  SPELLS.
+  CRASH SEEN ONCE (phone, 2026-12-14 09:29, user: "if it happens again
+  I will tell you" - do nothing until then): ASSERT in macro.cc
+  init_keybindings (command names registered twice) = the game started a
+  second time in the same process. Guess: folding / unfolding the Z Fold
+  recreates the activity (manifest configChanges lacks
+  smallestScreenSize|screenLayout|density), SDL restarts main. Report:
+  /sdcard/Android/data/org.develz.crawl/files/morgue/crash-*.txt
 
   Where we are: must-do list 1a-1h built (1g untested), part 3 batches 1
   and 2 built and checked on the emulator (play screen, bars, swipe to

@@ -108,6 +108,8 @@ int jni_touch_bar_px(bool top);
 // (Close bar, item action bar, number pad), in device pixels. Game menus
 // and popups are laid out above it, so nothing is ever hidden under a bar.
 int touch_bottom_reserve_px();
+// The same for the top: Android's words bar over a text box.
+int touch_top_reserve_px();
 
 // Touch UI: taps and long presses on the map (01-design-decisions 1).
 // Android hands them over with nativeMapTouch; the game picks them up when

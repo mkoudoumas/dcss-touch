@@ -1661,7 +1661,14 @@ int msgwin_get_line(string prompt, char *buf, int len,
         auto vbox = make_shared<ui::Box>(ui::Widget::VERT);
         auto popup = make_shared<ui::Popup>(vbox);
 
+#ifdef __ANDROID__
+        // Touch UI: the question wraps on a narrow phone screen
+        auto prompt_text = make_shared<ui::Text>(colour_prompt + "\n");
+        prompt_text->set_wrap_text(true);
+        vbox->add_child(prompt_text);
+#else
         vbox->add_child(make_shared<ui::Text>(colour_prompt + "\n"));
+#endif
 
         auto input = make_shared<ui::TextEntry>();
         input->set_sync_id("input");

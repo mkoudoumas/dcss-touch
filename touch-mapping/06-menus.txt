@@ -123,9 +123,9 @@ B. TOUCH RULES FOR ALL MENUS (proposal)
       All tested on the emulator.
       Item description: already had its action bar (Wield, Drop, More...).
       STILL TO DO: HELP screen ("?: List of commands" style, not "[?]")
-      needs its own buttons; Help is wider than a phone and cut off on
-      the left (to check again after the 2026-12-14 fix); Dungeon
-      overview "press G / _" hints.
+      needs its own buttons (DONE 2026-12-14); Help is wider than a phone
+      (DONE 2026-12-14: one column + smaller font for 80-column pages);
+      Dungeon overview "press G / _" hints.
       FIXED 2026-12-14: every Menu (inventory, known items...) was wider
       than the narrow Z Fold6 cover screen because its title and key help
       line never wrapped (a Text that does not wrap sets the popup's

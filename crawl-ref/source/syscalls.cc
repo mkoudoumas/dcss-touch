@@ -292,6 +292,8 @@ static std::string _touch_key_send(const std::string &k)
         return "\x02left";
     if (l == "right")
         return "\x02right";
+    if (l == "home")
+        return "\x02home";
     if (l == "enter" || l == "ret" || l == "return")
         return "\r";
     if ((l.rfind("ctrl-", 0) == 0 && l.size() == 6)
@@ -458,6 +460,28 @@ Java_org_libsdl_app_SDLActivity_nativeSetBottomReserve(
     JNIEnv* /*env*/, jclass /*thiz*/, jint px)
 {
     if (_touch_bottom_reserve.exchange(max(0, (int) px)) == px)
+        return;
+    SDL_Event ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = SDL_WINDOWEVENT;
+    ev.window.event = SDL_WINDOWEVENT_EXPOSED;
+    SDL_PushEvent(&ev);
+}
+
+static std::atomic<int> _touch_top_reserve{0};
+
+int touch_top_reserve_px()
+{
+    return _touch_top_reserve.load();
+}
+
+// Called by Android (UI thread) when the words bar of a text box appears
+// or goes: the game keeps its popups below it.
+extern "C" JNIEXPORT void JNICALL
+Java_org_libsdl_app_SDLActivity_nativeSetTopReserve(
+    JNIEnv* /*env*/, jclass /*thiz*/, jint px)
+{
+    if (_touch_top_reserve.exchange(max(0, (int) px)) == px)
         return;
     SDL_Event ev;
     memset(&ev, 0, sizeof(ev));

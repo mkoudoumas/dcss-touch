@@ -155,6 +155,7 @@ public:
     // Touch UI (06-menus N4): drag a finger to scroll any list / text.
     bool touch_drag(const Event& event);
     int _touch_reserve = 0; // bottom pixels covered by Android bars
+    int _touch_top_reserve = 0; // top pixels covered (text box words bar)
     bool m_touch_down = false;
     bool m_touch_dragging = false;
     int m_touch_start_y = 0;
@@ -2543,6 +2544,14 @@ void UIRoot::layout()
             m_needs_layout = true;
             needs_paint = true;
         }
+        const int top =
+            display_density.device_to_logical(touch_top_reserve_px());
+        if (top != _touch_top_reserve)
+        {
+            _touch_top_reserve = top;
+            m_needs_layout = true;
+            needs_paint = true;
+        }
     }
 #endif
     while (m_needs_layout)
@@ -2558,16 +2567,23 @@ void UIRoot::layout()
 #if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
         // Touch UI: keep menus / popups above Android's bottom bars
         height = max(sr_vert.min, m_h - _touch_reserve);
+        // ... and below the words bar of a text box at the top
+        int top = _touch_top_reserve;
+        if (height - top < sr_vert.min)
+            top = max(0, height - sr_vert.min);
+        height -= top;
+#else
+        const int top = 0;
 #endif
 
 #ifdef USE_TILE_LOCAL
-        m_region = {0, 0, width, height};
+        m_region = {0, top, width, height};
 #else
         m_region = {0, 0, m_w, m_h};
 #endif
         try
         {
-            m_root.allocate_region({0, 0, width, height});
+            m_root.allocate_region({0, top, width, height});
         }
         catch (const RestartAllocation&)
         {

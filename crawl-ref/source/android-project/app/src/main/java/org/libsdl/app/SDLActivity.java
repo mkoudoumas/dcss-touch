@@ -376,6 +376,20 @@ public class SDLActivity extends AppCompatActivity {
         // Touch UI: whenever our bottom bars change, tell the game how much
         // of the bottom they cover, so its menus never go under them.
         mLayout.getViewTreeObserver().addOnGlobalLayoutListener(SDLActivity::reportBottomReserve);
+        // Touch UI: the phone keyboard no longer shrinks the game picture
+        // (adjustNothing: resizing the GL surface lost the game's popup);
+        // the game is told how much of the bottom the keyboard covers
+        // instead, like our own bars, so its text box stays above it.
+        if (Build.VERSION.SDK_INT >= 30) {
+            mLayout.setOnApplyWindowInsetsListener((v, insets) -> {
+                int ime = insets.getInsets(WindowInsets.Type.ime()).bottom;
+                if (ime != imeBottomPx) {
+                    imeBottomPx = ime;
+                    reportBottomReserve();
+                }
+                return v.onApplyWindowInsets(insets);
+            });
+        }
 
         // Touch UI: the burger menu. "\u0001" = just close it.
         mMenuPopup = new DCSSChoicePopup(this, text -> {
@@ -850,6 +864,7 @@ public class SDLActivity extends AppCompatActivity {
     public static native void nativeSaveGame();
     // Touch UI: bottom pixels covered by our bars (game menus stay above)
     public static native void nativeSetBottomReserve(int px);
+    public static native void nativeSetTopReserve(int px);
     // Touch UI: a tap (0) / long press (1) / info strip tap (2) on the map
     public static native void nativeMapTouch(int kind, int x, int y);
     // Touch UI look mode: 0 pan by (a, b) px, 1 zoom by factor a, 2 recentre
@@ -1054,6 +1069,7 @@ public class SDLActivity extends AppCompatActivity {
             int code = text.equals("\u0002tab") ? KeyEvent.KEYCODE_TAB
                      : text.equals("\u0002left") ? KeyEvent.KEYCODE_DPAD_LEFT
                      : text.equals("\u0002right") ? KeyEvent.KEYCODE_DPAD_RIGHT
+                     : text.equals("\u0002home") ? KeyEvent.KEYCODE_MOVE_HOME
                      : 0;
             if (code != 0) {
                 SDLActivity.onNativeKeyDown(code);
@@ -1104,6 +1120,9 @@ public class SDLActivity extends AppCompatActivity {
     }
 
     private static int lastBottomReserve = -1;
+    private static int lastTopReserve = -1;
+    // height of the phone keyboard over the game, 0 when it is closed
+    private static int imeBottomPx = 0;
 
     static void reportBottomReserve() {
         int px = 0;
@@ -1113,9 +1132,16 @@ public class SDLActivity extends AppCompatActivity {
             px = Math.max(px, mChoicePopup.bottomCoverPx());
         if (mTextEntryBar != null)
             px = Math.max(px, mTextEntryBar.bottomCoverPx());
+        px = Math.max(px, imeBottomPx);
         if (px != lastBottomReserve && !mBrokenLibraries) {
             lastBottomReserve = px;
             nativeSetBottomReserve(px);
+        }
+        // the words bar of a text box covers the top: popups go below it
+        int top = mTextEntryBar != null ? mTextEntryBar.topCoverPx(mSurface) : 0;
+        if (top != lastTopReserve && !mBrokenLibraries) {
+            lastTopReserve = top;
+            nativeSetTopReserve(top);
         }
     }
 
@@ -1198,17 +1224,46 @@ public class SDLActivity extends AppCompatActivity {
     // text box, whatever the "Virtual keyboard" setting is. Must run on the
     // UI thread.
     static void showPhoneKeyboard(boolean show) {
-        if (mTextEdit == null)
-            return;
+        if (mTextEdit == null) {
+            if (!show || mLayout == null)
+                return;
+            // The hidden box the phone keyboard types into is normally made
+            // by SDL's ShowTextInputTask, which may never have run (e.g.
+            // the "Virtual keyboard" setting is off): make it here.
+            RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(1, 1);
+            mTextEdit = new DummyEdit(SDL.getContext(), keyboardOption);
+            mLayout.addView(mTextEdit, params);
+            InputConnection ic = mTextEdit.onCreateInputConnection(new EditorInfo());
+            if (mKeyboard != null)
+                mKeyboard.setInputConnection(ic);
+            if (mKeyboardExtra != null)
+                mKeyboardExtra.setInputConnection(ic);
+        }
         InputMethodManager imm = (InputMethodManager)
                 SDL.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
         if (show) {
+            // A view of zero width or height cannot take focus (Android 9+),
+            // and the keyboard only opens for the focused view: the box SDL
+            // makes can be 0 px wide, so give it at least 1 x 1.
+            ViewGroup.LayoutParams lp = mTextEdit.getLayoutParams();
+            if (lp != null && (lp.width == 0 || lp.height == 0)) {
+                if (lp.width == 0)
+                    lp.width = 1;
+                if (lp.height == 0)
+                    lp.height = 1;
+                mTextEdit.setLayoutParams(lp);
+            }
             mTextEdit.setFocusable(true);
             mTextEdit.setFocusableInTouchMode(true);
             mTextEdit.setVisibility(View.VISIBLE);
             mTextEdit.requestFocus();
-            imm.restartInput(mTextEdit);
-            imm.showSoftInput(mTextEdit, InputMethodManager.SHOW_FORCED);
+            // after the layout pass, when the box really has focus
+            final View edit = mTextEdit;
+            edit.post(() -> {
+                edit.requestFocus();
+                imm.restartInput(edit);
+                imm.showSoftInput(edit, InputMethodManager.SHOW_FORCED);
+            });
         } else {
             imm.hideSoftInputFromWindow(mTextEdit.getWindowToken(), 0);
             if (keyboardOption != 3) {

@@ -456,6 +456,22 @@ void TilesFramework::reconfigure_fonts()
         finfo.font->configure_font();
 }
 
+#ifdef __ANDROID__
+FontWrapper* TilesFramework::touch_fit_crt_font(int chars, int width)
+{
+    FontWrapper *font = m_crt_font;
+    const int full = Options.tile_font_crt_size;
+    for (int size = full - 1;
+         size >= max(6, full * 6 / 10)
+         && (int) font->char_width() * chars > width;
+         --size)
+    {
+        font = load_font(Options.tile_font_crt_file.c_str(), size, true);
+    }
+    return font;
+}
+#endif
+
 FontWrapper* TilesFramework::load_font(const char *font_file, int font_size,
                               bool default_on_fail, bool use_cached)
 {

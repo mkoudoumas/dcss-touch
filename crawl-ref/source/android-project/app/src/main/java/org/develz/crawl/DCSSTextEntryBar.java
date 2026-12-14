@@ -108,6 +108,17 @@ public class DCSSTextEntryBar extends FrameLayout {
         return mode;
     }
 
+    /** Pixels at the top of `below` (the game picture) covered by the
+     *  words bar, 0 when it is hidden. */
+    public int topCoverPx(View below) {
+        if (mode != MODE_TEXT || below == null || textBar.getHeight() == 0)
+            return 0;
+        int[] bar = new int[2], game = new int[2];
+        textBar.getLocationOnScreen(bar);
+        below.getLocationOnScreen(game);
+        return Math.max(0, bar[1] + textBar.getHeight() - game[1]);
+    }
+
     /** Pixels at the bottom of the screen covered by the number pad. */
     public int bottomCoverPx() {
         return (mode == MODE_NUMBER || mode == MODE_DECIMAL) ? numberPad.getHeight() : 0;
