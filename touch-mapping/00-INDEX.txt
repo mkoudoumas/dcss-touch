@@ -7,7 +7,31 @@ Base: DCSS 0.35.0, branch "touch", https://github.com/mkoudoumas/dcss-touch
 Source code lives in crawl-ref/source/
 
 
-RESUME HERE (last session ended 2026-12-13)
+RESUME HERE (last session ended 2026-12-14)
+-----------------------------------------------------------------------------
+  END OF 2026-12-14, all pushed (up to 6c3239b). The looks overhaul,
+  launcher, Advanced... (old keyboards kept, default Disabled) are done.
+  GAP AUDIT done 2026-12-14 (list in chat, summarised here). Built and
+  pushed from it: 1 Keys popup = send any key (01 section 25), 2 shop
+  Yes / No + "$" button, 3 multi-select Accept button (worked already,
+  now gold), 5 game code compiled -O2 (Application.mk APP_OPTIM), plus
+  the Here strip (01 section 27). STILL OPEN from the audit, in the
+  order recommended:
+   4  unfolding the Fold mid-game (screen size change) - untested
+   20 a "How to play on touch" help page
+   21 save backup / export (uninstall deletes saves)
+   6  tutorial / hint texts that talk about keys
+   22 own app id (same as the official app) - needs a save move
+   23 GitHub release APK + README; 24 inner screen / landscape;
+   25 accessibility; plus the "LATER" items below (volume-key zoom
+   setting, Random name, fling scrolling, Dungeon overview hints,
+   inscription chips, share morgue, Repeat button, species scroll).
+  Never seen on a screen yet: a real shop purchase, Cancel long press
+  in a text box, gold "Accept" button. User installs with Android
+  Studio Run (wireless debugging can hang at "Launching": Stop, unlock
+  the phone, Run again). NEXT: user play-tests on the phone.
+
+OLDER NOTES (2026-12-13)
 -----------------------------------------------------------------------------
   DONE 2026-12-14 (tested by the user on the Z Fold6 cover screen,
   968 x 2376 px = only about 368 dp wide): menus no longer wider than the
