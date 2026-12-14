@@ -220,7 +220,13 @@ public:
     // of `chars` characters fits in `width` pixels; the normal font if it
     // already fits.
     FontWrapper* touch_fit_crt_font(int chars, int width);
-    int touch_window_width() const { return m_windowsz.x; }
+    // Re-pick the menu font for the current window width (Menu size, but
+    // never so big that 40 letters do not fit across)
+    void touch_refit_crt_font();
+    int m_touch_crt_base = 0; // menu font size at 100%
+    int m_touch_crt_want = 0; // ... times Menu size
+    // (window manager, not m_windowsz: that is in device pixels early on)
+    int touch_window_width() const;
 #endif
     FontWrapper* get_msg_font() const { return m_msg_font; }
     FontWrapper* get_stat_font() const { return m_stat_font; }

@@ -789,7 +789,13 @@ public:
 protected:
     void wrap_text_to_size(int width, int height);
 
+#ifdef __ANDROID__
+    // Touch UI: text wraps unless told otherwise, so no line can make a
+    // screen wider than a narrow phone
+    bool wrap_text = true;
+#else
     bool wrap_text = false;
+#endif
     bool ellipsize = false;
 
     formatted_string m_text;

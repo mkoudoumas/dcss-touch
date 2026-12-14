@@ -728,6 +728,8 @@ public:
         grid->column_flex_grow(0) = 1;
 #ifndef __ANDROID__
         grid->column_flex_grow(1) = 10;
+#else
+        grid->stretch_h = true; // Touch UI: the lists use the full width
 #endif
 
         m_root->add_child(std::move(grid));

@@ -316,8 +316,10 @@ void TilesFramework::calculate_default_options()
 #ifdef __ANDROID__
     if (auto_crt_font)
     {
+        m_touch_crt_base = Options.tile_font_crt_size;
         Options.tile_font_crt_size =
             max(8, Options.tile_font_crt_size * jni_menu_size_percent() / 100);
+        m_touch_crt_want = Options.tile_font_crt_size;
     }
 #endif
 # ifdef __ANDROID__
@@ -383,18 +385,7 @@ bool TilesFramework::initialise()
     m_crt_font    = load_font(Options.tile_font_crt_file.c_str(),
                               Options.tile_font_crt_size, true);
 #ifdef __ANDROID__
-    // Touch UI: however big the Menu size, keep at least 40 letters across
-    // the screen (popup border and padding aside), or menus run off the
-    // edge on a narrow phone. (The window size is still in device pixels
-    // here, the font in logical ones.)
-    const int logical_w = display_density.device_to_logical(m_windowsz.x);
-    while (m_crt_font && Options.tile_font_crt_size > 8
-           && (int)m_crt_font->char_width() * 40 > logical_w - 70)
-    {
-        Options.tile_font_crt_size--;
-        m_crt_font = load_font(Options.tile_font_crt_file.c_str(),
-                               Options.tile_font_crt_size, true);
-    }
+    touch_refit_crt_font();
 #endif
     m_msg_font    = load_font(Options.tile_font_msg_file.c_str(),
                               Options.tile_font_msg_size, true);
@@ -471,12 +462,37 @@ void TilesFramework::reconfigure_fonts()
 }
 
 #ifdef __ANDROID__
+int TilesFramework::touch_window_width() const
+{
+    return wm ? wm->screen_width() : m_windowsz.x;
+}
+
+void TilesFramework::touch_refit_crt_font()
+{
+    // (not m_windowsz: early on it is in device pixels, before the game
+    // scale is known; the window manager always answers in UI units)
+    const int logical_width = wm ? wm->screen_width() : 0;
+    if (m_touch_crt_want <= 0 || logical_width <= 0)
+        return; // the player set the font size: leave it
+    int size = m_touch_crt_want;
+    FontWrapper *font = load_font(Options.tile_font_crt_file.c_str(), size,
+                                  true);
+    while (font && size > 8 && (int)font->char_width() * 40 > logical_width - 70)
+        font = load_font(Options.tile_font_crt_file.c_str(), --size, true);
+    if (!font)
+        return;
+    m_crt_font = font;
+    Options.tile_font_crt_size = size;
+}
+
 FontWrapper* TilesFramework::touch_fit_crt_font(int chars, int width)
 {
     FontWrapper *font = m_crt_font;
     const int full = Options.tile_font_crt_size;
+    // (as small as 60% of the 100% size, however big the Menu size)
+    const int base = m_touch_crt_base > 0 ? m_touch_crt_base : full;
     for (int size = full - 1;
-         size >= max(6, full * 6 / 10)
+         size >= max(6, base * 6 / 10)
          && (int) font->char_width() * chars > width;
          --size)
     {
@@ -569,6 +585,9 @@ void TilesFramework::resize()
 {
     update_dpi();
     calculate_default_options();
+#ifdef __ANDROID__
+    touch_refit_crt_font();
+#endif
     do_layout();
     ui::resize(m_windowsz.x, m_windowsz.y);
     if (wm)
@@ -585,6 +604,9 @@ void TilesFramework::resize_event(int w, int h)
 
     update_dpi();
     calculate_default_options();
+#ifdef __ANDROID__
+    touch_refit_crt_font();
+#endif
     do_layout();
     wm->resize(m_windowsz);
 }
