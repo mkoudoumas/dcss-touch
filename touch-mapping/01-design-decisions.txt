@@ -418,6 +418,10 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
     gold filled  = the main / usual choice  (label starts with '*')
     red          = dangerous                (label starts with '!')
     dim grey     = Close / Cancel / rare (More...)
+  Switches that are ON (swipe-run) and the map's TRAVEL use the gold
+  main-choice look; the CONTINUE bar fills with gold. The stats line
+  under the bars is Alegreya with fixed-width numbers, dim names and
+  wide gaps between the groups.
   The marks work in C++ popup labels too (only labels longer than one
   character). Marked so far: "*Rest until healed", "!Delete all
   waypoints", "!Convert (to one of them)". Fire (red), Travel (green)

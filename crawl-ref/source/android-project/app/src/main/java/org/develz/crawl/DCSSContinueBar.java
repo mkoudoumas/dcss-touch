@@ -34,8 +34,9 @@ public class DCSSContinueBar extends TextView {
 
     private static final long READY_DELAY_MS = 500;
 
-    private static final int COLOR_EMPTY = Color.parseColor("#0c3941");  // dark_green
-    private static final int COLOR_FULL = Color.parseColor("#268868");   // light_green
+    // (DCSSTheme: stone, filling with the gold of a main choice)
+    private static final int COLOR_EMPTY = Color.parseColor("#2b2621");
+    private static final int COLOR_FULL = Color.parseColor("#5a451f");
     private static final int COLOR_DANGER = Color.parseColor("#8a1c1c");
 
     private final Paint fillPaint = new Paint();
@@ -52,9 +53,9 @@ public class DCSSContinueBar extends TextView {
         this.vibrateOnDanger = vibrateOnDanger;
         setText("CONTINUE");
         setGravity(Gravity.CENTER);
-        setTextColor(Color.WHITE);
+        setTextColor(Color.parseColor("#ffe7ad"));
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        setTypeface(Typeface.DEFAULT_BOLD);
+        DCSSTheme.font(this, true);
         setLetterSpacing(0.1f);
         setBackgroundColor(COLOR_EMPTY);
         setVisibility(View.GONE);
@@ -124,6 +125,10 @@ public class DCSSContinueBar extends TextView {
     protected void onDraw(Canvas canvas) {
         fillPaint.setColor(forced ? COLOR_DANGER : COLOR_FULL);
         canvas.drawRect(0, 0, getWidth() * fill, getHeight(), fillPaint);
+        // the theme's bronze edge along the top
+        fillPaint.setColor(forced ? COLOR_DANGER : DCSSTheme.PANEL_BORDER);
+        canvas.drawRect(0, 0, getWidth(), Math.max(1f,
+                getResources().getDisplayMetrics().density * 1.5f), fillPaint);
         super.onDraw(canvas);
     }
 

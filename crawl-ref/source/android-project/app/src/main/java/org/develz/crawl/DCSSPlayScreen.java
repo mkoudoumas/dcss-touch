@@ -233,9 +233,11 @@ public class DCSSPlayScreen extends FrameLayout {
         topBar.addView(row1);
 
         statLine = new TextView(context);
-        statLine.setTextColor(Color.parseColor("#dddddd"));
-        statLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        statLine.setTypeface(Typeface.MONOSPACE);
+        statLine.setTextColor(DCSSTheme.TEXT);
+        statLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        DCSSTheme.font(statLine, false);
+        // numbers all one width, so the line does not jiggle as they change
+        statLine.setFontFeatureSettings("lnum, tnum");
         statLine.setSingleLine(true);
         statLine.setEllipsize(TextUtils.TruncateAt.END);
         topBar.addView(statLine);
@@ -384,7 +386,7 @@ public class DCSSPlayScreen extends FrameLayout {
         mapBar.addView(aimButton("Lvl \u25BC", COLOR_BUTTON, 1f, v -> host.send("]")));
         mapBar.addView(aimButton("Go to\u2026", COLOR_BUTTON, 1.1f, v -> showTravelMenu(true)));
         mapBar.addView(aimButton("More\u2026", COLOR_BUTTON, 1.1f, v -> showMapOptions()));
-        View travel = aimButton("TRAVEL", Color.parseColor("#2e7d4f"), 1.5f, v -> host.send("."));
+        View travel = aimButton("TRAVEL", COLOR_MAIN, 1.5f, v -> host.send("."));
         travel.setOnLongClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             showTravelMenu(true);
@@ -513,7 +515,9 @@ public class DCSSPlayScreen extends FrameLayout {
             // (only when swipes move you, i.e. the pad is off)
             ((View) runButton.getParent()).setVisibility(padOn ? View.GONE : View.VISIBLE);
             runButton.setText("Swipe and hold to run: " + (swipeRun ? "ON" : "OFF"));
-            runButton.setBackground(rounded(swipeRun ? Color.parseColor("#2e7d4f") : COLOR_BUTTON));
+            runButton.setBackground(pressable(swipeRun ? COLOR_MAIN : COLOR_BUTTON));
+            runButton.setTextColor(DCSSTheme.textColor(swipeRun
+                    ? DCSSTheme.Kind.PRIMARY : DCSSTheme.Kind.NORMAL));
         }
         // pad button size
         int size = dp(PAD_BUTTON_DPS[padSize]);
@@ -969,9 +973,22 @@ public class DCSSPlayScreen extends FrameLayout {
         mpBar.setVisibility(mpMax > 0 ? View.VISIBLE : View.GONE);
         mpBar.set(mp, mpMax, "MP " + mp + "/" + mpMax);
         xpBar.set(Math.max(xp, 0), 100, xp < 0 ? "XL " + xl : "XL " + xl + "  " + xp + "%");
-        statLine.setText("AC " + f[6] + " EV " + f[7] + " SH " + f[8]
-                + "  Str " + f[9] + " Int " + f[10] + " Dex " + f[11]
-                + "  " + f[12] + "  $" + f[13]);
+        // (proportional font: wider gaps between the groups, dim names
+        // and bright numbers, so it reads at a glance)
+        final String in = "\u2002", between = "\u2003\u2003";
+        String[][] stat = {
+            {"AC ", f[6], in}, {"EV ", f[7], in}, {"SH ", f[8], between},
+            {"Str ", f[9], in}, {"Int ", f[10], in}, {"Dex ", f[11], between},
+            {"", f[12], between}, {"$", f[13], ""}};
+        SpannableStringBuilder line = new SpannableStringBuilder();
+        for (String[] s : stat) {
+            int start = line.length();
+            line.append(s[0]);
+            line.setSpan(new ForegroundColorSpan(DCSSTheme.TEXT_DIM), start,
+                         line.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            line.append(s[1]).append(s[2]);
+        }
+        statLine.setText(line);
 
         String[] cells = {f[6], f[7], f[8], f[9], f[10], f[11], f[12],
                           f[14].replaceFirst("^\\S+ ", ""), "$" + f[13]};
@@ -1299,7 +1316,9 @@ public class DCSSPlayScreen extends FrameLayout {
     private View aimButton(String label, int color, float weight, View.OnClickListener click) {
         TextView tv = new TextView(getContext());
         tv.setText(label);
-        tv.setTextColor(color == COLOR_BUTTON ? DCSSTheme.TEXT : Color.WHITE);
+        tv.setTextColor(color == COLOR_BUTTON ? DCSSTheme.TEXT
+                        : color == COLOR_MAIN
+                        ? DCSSTheme.textColor(DCSSTheme.Kind.PRIMARY) : Color.WHITE);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         DCSSTheme.font(tv, true);
         tv.setGravity(Gravity.CENTER);
@@ -1380,12 +1399,16 @@ public class DCSSPlayScreen extends FrameLayout {
     // (DCSSTheme: the plain button colour is stone with a bronze edge, the
     // held-down grey is the theme's pressed look, others keep their colour)
     private static final int COLOR_PRESSED = Color.parseColor("#3a3a3a");
+    // the theme's gold "main choice" button (TRAVEL, a switch that is on)
+    private static final int COLOR_MAIN = Color.parseColor("#4f3c1b");
 
     private GradientDrawable rounded(int color) {
         if (color == COLOR_BUTTON)
             return DCSSTheme.button(getContext(), DCSSTheme.Kind.NORMAL);
         if (color == COLOR_PRESSED)
             return DCSSTheme.pressed(getContext());
+        if (color == COLOR_MAIN)
+            return DCSSTheme.button(getContext(), DCSSTheme.Kind.PRIMARY);
         return DCSSTheme.coloured(getContext(), color);
     }
 
