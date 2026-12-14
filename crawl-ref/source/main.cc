@@ -2877,16 +2877,28 @@ static void _touch_unselect()
 }
 
 enum touch_action_type { TA_CMD, TA_TRAVEL, TA_EXAMINE, TA_OPEN, TA_CLOSE,
-                         TA_AIM, TA_TRAVEL_PICKUP };
+                         TA_AIM, TA_TRAVEL_PICKUP, TA_STEP_PICKUP };
 
-// "Travel here and pick up": the tile to pick up from once travel ends
-// there (travel stopped early, e.g. by a monster = nothing is picked up)
+// "Travel here and pick up" / "Step here and pick up": the tile to pick
+// up from once you get there (travel stopped early, e.g. by a monster, or
+// a blocked step = nothing is picked up). Decided only after a turn has
+// passed: a queued step has not happened yet when this is first checked.
 static coord_def _touch_pickup_target;
+static int _touch_pickup_turn = -1;
+
+static void _touch_pickup_set(const coord_def &gc)
+{
+    _touch_pickup_target = gc;
+    _touch_pickup_turn = you.num_turns;
+}
 
 static void _touch_pickup_on_arrival()
 {
-    if (!in_bounds(_touch_pickup_target) || you.running)
+    if (!in_bounds(_touch_pickup_target) || you.running
+        || you.num_turns == _touch_pickup_turn)
+    {
         return;
+    }
     const bool there = you.pos() == _touch_pickup_target;
     _touch_pickup_target = coord_def();
     // (autopickup may already have taken it, e.g. gold)
@@ -2966,6 +2978,12 @@ static void _touch_action_menu(const coord_def &gc)
                 {
                     opts.push_back({"Step here", TA_CMD,
                                     _touch_dir_cmd(CMD_MOVE_LEFT, delta)});
+                    if (you.visible_igrd(gc) != NON_ITEM)
+                    {
+                        opts.push_back({"Step here and pick up",
+                                        TA_STEP_PICKUP,
+                                        _touch_dir_cmd(CMD_MOVE_LEFT, delta)});
+                    }
                     // invisible monsters (gap G2)
                     opts.push_back({"Attack this square", TA_CMD,
                                     _touch_dir_cmd(CMD_ATTACK_LEFT, delta)});
@@ -3039,7 +3057,11 @@ static void _touch_action_menu(const coord_def &gc)
     case TA_TRAVEL_PICKUP:
         start_travel(gc);
         if (you.running)
-            _touch_pickup_target = gc;
+            _touch_pickup_set(gc);
+        break;
+    case TA_STEP_PICKUP:
+        macro_buf_add_cmd(opt.cmd);
+        _touch_pickup_set(gc);
         break;
     case TA_EXAMINE: full_describe_square(gc);     break;
     case TA_OPEN:    open_door_action(delta);      break;

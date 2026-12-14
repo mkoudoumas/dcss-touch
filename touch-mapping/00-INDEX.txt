@@ -82,6 +82,14 @@ RESUME HERE (last session ended 2026-12-13)
   and once the game waits for a command on that tile, Pick up (only if
   something is still there - autopickup takes gold). Travel stopped
   early = nothing (main.cc _touch_pickup_on_arrival). Tested with darts.
+  Added after a phone report: "Step here and pick up" on a tile NEXT to
+  you with items (the adjacent menu had no pick up option). The arrival
+  check waits until a turn has passed (the queued step comes later).
+  Built, not tested on the emulator (a rat blocked the setup).
+  Reported once, NOT reproduced (user: ignore unless it comes back): a
+  far item tile without "Travel here and pick up" until the player had
+  stood on it. Suspect: visible_igrd (real items) vs map_knowledge
+  (what the map shows) - use cell.item() if it happens again.
   Not done: the remembered species is highlighted but may be scrolled
   out of view.
   NEXT (user, 2026-12-14): SPELLS with the mage (Ciroivath, Deep Elf
