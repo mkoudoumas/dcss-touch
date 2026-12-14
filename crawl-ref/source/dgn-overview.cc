@@ -37,6 +37,9 @@
 #include "traps.h"
 #include "unicode.h"
 #include "zot.h"
+#ifdef __ANDROID__
+#include "syscalls.h"
+#endif
 
 enum annotation_menu_commands
 {
@@ -746,7 +749,24 @@ void display_overview()
     string disp = overview_description_string(true);
     linebreak_string(disp, 80);
     dgn_overview overview(disp);
+#ifdef __ANDROID__
+    // Touch UI (06-menus C20): the "press G / _ / $ / !" keys as buttons
+    string keys = "[<w>G</w>] Travel";
+    if (!altars_present.empty())
+        keys += "  [<w>_</w>] Altars";
+    if (!shops_present.empty())
+        keys += "  [<w>$</w>] Shops";
+    keys += "  [<w>!</w>] Add note  [<w>?</w>] Branch info";
+    char keypress;
+    {
+        // (only while the overview is up, not during what the key starts)
+        touch_screen_keys touch_keys(keys);
+        keypress = overview.show();
+    }
+    _process_command(keypress);
+#else
     _process_command(overview.show());
+#endif
 }
 
 static void _process_command(const char keypress)

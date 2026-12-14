@@ -335,6 +335,28 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
     game (SDLActivity.onNativeKeyDown / onNativeKeyUp).
   - First piece built this way: the CONTINUE bar (DCSSContinueBar.java).
 
+20. TEXT SIZE + ROW SPACING, START SCREENS                      (2026-12-14)
+  - Launcher: Text size Normal / Large / Extra large / Huge (100-300%,
+    menu font only, never so big that 40 letters do not fit across) and
+    Row spacing Compact / Normal / Roomy (room around a row's text; rows
+    never under 48 dp). The user plays Huge + Compact. No live change.
+  - All text wraps on Android; start screens use the full width; a tap
+    on a start-screen entry first shows its description, a second tap
+    (or Choose) takes it.
+
+21. DIRECTION PAD AND RUNNING                                    (2026-12-14)
+  - Swipe-and-hold to run was first rejected (a step only happens when
+    the finger lifts - that is the safety). Instead:
+  - Burger > Movement settings: Direction pad On / Off (3 x 3 beside the
+    log, side Right / Left). Tap = step, hold (run delay) = the game's
+    run (Shift + direction; stops at monsters, items, doors, junctions),
+    middle = wait, hold = rest (5). While it is on, swipes do not move.
+  - Swipe-run (pad off): RUN toggle on the top bar; swipe and keep the
+    finger down for the run delay = run. Lifting earlier = one step.
+  - Run delay 0.5 / 1 / 1.5 / 2 s (default 1 s), shared by both.
+  - A new touch stops a run (sends Ctrl-R, silent; Esc printed
+    "Unknown command").
+
 15. OPEN QUESTIONS (not decided yet)
 -----------------------------------------------------------------------------
   - Portrait only, or landscape too? (leaning portrait first)

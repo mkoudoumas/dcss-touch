@@ -66,8 +66,20 @@ RESUME HERE (last session ended 2026-12-13)
   tiles.touch_row_height(content_h) is the one rule (menu.cc rows,
   outer-menu.cc buttons, skill-menu.cc). Bars stay fixed; settings are
   launcher-only (no live change) - user's choice.
+  Then (user): MOVEMENT (01-design-decisions 21): direction pad + run
+  delay + swipe-run, burger > Movement settings. Tested on the emulator
+  (pad both sides, step, hold = run, swipe-hold = run, log wraps to
+  the narrower width; lines from before the pad stay clipped).
+  LEFTOVERS done 2026-12-14: "Where to?" bar (Up / Down a level, Last
+  target, Waypoints, Altars, Help - Menu::touch_keys, an outside
+  touch_screen_keys is replaced by the menu's own); Dungeon overview
+  bar (Travel, Altars, Shops, Add note, Branch info); end-of-game
+  inventory has Close / Previous / Next (fixed by the start-screen
+  screen-mode rule); a question asked in the log ("Confirm with quit")
+  is shown above Cancel / Keyboard / OK (cio.cc, touch_text_prompt) -
+  the phone keyboard covered it.
   Not done: the remembered species is highlighted but may be scrolled
-  out of view.
+  out of view; "travel there and pick it up" in one step.
   NEXT (user, 2026-12-14): SPELLS with the mage (Ciroivath, Deep Elf
   Hedge Wizard, saved on the emulator).
   CRASH SEEN ONCE (phone, 2026-12-14 09:29, user: "if it happens again
@@ -193,6 +205,7 @@ MAPPING COMPLETE (2026-12-10) - WHAT TO BUILD, IN ORDER
       main menu.
       GAP found in test: the end-of-game inventory list has no Close
       button (only the back gesture closes it) -> add one
+      SOLVED 2026-12-14: it has Close / Previous / Next now.
    d. Lists cannot be scrolled by dragging (G10, 06 N4)
       BUILT + TESTED 2026-12-11 (ui.cc touch_drag). Fixed: Android's touch code
       sends no press at the start of a drag, so finger movement starts it.

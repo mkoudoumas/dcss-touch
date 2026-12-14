@@ -45,6 +45,8 @@ public class DCSSTextEntryBar extends FrameLayout {
     private static final int COLOR_CANCEL = Color.parseColor("#404040");
 
     private final Listener listener;
+    private final LinearLayout textPanel; // question (if any) + textBar
+    private final TextView promptView;
     private final LinearLayout textBar;
     private final LinearLayout numberPad;
     private final TextView decimalKey;
@@ -70,7 +72,21 @@ public class DCSSTextEntryBar extends FrameLayout {
         });
         textBar.addView(keyboard);
         textBar.addView(makeKey("OK", "\r", COLOR_OK));
-        addView(textBar, new FrameLayout.LayoutParams(
+        // The question being answered, when the game asks it in the log
+        // at the bottom (the phone keyboard would cover it there)
+        textPanel = new LinearLayout(context);
+        textPanel.setOrientation(LinearLayout.VERTICAL);
+        textPanel.setBackground(panelBackground());
+        textPanel.setClickable(true);
+        promptView = new TextView(context);
+        promptView.setTextColor(Color.WHITE);
+        promptView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        promptView.setPadding(dp(12), dp(10), dp(12), dp(2));
+        promptView.setVisibility(View.GONE);
+        textPanel.addView(promptView);
+        textBar.setBackground(null);
+        textPanel.addView(textBar);
+        addView(textPanel, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
         // Numbers: bottom pad
@@ -95,13 +111,22 @@ public class DCSSTextEntryBar extends FrameLayout {
     /** Must be called on the UI thread. */
     public void setMode(int newMode) {
         mode = newMode;
-        textBar.setVisibility(mode == MODE_TEXT ? View.VISIBLE : View.GONE);
+        textPanel.setVisibility(mode == MODE_TEXT ? View.VISIBLE : View.GONE);
+        if (mode != MODE_TEXT)
+            setPrompt("");
         numberPad.setVisibility(mode == MODE_NUMBER || mode == MODE_DECIMAL
                                 ? View.VISIBLE : View.GONE);
         decimalKey.setVisibility(mode == MODE_DECIMAL ? View.VISIBLE : View.INVISIBLE);
         setVisibility(mode == MODE_NONE ? View.GONE : View.VISIBLE);
         if (mode != MODE_NONE)
             bringToFront();
+    }
+
+    /** The question to show above the buttons; "" hides it. */
+    public void setPrompt(String text) {
+        boolean show = text != null && !text.trim().isEmpty();
+        promptView.setText(show ? text.trim() : "");
+        promptView.setVisibility(show ? View.VISIBLE : View.GONE);
     }
 
     public int getMode() {
@@ -111,12 +136,12 @@ public class DCSSTextEntryBar extends FrameLayout {
     /** Pixels at the top of `below` (the game picture) covered by the
      *  words bar, 0 when it is hidden. */
     public int topCoverPx(View below) {
-        if (mode != MODE_TEXT || below == null || textBar.getHeight() == 0)
+        if (mode != MODE_TEXT || below == null || textPanel.getHeight() == 0)
             return 0;
         int[] bar = new int[2], game = new int[2];
-        textBar.getLocationOnScreen(bar);
+        textPanel.getLocationOnScreen(bar);
         below.getLocationOnScreen(game);
-        return Math.max(0, bar[1] + textBar.getHeight() - game[1]);
+        return Math.max(0, bar[1] + textPanel.getHeight() - game[1]);
     }
 
     /** Pixels at the bottom of the screen covered by the number pad. */

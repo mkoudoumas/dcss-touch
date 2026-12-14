@@ -604,6 +604,10 @@ int line_reader::getkey()
 int line_reader::read_line_core(bool reset_cursor)
 {
 #ifdef __ANDROID__
+    // a question in the log (no screen of its own) is under the phone
+    // keyboard: show it above the Cancel / Keyboard / OK bar too
+    if (touch_keyboard)
+        touch_text_prompt(ui::has_layout() ? "" : get_last_messages(1));
     touch_text_entry touch_keyboard_shown(touch_keyboard);
 #endif
     length = strlen(buffer);

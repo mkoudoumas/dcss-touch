@@ -1233,6 +1233,17 @@ public class SDLActivity extends AppCompatActivity {
         mMenuPopup.showPopup("Menu", labels, sends, "Close", "\u0001", false);
     }
 
+    // Touch UI: called by the game (JNI) before a typed answer is read in
+    // the log: the question, shown above Cancel / Keyboard / OK.
+    public static void jniTextPrompt(String text) {
+        if (mSingleton == null)
+            return;
+        mSingleton.runOnUiThread(() -> {
+            if (mTextEntryBar != null)
+                mTextEntryBar.setPrompt(text);
+        });
+    }
+
     // Touch UI: called by the game (JNI) while it reads typed text.
     // mode: 0 = none, 1 = words (phone keyboard), 2 = number pad,
     // 3 = number pad with a decimal point (see DCSSTextEntryBar).

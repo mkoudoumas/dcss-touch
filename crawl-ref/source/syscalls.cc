@@ -832,6 +832,23 @@ static void _touch_entry_update()
     _jni_text_entry(want);
 }
 
+void touch_text_prompt(const std::string &text)
+{
+    JNIEnv *env = Android_JNI_GetEnv();
+    jclass cls = _sdl_class(env);
+    if (!cls)
+        return;
+    jmethodID mid = env->GetStaticMethodID(cls, "jniTextPrompt",
+                                           "(Ljava/lang/String;)V");
+    if (mid)
+    {
+        jstring js = env->NewStringUTF(text.c_str());
+        env->CallStaticVoidMethod(cls, mid, js);
+        env->DeleteLocalRef(js);
+    }
+    env->DeleteLocalRef(cls);
+}
+
 void touch_text_entry_begin(const void *owner)
 {
     touch_text_entry_end(owner); // never twice for one owner

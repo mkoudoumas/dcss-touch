@@ -2894,7 +2894,21 @@ level_pos prompt_translevel_target(int prompt_flags, string& dest_name)
     // This keeps things consistent for the player.
     // XX I can't figure out how the above comment relates to this check..
     if (pm.prompt_branches.size() > 0)
+    {
+#ifdef __ANDROID__
+        // Touch UI (05-map-screen C): the prompt's keys as screen buttons
+        string keys = "[<<] Up a level  [>] Down a level"; // ("<<" = '<')
+        if (pm.has_default_target())
+            keys += "  [<w>Tab</w>] Last target";
+        if (pm.mode_allowed(TravelPromptMenu::Mode::waypoints))
+            keys += "  [<w>*</w>] Waypoints";
+        if (pm.mode_allowed(TravelPromptMenu::Mode::altars))
+            keys += "  [<w>_</w>] Altars";
+        keys += "  [<w>?</w>] Help";
+        pm.touch_keys = keys; // (a menu's own bar replaces outside ones)
+#endif
         menu_result = pm.run();
+    }
 
     if (menu_result == ID_CANCEL)
         return target;

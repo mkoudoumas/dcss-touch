@@ -183,6 +183,10 @@ void touch_turn_autosave();
 // (numbers), plus OK / Cancel. Text boxes can nest, so this is a stack
 // keyed by an owner pointer; the top entry decides what is shown.
 enum class touch_entry_mode { none = 0, text = 1, number = 2, decimal = 3 };
+// The question a typed answer is for, shown above Cancel / Keyboard / OK
+// ("" = none): for questions asked in the log, which the phone keyboard
+// covers.
+void touch_text_prompt(const std::string &text);
 void touch_text_entry_begin(const void *owner);
 void touch_text_entry_end(const void *owner);
 
