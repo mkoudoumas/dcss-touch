@@ -99,9 +99,6 @@ enum class spret
 void surge_power(const int enhanced);
 void surge_power_wand(const int mp_cost);
 
-#ifdef __ANDROID__
-void touch_favourite_spells();
-#endif
 int list_spells(bool toggle_with_I = true, bool transient = false,
                 bool viewing = false, bool allow_preselect = true,
                 const string &title = "cast");

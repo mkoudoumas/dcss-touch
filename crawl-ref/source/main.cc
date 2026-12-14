@@ -207,6 +207,7 @@ static void _prep_input();
 static command_type _get_next_cmd();
 #ifdef __ANDROID__
 static void _touch_pickup_on_arrival();
+static void _touch_apply_autofight_stop();
 #endif
 static keycode_type _get_next_keycode();
 static command_type _keycode_to_command(keycode_type key);
@@ -1272,6 +1273,9 @@ static void _input()
 
         // Flush messages and display message window.
         msgwin_new_cmd();
+#ifdef __ANDROID__
+    _touch_apply_autofight_stop();
+#endif
 
 #ifdef __ANDROID__
         _touch_pickup_on_arrival();
@@ -3074,15 +3078,230 @@ static void _touch_action_menu(const coord_def &gc)
     }
 }
 
+// A button popup (title + one button per label + Cancel); returns the
+// chosen index or -1.
+static int _touch_pick(const string &title, const vector<string> &labels)
+{
+    vector<string> sends;
+    for (size_t i = 0; i < labels.size(); i++)
+        sends.push_back(string(1, (char) ('a' + i)));
+    mouse_control mc(MOUSE_MODE_PROMPT);
+    touch_choice_popup popup(title, labels, sends, "Cancel", "\x1b");
+    while (true)
+    {
+        const int key = getchm();
+        if (key == CK_REDRAW)
+        {
+            redraw_screen();
+            update_screen();
+            continue;
+        }
+        if (key_is_escape(key) || crawl_state.seen_hups)
+            return -1;
+        if (key >= 'a' && key < 'a' + (int) labels.size())
+            return key - 'a';
+    }
+}
+
+// Long press Items: the inventory list with only the things you use up
+// or activate (potions, scrolls, wands / evocables, throwing items). A
+// tap opens the item's description with its actions, like the inventory.
+static void _touch_use_items()
+{
+    vector<const item_def *> v;
+    for (const item_def &it : you.inv)
+    {
+        if (!it.defined())
+            continue;
+        switch (it.base_type)
+        {
+        case OBJ_POTIONS: case OBJ_SCROLLS: case OBJ_WANDS:
+        case OBJ_MISCELLANY: case OBJ_BAUBLES: case OBJ_MISSILES:
+            v.push_back(&it);
+            break;
+        default:
+            break;
+        }
+    }
+    if (v.empty())
+    {
+        mpr("You carry nothing to use up or activate (potions, scrolls, "
+            "wands, evocables, throwing items).");
+        return;
+    }
+    InvMenu menu(MF_SINGLESELECT | MF_ALLOW_FORMATTING | MF_SECONDARY_SCROLL);
+    menu.set_type(menu_type::describe);
+    menu.load_items(v);
+    menu.set_title("Use an item: tap one to see it and what you can do");
+    menu.show(true);
+    redraw_screen();
+    update_screen();
+}
+
+// Long press Fight. The stop level is the game's autofight_stop option
+// (auto-fight refuses below this % of HP), kept with the character.
+#define TOUCH_AF_STOP_KEY "touch_autofight_stop"
+
+static void _touch_apply_autofight_stop()
+{
+    static int applied = -2;
+    const int want = you.props.exists(TOUCH_AF_STOP_KEY)
+                     ? you.props[TOUCH_AF_STOP_KEY].get_int() : -1;
+    if (want == applied)
+        return;
+    applied = want;
+    if (want >= 0)
+        Options.read_option_line(make_stringf("autofight_stop = %d", want), true);
+}
+
+static void _touch_fight_menu()
+{
+    const int stop = you.props.exists(TOUCH_AF_STOP_KEY)
+                     ? you.props[TOUCH_AF_STOP_KEY].get_int() : 50;
+    const int c = _touch_pick("Auto-fight", {
+        "Fight without moving",
+        make_stringf("Stop auto-fight below: %s (change)",
+                     stop ? make_stringf("%d%% HP", stop).c_str() : "never"),
+    });
+    if (c == 0)
+        macro_buf_add_cmd(CMD_AUTOFIGHT_NOMOVE);
+    else if (c == 1)
+    {
+        const int levels[] = { 0, 25, 50, 70 };
+        const int l = _touch_pick(
+            "Auto-fight refuses to attack when your HP is below:",
+            { "Never stop", "25% HP", "50% HP (game default)", "70% HP" });
+        if (l >= 0)
+        {
+            you.props[TOUCH_AF_STOP_KEY] = levels[l];
+            _touch_apply_autofight_stop();
+            mprf("Auto-fight now %s.", levels[l]
+                 ? make_stringf("stops below %d%% HP", levels[l]).c_str()
+                 : "never stops because of low HP");
+        }
+    }
+}
+
+// Long press Explore: important places of this level that you have seen
+// (05-map-screen idea, "points of interest"), grouped, nearest first;
+// a tap travels there.
+static string _touch_compass(const coord_def &d)
+{
+    string s;
+    if (d.y < 0) s += "N";
+    if (d.y > 0) s += "S";
+    if (d.x > 0) s += "E";
+    if (d.x < 0) s += "W";
+    return s;
+}
+
+static void _touch_places()
+{
+    struct place { int group; int dist; coord_def pos; string name;
+                   dungeon_feature_type feat; };
+    vector<place> places;
+    for (rectangle_iterator ri(1); ri; ++ri)
+    {
+        const map_cell &cell = env.map_knowledge(*ri);
+        if (!cell.seen() && !cell.mapped())
+            continue;
+        const dungeon_feature_type feat = cell.feat();
+        const command_type dir = feat_stair_direction(feat);
+        int group;
+        if (dir == CMD_GO_DOWNSTAIRS)
+            group = 0;
+        else if (dir == CMD_GO_UPSTAIRS)
+            group = 1;
+        else if (feat_is_altar(feat))
+            group = 2;
+        else if (feat == DNGN_ENTER_SHOP)
+            group = 3;
+        else if (dir != CMD_NO_CMD || feat == DNGN_TRANSPORTER)
+            group = 4;
+        else
+            continue;
+        string name = feature_description_at(*ri, false, DESC_A);
+        if (name.empty())
+            continue;
+        name[0] = toupper_safe(name[0]);
+        places.push_back({ group, grid_distance(you.pos(), *ri), *ri, name,
+                           feat });
+    }
+    if (places.empty())
+    {
+        mpr("You have not seen any stairs, altars or shops on this level "
+            "yet. Long press Explore again after exploring a bit.");
+        return;
+    }
+    sort(places.begin(), places.end(), [](const place &a, const place &b)
+         { return a.group != b.group ? a.group < b.group : a.dist < b.dist; });
+
+    static const char *group_names[] = {
+        "Ways down", "Ways up", "Altars", "Shops", "Portals and other places"
+    };
+    Menu menu(MF_SINGLESELECT | MF_ALLOW_FORMATTING | MF_ARROWS_SELECT
+              | MF_INIT_HOVER, "places");
+    menu.set_title(new MenuEntry("Places on this level: tap one to travel "
+                                 "there", MEL_TITLE));
+    int last_group = -1;
+    int letter = 0;
+    for (size_t i = 0; i < places.size(); i++)
+    {
+        const place &p = places[i];
+        if (p.group != last_group)
+        {
+            menu.add_entry(new MenuEntry(group_names[p.group], MEL_SUBTITLE));
+            last_group = p.group;
+        }
+        const string where = p.pos == you.pos() ? "you are here"
+            : make_stringf("%d tile%s %s", p.dist, p.dist == 1 ? "" : "s",
+                           _touch_compass(p.pos - you.pos()).c_str());
+        MenuEntry *me = new MenuEntry(make_stringf("%s  <darkgrey>(%s)</darkgrey>",
+                                                   p.name.c_str(), where.c_str()),
+                                      MEL_ITEM, 1, index_to_letter(letter++ % 52));
+        me->add_tile(tile_def(tileidx_feature_base(p.feat)));
+        me->data = (void *) &places[i];
+        menu.add_entry(me);
+    }
+    MenuEntry *other = new MenuEntry("Other levels\u2026 (dungeon overview)",
+                                     MEL_ITEM, 1, '*');
+    menu.add_entry(other);
+
+    const place *chosen = nullptr;
+    bool overview = false;
+    menu.on_single_selection = [&](const MenuEntry &item)
+    {
+        if (&item == other)
+            overview = true;
+        else
+            chosen = static_cast<const place *>(item.data);
+        return false;
+    };
+    menu.show();
+    redraw_screen();
+    update_screen();
+    if (overview)
+        macro_buf_add_cmd(CMD_DISPLAY_OVERMAP);
+    else if (chosen && chosen->pos != you.pos())
+        start_travel(chosen->pos);
+}
+
 static void _touch_map()
 {
     int kind, x, y;
     if (!touch_map_take(kind, x, y))
         return;
-    if (kind == 3) // long press on the Spells button
+    // long presses on the bottom bar
+    if (kind >= 3 && kind <= 6)
     {
         _touch_unselect();
-        touch_favourite_spells();
+        switch (kind)
+        {
+        case 3: macro_buf_add_cmd(CMD_MEMORISE_SPELL); break; // Spells
+        case 4: _touch_use_items(); break;                     // Items
+        case 5: _touch_fight_menu(); break;                    // Fight
+        case 6: _touch_places(); break;                        // Explore
+        }
         return;
     }
     if (kind == 2)

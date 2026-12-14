@@ -214,46 +214,14 @@ static string _touch_spell_row(spell_type spell, bool transient)
                         col.c_str(), spell_mana(spell), col.c_str());
 }
 
-// Favourite spells (01-design-decisions section 16), kept with the
-// character: a list of spell numbers.
-#define TOUCH_FAV_SPELLS_KEY "touch_fav_spells"
-
-static vector<spell_type> _touch_fav_spells()
-{
-    vector<spell_type> v;
-    if (!you.props.exists(TOUCH_FAV_SPELLS_KEY))
-        return v;
-    for (const string &s : split_string(",", you.props[TOUCH_FAV_SPELLS_KEY].get_string()))
-    {
-        const spell_type sp = static_cast<spell_type>(atoi(s.c_str()));
-        if (is_valid_spell(sp))
-            v.push_back(sp);
-    }
-    return v;
-}
-
-static void _touch_set_fav_spells(const vector<spell_type> &v)
-{
-    string s;
-    for (spell_type sp : v)
-        s += make_stringf("%s%d", s.empty() ? "" : ",", (int) sp);
-    you.props[TOUCH_FAV_SPELLS_KEY] = s;
-}
-
-static bool _touch_is_fav(spell_type spell)
-{
-    const auto v = _touch_fav_spells();
-    return find(v.begin(), v.end(), spell) != v.end();
-}
-
 static bool _touch_on_fire_button(spell_type spell)
 {
     return *you.quiver_action.get() == *quiver::spell_to_action(spell);
 }
 
-// A spell's description with Cast / Favourite / Fire button. Favourite and
-// Fire button change at once and the description stays open (the button
-// shows the new state). Returns true if Cast was pressed.
+// A spell's description with Cast / Fire button. Fire button changes at
+// once and the description stays open (the button shows the new state).
+// Returns true if Cast was pressed.
 static bool _touch_spell_actions(spell_type spell, bool can_cast)
 {
     while (true)
@@ -261,24 +229,11 @@ static bool _touch_spell_actions(spell_type spell, bool can_cast)
         string bar;
         if (can_cast)
             bar += "[c] Cast  ";
-        bar += _touch_is_fav(spell) ? "[f] Favourite \u2713  "
-                                    : "[f] Add to favourites  ";
         bar += _touch_on_fire_button(spell) ? "[q] On Fire button \u2713"
                                            : "[q] Put on Fire button";
-        const int key = describe_spell_touch(spell, bar, can_cast ? "cfq" : "fq");
+        const int key = describe_spell_touch(spell, bar, can_cast ? "cq" : "q");
         if (key == 'c' && can_cast)
             return true;
-        if (key == 'f')
-        {
-            auto v = _touch_fav_spells();
-            auto it = find(v.begin(), v.end(), spell);
-            if (it != v.end())
-                v.erase(it);
-            else
-                v.push_back(spell);
-            _touch_set_fav_spells(v);
-            continue;
-        }
         if (key == 'q')
         {
             if (!_touch_on_fire_button(spell))
@@ -294,65 +249,9 @@ static bool _touch_spell_actions(spell_type spell, bool can_cast)
     }
 }
 
-// "Cast" chosen from the favourite spells menu: cast_a_spell uses this
-// spell instead of asking (the cast itself runs as a normal command).
-static spell_type _touch_pending_spell = SPELL_NO_SPELL;
 // The spell list was closed by "Memorise spells": no "Okay, then."
 static bool _touch_spell_list_quiet = false;
 
-void touch_favourite_spells()
-{
-    _touch_pending_spell = SPELL_NO_SPELL;
-    vector<spell_type> favs;
-    for (spell_type sp : _touch_fav_spells())
-        if (you.has_spell(sp))
-            favs.push_back(sp);
-    if (favs.empty())
-    {
-        mpr("No favourite spells yet. Tap a spell in the Spells list, then "
-            "\"Add to favourites\".");
-        return;
-    }
-
-    Menu menu(MF_SINGLESELECT | MF_ALLOW_FORMATTING | MF_ARROWS_SELECT
-              | MF_INIT_HOVER, "spell");
-    menu.set_title(new MenuEntry("Favourite spells: tap = cast, "
-                                 "long press = description", MEL_TITLE));
-    menu.menu_action = Menu::ACT_EXECUTE;
-    for (size_t i = 0; i < favs.size(); ++i)
-    {
-        MenuEntry *me = new MenuEntry(_touch_spell_row(favs[i], true),
-                                      MEL_ITEM, 1, index_to_letter(i));
-        me->colour = spell_highlight_by_utility(favs[i], COL_UNKNOWN, true);
-        me->add_tile(tile_def(tileidx_spell(favs[i])));
-        me->data = &favs[i];
-        menu.add_entry(me);
-    }
-    spell_type chosen = SPELL_NO_SPELL;
-    menu.on_single_selection = [&chosen](const MenuEntry &item)
-    {
-        chosen = *static_cast<spell_type *>(item.data);
-        return false;
-    };
-    menu.on_examine = [&chosen](const MenuEntry &item)
-    {
-        const spell_type sp = *static_cast<spell_type *>(item.data);
-        if (_touch_spell_actions(sp, true))
-        {
-            chosen = sp;
-            return false;
-        }
-        return true;
-    };
-    menu.show();
-    redraw_screen();
-    update_screen();
-    if (chosen != SPELL_NO_SPELL)
-    {
-        _touch_pending_spell = chosen;
-        macro_buf_add_cmd(CMD_CAST_SPELL);
-    }
-}
 #endif
 
 class SpellMenuEntry : public ToggleableMenuEntry
@@ -1152,13 +1051,6 @@ spret cast_a_spell(bool check_range, spell_type spell, dist *_target,
         Hints.hints_spell_counter++;
 
 #ifdef __ANDROID__
-    // cast from the favourite spells menu
-    if (spell == SPELL_NO_SPELL && _touch_pending_spell != SPELL_NO_SPELL)
-    {
-        if (you.has_spell(_touch_pending_spell))
-            spell = _touch_pending_spell;
-        _touch_pending_spell = SPELL_NO_SPELL;
-    }
     _touch_spell_list_quiet = false;
 #endif
 

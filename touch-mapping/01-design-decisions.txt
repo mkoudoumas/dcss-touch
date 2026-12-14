@@ -317,6 +317,9 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
     favourited it from its description.
   - LONG PRESS a spell in the favourite spells menu (safety) -> its
     DESCRIPTION with Cast / Favourite / Close.
+  CHANGED 2026-12-14 (user): favourite spells REMOVED - memorised spells
+  are already a short chosen list (max 21). Long press Spells = the
+  Memorise screen. The rest below stays (minus the favourite button).
   BUILT 2026-12-14 (spl-cast.cc, spl-book.cc, describe.cc
   describe_spell_touch): option spell_menu = true on Android; spell list
   rows = name, fail %, MP (fit the phone); description bar = Close / Cast
@@ -383,3 +386,25 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   - Quick slots -> DECIDED as FAVOURITES on long press Inventory (16).
     Favourite SPELLS: DECIDED (16).
   - New items found by the mapping are listed in 00-INDEX.txt "GAPS"
+
+
+22. BOTTOM BAR LONG PRESSES                                    (2026-12-14)
+-----------------------------------------------------------------------------
+  Items     -> "Use an item": the inventory list with only potions,
+               scrolls, wands / evocables / baubles, throwing items
+               (grouped). Tap = the description with its action buttons
+               (user: NO quick-use on tap - a wrong tap can waste a rare
+               item; no item favourites, not worth the hassle).
+  Spells    -> the Memorise screen.
+  Abilities -> nothing.
+  Fire      -> choose what to fire (quiver menu, as before).
+  Explore   -> "Places on this level" (Caves of Qud idea): ways down, ways
+               up, altars, shops, portals/other, nearest first with
+               "N tiles NE"; tap = travel; "Other levels..." = overview.
+  Fight     -> "Fight without moving" (CMD_AUTOFIGHT_NOMOVE) and "Stop
+               auto-fight below: X% HP" (the game's autofight_stop, 50 by
+               default; 0/25/50/70 kept with the character in you.props).
+  Wait      -> Rest until healed (5) / Wait 10 / Wait 50 turns (the game's
+               repeat command: "0", number, "s"); both stop by themselves
+               when a monster comes into view.
+  Game-side ones use nativeMapTouch kinds 3-6 (main.cc _touch_map).

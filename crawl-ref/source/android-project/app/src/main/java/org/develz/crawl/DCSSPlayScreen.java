@@ -307,22 +307,34 @@ public class DCSSPlayScreen extends FrameLayout {
         bottomBar.setBackgroundColor(COLOR_BAR);
         bottomBar.setPadding(dp(2), dp(3), dp(2), dp(3));
         bottomBar.setClickable(true);
-        bottomBar.addView(bottomButton(R.drawable.dcss_cmd_inventory, "Items", "i", null));
-        // Spells: tap = the spell list, long press = favourite spells
-        View spells = bottomButton(R.drawable.dcss_cmd_cast_spell, "Spells", "z", null);
-        spells.setOnLongClickListener(v -> {
+        // Long presses (01-design-decisions section 22): Items = use an
+        // item list, Spells = memorise, Fire = what to fire, Explore =
+        // places on this level, Fight = fight without moving / stop level,
+        // Wait = rest / wait N turns. The game-side ones go through
+        // mapTouch kinds 3-6 (main.cc _touch_map).
+        bottomBar.addView(nativeLongPress(
+                bottomButton(R.drawable.dcss_cmd_inventory, "Items", "i", null), 4));
+        bottomBar.addView(nativeLongPress(
+                bottomButton(R.drawable.dcss_cmd_cast_spell, "Spells", "z", null), 3));
+        bottomBar.addView(bottomButton(R.drawable.dcss_cmd_ability, "Abilities", "a", null));
+        bottomBar.addView(bottomButton(R.drawable.dcss_cmd_fire, "Fire", "f", "Q"));
+        bottomBar.addView(nativeLongPress(
+                bottomButton(R.drawable.dcss_cmd_explore, "Explore", "o", null), 6));
+        bottomBar.addView(nativeLongPress(
+                bottomButton(R.drawable.dcss_cmd_autofight, "Fight", "\t", null), 5));
+        View waitButton = bottomButton(R.drawable.dcss_cmd_waiting, "Wait", "s", null);
+        waitButton.setOnLongClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             setLookMode(false);
-            host.mapTouch(3, 0, 0);
+            // 5 = rest (until healed; when healed it waits up to 100
+            // turns); 0 N s = the game's "repeat command N times" with
+            // wait. Both stop by themselves when a monster comes into view.
+            host.showChoices("Rest or wait", new String[] {
+                "Rest until healed", "Wait 10 turns", "Wait 50 turns",
+            }, new String[] { "5", "010s", "050s" });
             return true;
         });
-        bottomBar.addView(spells);
-        bottomBar.addView(bottomButton(R.drawable.dcss_cmd_ability, "Abilities", "a", null));
-        // Fire: tap = fire the quivered item, long press = choose what to fire
-        bottomBar.addView(bottomButton(R.drawable.dcss_cmd_fire, "Fire", "f", "Q"));
-        bottomBar.addView(bottomButton(R.drawable.dcss_cmd_explore, "Explore", "o", null));
-        bottomBar.addView(bottomButton(R.drawable.dcss_cmd_autofight, "Fight", "\t", null));
-        bottomBar.addView(bottomButton(R.drawable.dcss_cmd_waiting, "Wait", "s", null));
+        bottomBar.addView(waitButton);
         addView(bottomBar, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, dp(BOTTOM_BAR_DP), Gravity.BOTTOM));
 
@@ -1302,6 +1314,17 @@ public class DCSSPlayScreen extends FrameLayout {
         lp.setMargins(dp(2), 0, dp(2), 0);
         tv.setLayoutParams(lp);
         return tv;
+    }
+
+    /** Long press = a game-side menu (mapTouch kind). */
+    private View nativeLongPress(View b, int kind) {
+        b.setOnLongClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            setLookMode(false);
+            host.mapTouch(kind, 0, 0);
+            return true;
+        });
+        return b;
     }
 
     private View bottomButton(int icon, String label, String tap, String longPress) {
