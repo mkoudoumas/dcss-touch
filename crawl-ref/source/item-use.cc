@@ -1187,6 +1187,11 @@ static item_def* _item_swap_prompt(const vector<item_def*>& candidates)
         return candidates[0];
 
     // Default to a menu for larger choices
+#ifdef __ANDROID__
+    // Touch UI (03-prompts P5): always the list (tap the item to take off,
+    // Close = cancel) instead of the letter question
+    return _item_swap_menu(candidates);
+#endif
     if (candidates.size() > 3 || ui::has_layout())
         return _item_swap_menu(candidates);
 

@@ -142,12 +142,16 @@ shared UI code. 27 found, all listed.
           (the "Confirm with . or Enter" text nearby is targeting ->
            04-targeting.txt)
 
+[done 2026-12-14, untested] P4: choice popup (shout + 5 ally orders +
+          Cancel), shout.cc
 [fix] P4  shout.cc:552  _issue_orders_prompt()
           "What are your orders?" t / a / r / s / g / f, ANY other key cancels
           WHEN: shout / command allies.
           TOUCH: decided in G7 (00-INDEX.txt): buttons in the long-press
           menus. A stray tap must never silently cancel.
 
+[done 2026-12-14, untested] P5: Android always uses the game's item
+          list (_item_swap_menu), tap the item to take off
 [fix] P5  item-use.cc:1221  _item_swap_prompt()
           "(? for menu, Esc to cancel)  X or Y" - which item to take off
           WHEN: equipping something when both slots are full (e.g. a third

@@ -38,6 +38,9 @@
 #include "terrain.h"
 #include "view.h"
 #include "viewchar.h"
+#ifdef __ANDROID__
+#include "syscalls.h"
+#endif
 
 static noise_grid _noise_grid;
 static void _monster_apply_noise(monster *mons,
@@ -549,6 +552,33 @@ static int _issue_orders_prompt()
 
     flush_prev_message(); // buffer doesn't get flushed otherwise
 
+#ifdef __ANDROID__
+    // Touch UI (03-prompts P4): one button per order + Cancel, so a stray
+    // tap never answers the question
+    vector<string> labels, sends;
+    if (!you.cannot_speak())
+    {
+        string cap_shout = you.shout_verb(false);
+        cap_shout[0] = toupper_safe(cap_shout[0]);
+        labels.push_back(cap_shout + "! (wakes monsters)");
+        sends.push_back("t");
+    }
+    if (_can_order())
+    {
+        labels.push_back("Allies: attack a new target\u2026");
+        sends.push_back("a");
+        labels.push_back("Allies: follow me");
+        sends.push_back("f");
+        labels.push_back("Allies: stop attacking");
+        sends.push_back("s");
+        labels.push_back("Allies: guard this area");
+        sends.push_back("g");
+        labels.push_back("Allies: retreat!");
+        sends.push_back("r");
+    }
+    touch_choice_popup popup("What are your orders?", labels, sends,
+                             "Cancel", "\x1b");
+#endif
     const int keyn = get_ch();
     clear_messages();
     return keyn;
