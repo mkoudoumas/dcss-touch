@@ -605,6 +605,9 @@ public:
         m_root->set_cross_alignment(Widget::Align::STRETCH);
 
         auto about = make_shared<Text>(opening_screen());
+#ifdef __ANDROID__
+        about->set_wrap_text(true); // Touch UI: no line past a narrow screen
+#endif
         about->set_margin_for_crt(0, 0, 1, 0);
         about->set_margin_for_sdl(0, 0, 10, 0);
 
@@ -624,8 +627,16 @@ public:
         input_text->set_margin_for_crt(0, 0, 1, 0);
         input_text->set_margin_for_sdl(0, 0, 10, 10);
 
+#ifdef __ANDROID__
+        // Touch UI: one column, each label above what it names
+        auto name_box = make_shared<Box>(Box::HORZ);
+        name_box->add_child(std::move(name_prompt));
+        name_box->add_child(input_text);
+        grid->add_child(std::move(name_box), 0, 0);
+#else
         grid->add_child(std::move(name_prompt), 0, 0);
         grid->add_child(input_text, 1, 0);
+#endif
 
         descriptions = make_shared<Switcher>();
 
@@ -644,8 +655,16 @@ public:
         game_modes_menu->min_size().height = 2;
 #endif
 
+#ifdef __ANDROID__
+        // Touch UI: the labels go above the lists, which get the full width
+        const int mode_row = 2, save_row = 4;
+        grid->add_child(std::move(mode_prompt), 0, 1);
+        grid->add_child(game_modes_menu, 0, mode_row);
+#else
+        const int mode_row = 1, save_row = 2;
         grid->add_child(std::move(mode_prompt), 0, 1);
         grid->add_child(game_modes_menu, 1, 1);
+#endif
 
         save_games_menu = make_shared<OuterMenu>(num_saves > 1, 1, num_saves + 1);
         if (num_saves > 0)
@@ -663,18 +682,23 @@ public:
             save_games_menu->descriptions = descriptions;
 
             _construct_save_games_menu(save_games_menu, chars);
+#ifdef __ANDROID__
+            grid->add_child(std::move(save_prompt), 0, 3);
+            grid->add_child(save_games_menu, 0, save_row);
+#else
             grid->add_child(std::move(save_prompt), 0, 2);
             grid->add_child(save_games_menu, 1, 2);
+#endif
 
             game_modes_menu->linked_menus[2] = save_games_menu;
             save_games_menu->linked_menus[0] = game_modes_menu;
 
-            grid->row_flex_grow(1) = 1000;
-            grid->row_flex_grow(2) = 1;
+            grid->row_flex_grow(mode_row) = 1000;
+            grid->row_flex_grow(save_row) = 1;
 #if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
             // Touch UI: the saved games (how a game is continued) get an
             // equal share and at least two finger-sized rows
-            grid->row_flex_grow(1) = 1;
+            grid->row_flex_grow(mode_row) = 1;
             save_games_menu->min_size().height =
                 OuterMenu::touch_row_height() * min(num_saves + 1, 2);
 #endif
@@ -702,7 +726,9 @@ public:
         }
 
         grid->column_flex_grow(0) = 1;
+#ifndef __ANDROID__
         grid->column_flex_grow(1) = 10;
+#endif
 
         m_root->add_child(std::move(grid));
 
@@ -729,8 +755,12 @@ public:
         if (recent_error_messages())
             instructions_text += " (<red>Errors during initialization!</red>)";
 
-        m_root->add_child(make_shared<Text>(
-                        formatted_string::parse_string(instructions_text)));
+        auto instructions = make_shared<Text>(
+                        formatted_string::parse_string(instructions_text));
+#ifdef __ANDROID__
+        instructions->set_wrap_text(true);
+#endif
+        m_root->add_child(std::move(instructions));
 
         descriptions->set_margin_for_crt(1, 0, 0, 0);
         descriptions->set_margin_for_sdl(10, 0, 0, 0);

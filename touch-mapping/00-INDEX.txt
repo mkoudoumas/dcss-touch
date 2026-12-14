@@ -44,8 +44,15 @@ RESUME HERE (last session ended 2026-12-13)
   width (Popup::touch_full_width), and the "What is your name today?"
   screen opens the phone keyboard + Cancel/Keyboard/OK bar (it reads raw
   keys, so it holds a touch_text_entry itself).
+  MENU SIZE (user, 2026-12-14): Normal 100 / Large 150 / Extra large 200
+  / Huge 300 (no Small; pref "menu_size_v2", old Large + Extra large ->
+  Large). Scales the menu font (tile_font_crt_size) and the row height;
+  the font is capped so 40 letters fit across the screen (tilesdl.cc,
+  window still in DEVICE px there: device_to_logical). The start menu is
+  one column on Android (labels above lists, text wraps); a Grid child
+  spanning 2 columns hit ASSERT(extra >= 0) in Grid::layout_track.
   Not done: the remembered species is highlighted but may be scrolled
-  out of view.
+  out of view; the cap is computed once at start (open the app folded).
   NEXT (user, 2026-12-14): SPELLS with the mage (Ciroivath, Deep Elf
   Hedge Wizard, saved on the emulator).
   CRASH SEEN ONCE (phone, 2026-12-14 09:29, user: "if it happens again

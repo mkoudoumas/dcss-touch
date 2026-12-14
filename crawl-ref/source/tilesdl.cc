@@ -382,6 +382,20 @@ bool TilesFramework::initialise()
 
     m_crt_font    = load_font(Options.tile_font_crt_file.c_str(),
                               Options.tile_font_crt_size, true);
+#ifdef __ANDROID__
+    // Touch UI: however big the Menu size, keep at least 40 letters across
+    // the screen (popup border and padding aside), or menus run off the
+    // edge on a narrow phone. (The window size is still in device pixels
+    // here, the font in logical ones.)
+    const int logical_w = display_density.device_to_logical(m_windowsz.x);
+    while (m_crt_font && Options.tile_font_crt_size > 8
+           && (int)m_crt_font->char_width() * 40 > logical_w - 70)
+    {
+        Options.tile_font_crt_size--;
+        m_crt_font = load_font(Options.tile_font_crt_file.c_str(),
+                               Options.tile_font_crt_size, true);
+    }
+#endif
     m_msg_font    = load_font(Options.tile_font_msg_file.c_str(),
                               Options.tile_font_msg_size, true);
     m_stat_font   = load_font(Options.tile_font_stat_file.c_str(),

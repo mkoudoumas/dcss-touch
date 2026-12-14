@@ -64,7 +64,9 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
     private boolean vibrateDanger;
 
     // Touch UI: Menu size (index into MENU_SIZE_PERCENT)
-    private static final int[] MENU_SIZE_PERCENT = {85, 100, 125, 150};
+    // (stored as "menu_size_v2"; the old "menu_size" was Small 85 / Normal
+    // 100 / Large 125 / Extra large 150)
+    private static final int[] MENU_SIZE_PERCENT = {100, 150, 200, 300};
     private int menuSizeOption;
 
     @Override
@@ -90,9 +92,15 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
         extraKeyboardOption = preferences.getInt("extra_keyboard", 0);
         fullScreen = preferences.getBoolean("full_screen", true);
         vibrateDanger = preferences.getBoolean("vibrate_danger", true);
-        menuSizeOption = preferences.getInt("menu_size", 1);
+        if (!preferences.contains("menu_size_v2")) {
+            // Old choice: Small / Normal -> Normal, Large / Extra large
+            // (125 / 150) -> Large (150)
+            int old = preferences.getInt("menu_size", 1);
+            preferences.edit().putInt("menu_size_v2", old >= 2 ? 1 : 0).apply();
+        }
+        menuSizeOption = preferences.getInt("menu_size_v2", 0);
         if (menuSizeOption < 0 || menuSizeOption >= MENU_SIZE_PERCENT.length)
-            menuSizeOption = 1;
+            menuSizeOption = 0;
 
         // Density is the relationship between px and dp
         density = getResources().getDisplayMetrics().density;
@@ -219,7 +227,7 @@ public class DCSSLauncher extends AppCompatActivity implements AdapterView.OnIte
             preferences.edit().putInt("extra_keyboard", position).apply();
         } else if (parent.getId() == R.id.menuSizeSpinner) {
             menuSizeOption = position;
-            preferences.edit().putInt("menu_size", position).apply();
+            preferences.edit().putInt("menu_size_v2", position).apply();
         }
     }
 
