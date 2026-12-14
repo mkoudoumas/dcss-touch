@@ -41,6 +41,12 @@
 
 using namespace ui;
 
+#ifdef __ANDROID__
+static void _touch_skill_bar();
+// a skill was long-pressed: describe it (see UISkillMenu::on_event)
+static skill_type _touch_describe_pending = SK_NONE;
+#endif
+
 menu_letter2 SkillMenuEntry::m_letter;
 SkillMenu skm;
 
@@ -65,7 +71,14 @@ bool SkillTextTileItem::handle_mouse(const wm_mouse_event& me)
         skill_type sk = skill_type(get_id());
         if (is_invalid_skill(sk))
             return false;
+#ifdef __ANDROID__
+        // Touch UI: shown by UISkillMenu::on_event once this row's code
+        // is done: the description's button bar resizes the screen, which
+        // rebuilds the rows (this one included)
+        _touch_describe_pending = sk;
+#else
         describe_skill(sk);
+#endif
         return true;
     }
     else
@@ -1960,6 +1973,30 @@ bool UISkillMenu::on_event(const Event& ev)
     mev.py -= m_region.y;
 
     int key = skm.handle_mouse(mev);
+#ifdef __ANDROID__
+    if (_touch_describe_pending != SK_NONE)
+    {
+        const skill_type sk = _touch_describe_pending;
+        _touch_describe_pending = SK_NONE;
+        // the description gets its own bar: Close, and (for skills that
+        // have them) the spell failure details ('!' toggles them)
+        {
+            string details;
+            get_skill_description(sk, false, &details);
+            vector<string> labels, sends;
+            if (!details.empty())
+            {
+                labels.push_back("Spell failure details (on / off)");
+                sends.push_back("!");
+            }
+            touch_choice_popup bar("", labels, sends, "Close", "\x1b",
+                                   true);
+            describe_skill(sk);
+        }
+        _touch_skill_bar(); // the skill screen's own bar again
+        return true;
+    }
+#endif
     if (key && key != CK_NO_KEY)
     {
         wm_keyboard_event fake_key = {0};
