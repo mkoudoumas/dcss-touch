@@ -453,6 +453,7 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   spacing as rows that open a themed DCSSChoicePopup with the current
   choice in gold; Full screen, Vibrate on danger as gold switches),
   More (Past characters = the morgue; Advanced... = Edit init file and
-  Mods), and a quiet version line. Hidden and kept off: Virtual
-  keyboard, Extra directional pad, Keyboard size (the pre-touch
-  on-screen keyboards; the touch UI has its own controls).
+  Mods), and a quiet version line. The pre-touch on-screen keyboards
+  (Virtual keyboard, Extra directional pad) are also under Advanced...
+  (the user wanted them kept, not removed), Disabled by default on a
+  fresh install; Keyboard size has no setting (stored value kept).

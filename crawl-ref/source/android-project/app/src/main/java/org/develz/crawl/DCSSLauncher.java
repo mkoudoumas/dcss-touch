@@ -76,9 +76,10 @@ public class DCSSLauncher extends AppCompatActivity {
 
     // Touch UI (01-design-decisions section 24): the launcher in the
     // game's look (DCSSTheme): logo, a big Play, the display settings,
-    // Past characters and Advanced... The old on-screen keyboard settings
-    // (Virtual keyboard, Extra directional pad, Keyboard size) are hidden
-    // and kept off: the touch UI has its own controls.
+    // Past characters and Advanced... The old on-screen keyboards
+    // (Virtual keyboard, Extra directional pad) are under Advanced... and
+    // Disabled unless the player turns them on (the touch UI has its own
+    // controls); Keyboard size keeps its stored value, with no setting.
     private FrameLayout root;
     private DCSSChoicePopup popup;
     private TextView textSizeValue, rowSpacingValue;
@@ -92,10 +93,9 @@ public class DCSSLauncher extends AppCompatActivity {
         boolean isTV = getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
 
         preferences = getPreferences(Context.MODE_PRIVATE);
-        // the old keyboards stay off (hidden settings)
-        keyboardOption = 0;
-        extraKeyboardOption = 0;
-        preferences.edit().putInt("keyboard", 0).putInt("extra_keyboard", 0).apply();
+        // the old keyboards: Disabled unless turned on under Advanced...
+        keyboardOption = preferences.getInt("keyboard", 0);
+        extraKeyboardOption = preferences.getInt("extra_keyboard", 0);
         fullScreen = preferences.getBoolean("full_screen", true);
         vibrateDanger = preferences.getBoolean("vibrate_danger", true);
         if (!preferences.contains("menu_size_v2")) {
@@ -113,7 +113,7 @@ public class DCSSLauncher extends AppCompatActivity {
 
         density = getResources().getDisplayMetrics().density;
         defaultKbSizeDp = Math.round(getResources().getDimension(R.dimen.key_height) / density);
-        keyboardSizePx = defaultKbSizeDp * density;
+        keyboardSizePx = preferences.getInt("keyboard_size", defaultKbSizeDp) * density;
 
         buildScreen();
 
@@ -219,9 +219,7 @@ public class DCSSLauncher extends AppCompatActivity {
         TextView past = button("Past characters", DCSSTheme.Kind.NORMAL, 17);
         past.setOnClickListener(this::openMorgue);
         TextView adv = button("Advanced\u2026", DCSSTheme.Kind.QUIET, 17);
-        adv.setOnClickListener(v -> popup.showPopup("Advanced",
-                new String[] { "Edit init file (game options)", "Mods (game data files)" },
-                new String[] { "init", "mods" }, "Close", "close", false));
+        adv.setOnClickListener(v -> showAdvanced());
         LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.MATCH_PARENT, 1f);
         half.setMargins(0, 0, dp(4), 0);
@@ -252,10 +250,29 @@ public class DCSSLauncher extends AppCompatActivity {
 
     private String choosing = "";
 
+    private void showAdvanced() {
+        choosing = "";
+        String[] kbd = getResources().getStringArray(R.array.keyboard_options);
+        String[] extra = getResources().getStringArray(R.array.extra_keyboard_options);
+        popup.showPopup("Advanced", new String[] {
+                "Edit init file (game options)", "Mods (game data files)",
+                "Virtual keyboard: " + kbd[clamp(keyboardOption, kbd.length)],
+                "Extra directional pad: " + extra[clamp(extraKeyboardOption, extra.length)]
+            }, new String[] { "init", "mods", "kbd", "extra" },
+            "Close", "close", false);
+    }
+
+    private static int clamp(int i, int n) {
+        return i < 0 || i >= n ? 0 : i;
+    }
+
     private void choose(String title, String[] options, String what) {
         choosing = what;
         String[] sends = new String[options.length];
-        int current = what.equals("size") ? menuSizeOption : rowSpacingOption;
+        int current = what.equals("size") ? menuSizeOption
+                    : what.equals("kbd") ? keyboardOption
+                    : what.equals("extra") ? extraKeyboardOption
+                    : rowSpacingOption;
         String[] labels = new String[options.length];
         for (int i = 0; i < options.length; i++) {
             sends[i] = Integer.toString(i);
@@ -274,6 +291,16 @@ public class DCSSLauncher extends AppCompatActivity {
             openMods(null);
             return;
         }
+        if (text.equals("kbd")) {
+            choose("Virtual keyboard",
+                   getResources().getStringArray(R.array.keyboard_options), "kbd");
+            return;
+        }
+        if (text.equals("extra")) {
+            choose("Extra directional pad",
+                   getResources().getStringArray(R.array.extra_keyboard_options), "extra");
+            return;
+        }
         int i;
         try {
             i = Integer.parseInt(text);
@@ -288,6 +315,14 @@ public class DCSSLauncher extends AppCompatActivity {
             rowSpacingOption = i;
             preferences.edit().putInt("row_spacing", i).apply();
             rowSpacingValue.setText(getResources().getStringArray(R.array.row_spacing_options)[i]);
+        } else if (choosing.equals("kbd")) {
+            keyboardOption = i;
+            preferences.edit().putInt("keyboard", i).apply();
+            showAdvanced(); // back to Advanced, showing the new value
+        } else if (choosing.equals("extra")) {
+            extraKeyboardOption = i;
+            preferences.edit().putInt("extra_keyboard", i).apply();
+            showAdvanced();
         }
     }
 
