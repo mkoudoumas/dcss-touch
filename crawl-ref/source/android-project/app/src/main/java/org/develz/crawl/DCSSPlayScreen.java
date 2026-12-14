@@ -132,14 +132,18 @@ public class DCSSPlayScreen extends FrameLayout {
     // delay) = run, middle = wait / long press rest. While it is on,
     // swipe-to-move is off. Swipe-run (pad off): swipe and keep the finger
     // down for the run delay = run that way.
-    private static final int PAD_BUTTON_DP = 54;
+    // pad button size (dp): Large / Normal / Small, Large first (the size
+    // the user tested on the phone)
+    private static final int[] PAD_BUTTON_DPS = {54, 46, 40};
+    private static final String[] PAD_SIZE_NAMES = {"Large", "Normal", "Small"};
+    private int padSize; // index into PAD_BUTTON_DPS
     private static final int[] RUN_DELAYS_MS = {500, 1000, 1500, 2000};
     private final android.content.SharedPreferences prefs;
     private volatile boolean padOn, padLeft;
     private boolean swipeRun;
     private int runDelayMs;
     private final LinearLayout pad;
-    private final TextView runButton;
+    private TextView runButton; // in the stats panel (tap the top bar)
     private final Runnable swipeRunStart = this::onSwipeRunStart;
     private int swipeRunDir = -1;      // direction the run timer is for
     private long runStartedAt = 0;     // when we last started a run
@@ -172,6 +176,9 @@ public class DCSSPlayScreen extends FrameLayout {
         padLeft = prefs.getBoolean("pad_left", false);
         swipeRun = prefs.getBoolean("swipe_run", false);
         runDelayMs = prefs.getInt("run_delay_ms", 1000);
+        padSize = prefs.getInt("pad_size", 0);
+        if (padSize < 0 || padSize >= PAD_BUTTON_DPS.length)
+            padSize = 0;
         setWillNotDraw(false);
         setVisibility(View.GONE);
         arrowPaint.setColor(Color.argb(200, 255, 255, 255));
@@ -212,11 +219,6 @@ public class DCSSPlayScreen extends FrameLayout {
         recentreButton.setContentDescription("Recenter");
         recentreButton.setVisibility(View.GONE);
         row1.addView(recentreButton);
-        runButton = (TextView) topButton(0, "RUN", v -> setSwipeRun(!swipeRun));
-        runButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        runButton.setTypeface(Typeface.DEFAULT_BOLD);
-        runButton.setContentDescription("Swipe and hold to run");
-        row1.addView(runButton);
         lookButton = topButton(R.drawable.dcss_cmd_look, "Look",
                                v -> setLookMode(!lookMode));
         row1.addView(lookButton);
@@ -389,7 +391,7 @@ public class DCSSPlayScreen extends FrameLayout {
         b.setBackground(rounded(COLOR_BUTTON));
         b.setContentDescription(dir < 0 ? "Wait (hold: rest)" : "Move (hold: run)");
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                dp(PAD_BUTTON_DP), dp(PAD_BUTTON_DP));
+                dp(PAD_BUTTON_DPS[padSize]), dp(PAD_BUTTON_DPS[padSize]));
         lp.setMargins(dp(2), dp(2), dp(2), dp(2));
         b.setLayoutParams(lp);
         // tap = step / wait; hold = run / rest (the hold fires while the
@@ -446,7 +448,7 @@ public class DCSSPlayScreen extends FrameLayout {
     public int padPx(int what) {
         if (!padOn)
             return 0;
-        int side = 3 * (PAD_BUTTON_DP + 4) + 4;
+        int side = 3 * (PAD_BUTTON_DPS[padSize] + 4) + 4;
         return what == 2 ? (padLeft ? 1 : 0) : dp(side);
     }
 
@@ -487,9 +489,26 @@ public class DCSSPlayScreen extends FrameLayout {
     private void updateMovementViews() {
         pad.setVisibility(padOn && !aimMode && !mapMode ? View.VISIBLE : View.GONE);
         pad.setLayoutParams(padParams());
-        runButton.setVisibility(padOn || aimMode || mapMode ? View.GONE : View.VISIBLE);
-        runButton.setBackground(rounded(swipeRun ? Color.parseColor("#2e7d4f") : COLOR_BUTTON));
-        runButton.setTextColor(swipeRun ? Color.WHITE : Color.parseColor("#888888"));
+        if (runButton != null) {
+            // (only when swipes move you, i.e. the pad is off)
+            ((View) runButton.getParent()).setVisibility(padOn ? View.GONE : View.VISIBLE);
+            runButton.setText("Swipe and hold to run: " + (swipeRun ? "ON" : "OFF"));
+            runButton.setBackground(rounded(swipeRun ? Color.parseColor("#2e7d4f") : COLOR_BUTTON));
+        }
+        // pad button size
+        int size = dp(PAD_BUTTON_DPS[padSize]);
+        for (int r = 0; r < pad.getChildCount(); r++) {
+            LinearLayout row = (LinearLayout) pad.getChildAt(r);
+            for (int c = 0; c < row.getChildCount(); c++) {
+                View b = row.getChildAt(c);
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
+                if (lp.width != size) {
+                    lp.width = size;
+                    lp.height = size;
+                    b.setLayoutParams(lp);
+                }
+            }
+        }
     }
 
     /** Burger menu > Movement settings. */
@@ -501,6 +520,8 @@ public class DCSSPlayScreen extends FrameLayout {
         if (padOn) {
             labels.add("Pad side: " + (padLeft ? "LEFT (move right)" : "RIGHT (move left)"));
             sends.add(MOVE_SIDE);
+            labels.add("Pad size: " + PAD_SIZE_NAMES[padSize] + " (change)");
+            sends.add(MOVE_SIZE);
         } else {
             labels.add("Swipe and hold to run: " + (swipeRun ? "ON (turn off)" : "OFF (turn on)"));
             sends.add(MOVE_SWIPE_RUN);
@@ -516,6 +537,8 @@ public class DCSSPlayScreen extends FrameLayout {
     private static final String MOVE_SIDE = "\u0001mvside";
     private static final String MOVE_SWIPE_RUN = "\u0001mvswrun";
     private static final String MOVE_DELAY = "\u0001mvdelay";
+    private static final String MOVE_SIZE = "\u0001mvsize";
+    private static final String MOVE_SIZE_SET = "\u0001mvzset";
     private static final String MOVE_DELAY_SET = "\u0001mvdset";
 
     // ---- the stats panel: tap the top bar, it slides down over the map ----
@@ -600,6 +623,16 @@ public class DCSSPlayScreen extends FrameLayout {
         }));
         statsPanel.addView(buttons, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(52)));
+
+        // swipe-and-hold to run on / off (was a RUN button on the top bar)
+        LinearLayout runRow = new LinearLayout(context);
+        runRow.setOrientation(LinearLayout.HORIZONTAL);
+        runRow.setPadding(0, dp(6), 0, dp(4));
+        runButton = (TextView) aimButton("Swipe and hold to run: OFF", COLOR_BUTTON, 1f,
+                                         v -> setSwipeRun(!swipeRun));
+        runRow.addView(runButton);
+        statsPanel.addView(runRow, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(58)));
 
         TextView handle = new TextView(context);
         handle.setText("\u25B2");
@@ -761,6 +794,21 @@ public class DCSSPlayScreen extends FrameLayout {
             showMovementMenu();
         } else if (text.equals(MOVE_SWIPE_RUN)) {
             setSwipeRun(!swipeRun);
+            showMovementMenu();
+        } else if (text.equals(MOVE_SIZE)) {
+            String[] labels = new String[PAD_SIZE_NAMES.length];
+            String[] sends = new String[PAD_SIZE_NAMES.length];
+            for (int i = 0; i < PAD_SIZE_NAMES.length; i++) {
+                labels[i] = PAD_SIZE_NAMES[i] + (i == padSize ? "  \u2713" : "");
+                sends[i] = MOVE_SIZE_SET + i;
+            }
+            host.showChoices("Direction pad size", labels, sends);
+        } else if (text.startsWith(MOVE_SIZE_SET)) {
+            int s = num(text.substring(MOVE_SIZE_SET.length()));
+            padSize = (s >= 0 && s < PAD_BUTTON_DPS.length) ? s : 0;
+            prefs.edit().putInt("pad_size", padSize).apply();
+            updateMovementViews();
+            host.relayout();
             showMovementMenu();
         } else if (text.equals(MOVE_DELAY)) {
             String[] labels = new String[RUN_DELAYS_MS.length];

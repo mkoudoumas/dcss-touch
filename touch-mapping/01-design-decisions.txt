@@ -354,6 +354,10 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   - Swipe-run (pad off): RUN toggle on the top bar; swipe and keep the
     finger down for the run delay = run. Lifting earlier = one step.
   - Run delay 0.5 / 1 / 1.5 / 2 s (default 1 s), shared by both.
+  - Changed after the phone test (user): no RUN button on the top bar;
+    "Swipe and hold to run: ON / OFF" is in the stats panel (tap the top
+    bar), shown while the pad is off. Pad size Large / Normal / Small
+    (54 / 46 / 40 dp buttons), Large = the default (tested size).
   - A new touch stops a run (sends Ctrl-R, silent; Esc printed
     "Unknown command").
 
