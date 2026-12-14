@@ -91,6 +91,12 @@ void get_spell_desc(const spell_type spell, describe_info &inf);
 void describe_spell(spell_type spelled,
                     const monster_info *mon_owner = nullptr,
                     const item_def* item = nullptr);
+#ifdef __ANDROID__
+// Touch UI: the spell description with screen-bar buttons ("[k] label"
+// markup); returns the key that closed it (one of exit_keys, or Esc etc.)
+int describe_spell_touch(spell_type spell, const string &bar,
+                         const string &exit_keys);
+#endif
 
 void describe_ability(ability_type ability);
 void describe_deck(deck_type deck);

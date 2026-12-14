@@ -86,6 +86,10 @@
 #include "view.h"
 #include "viewchar.h" // stringize_glyph
 #include "xom.h"
+#ifdef __ANDROID__
+#include "quiver.h"
+#include "syscalls.h"
+#endif
 
 static int _spell_enhancement(spell_type spell);
 static int _apply_enhancement(const int initial_power,
@@ -188,6 +192,169 @@ static string _spell_extra_description(spell_type spell, bool transient)
     return desc.str();
 }
 
+#ifdef __ANDROID__
+// Touch UI (spells): a short row that fits a narrow phone screen: name,
+// fail chance, MP cost. The schools, power, range... are in the
+// description (tap a spell).
+static string _touch_spell_row(spell_type spell, bool transient)
+{
+    int highlight = spell_highlight_by_utility(spell, COL_UNKNOWN, transient);
+    if (you.duration[DUR_ENKINDLED] && highlight == COL_UNKNOWN
+        && spell_can_be_enkindled(spell))
+    {
+        highlight = LIGHTCYAN;
+    }
+    const string col = colour_to_str(highlight);
+    const string fail = spell_failure_rate_string(spell, false);
+    const int fail_w = strwidth(formatted_string::parse_string(fail).tostring());
+    return make_stringf("<%s>%s</%s>%s%s <%s>%2d MP</%s>",
+                        col.c_str(), chop_string(spell_title(spell), 22).c_str(),
+                        col.c_str(), fail.c_str(),
+                        string(max(1, 5 - fail_w), ' ').c_str(),
+                        col.c_str(), spell_mana(spell), col.c_str());
+}
+
+// Favourite spells (01-design-decisions section 16), kept with the
+// character: a list of spell numbers.
+#define TOUCH_FAV_SPELLS_KEY "touch_fav_spells"
+
+static vector<spell_type> _touch_fav_spells()
+{
+    vector<spell_type> v;
+    if (!you.props.exists(TOUCH_FAV_SPELLS_KEY))
+        return v;
+    for (const string &s : split_string(",", you.props[TOUCH_FAV_SPELLS_KEY].get_string()))
+    {
+        const spell_type sp = static_cast<spell_type>(atoi(s.c_str()));
+        if (is_valid_spell(sp))
+            v.push_back(sp);
+    }
+    return v;
+}
+
+static void _touch_set_fav_spells(const vector<spell_type> &v)
+{
+    string s;
+    for (spell_type sp : v)
+        s += make_stringf("%s%d", s.empty() ? "" : ",", (int) sp);
+    you.props[TOUCH_FAV_SPELLS_KEY] = s;
+}
+
+static bool _touch_is_fav(spell_type spell)
+{
+    const auto v = _touch_fav_spells();
+    return find(v.begin(), v.end(), spell) != v.end();
+}
+
+static bool _touch_on_fire_button(spell_type spell)
+{
+    return *you.quiver_action.get() == *quiver::spell_to_action(spell);
+}
+
+// A spell's description with Cast / Favourite / Fire button. Favourite and
+// Fire button change at once and the description stays open (the button
+// shows the new state). Returns true if Cast was pressed.
+static bool _touch_spell_actions(spell_type spell, bool can_cast)
+{
+    while (true)
+    {
+        string bar;
+        if (can_cast)
+            bar += "[c] Cast  ";
+        bar += _touch_is_fav(spell) ? "[f] Favourite \u2713  "
+                                    : "[f] Add to favourites  ";
+        bar += _touch_on_fire_button(spell) ? "[q] On Fire button \u2713"
+                                           : "[q] Put on Fire button";
+        const int key = describe_spell_touch(spell, bar, can_cast ? "cfq" : "fq");
+        if (key == 'c' && can_cast)
+            return true;
+        if (key == 'f')
+        {
+            auto v = _touch_fav_spells();
+            auto it = find(v.begin(), v.end(), spell);
+            if (it != v.end())
+                v.erase(it);
+            else
+                v.push_back(spell);
+            _touch_set_fav_spells(v);
+            continue;
+        }
+        if (key == 'q')
+        {
+            if (!_touch_on_fire_button(spell))
+            {
+                you.quiver_action.set(quiver::spell_to_action(spell));
+                quiver::set_needs_redraw();
+                mprf("Fire button: %s. Tap Fire to cast it at the nearest "
+                     "monster, long press Fire to change it.", spell_title(spell));
+            }
+            continue;
+        }
+        return false;
+    }
+}
+
+// "Cast" chosen from the favourite spells menu: cast_a_spell uses this
+// spell instead of asking (the cast itself runs as a normal command).
+static spell_type _touch_pending_spell = SPELL_NO_SPELL;
+// The spell list was closed by "Memorise spells": no "Okay, then."
+static bool _touch_spell_list_quiet = false;
+
+void touch_favourite_spells()
+{
+    _touch_pending_spell = SPELL_NO_SPELL;
+    vector<spell_type> favs;
+    for (spell_type sp : _touch_fav_spells())
+        if (you.has_spell(sp))
+            favs.push_back(sp);
+    if (favs.empty())
+    {
+        mpr("No favourite spells yet. Tap a spell in the Spells list, then "
+            "\"Add to favourites\".");
+        return;
+    }
+
+    Menu menu(MF_SINGLESELECT | MF_ALLOW_FORMATTING | MF_ARROWS_SELECT
+              | MF_INIT_HOVER, "spell");
+    menu.set_title(new MenuEntry("Favourite spells: tap = cast, "
+                                 "long press = description", MEL_TITLE));
+    menu.menu_action = Menu::ACT_EXECUTE;
+    for (size_t i = 0; i < favs.size(); ++i)
+    {
+        MenuEntry *me = new MenuEntry(_touch_spell_row(favs[i], true),
+                                      MEL_ITEM, 1, index_to_letter(i));
+        me->colour = spell_highlight_by_utility(favs[i], COL_UNKNOWN, true);
+        me->add_tile(tile_def(tileidx_spell(favs[i])));
+        me->data = &favs[i];
+        menu.add_entry(me);
+    }
+    spell_type chosen = SPELL_NO_SPELL;
+    menu.on_single_selection = [&chosen](const MenuEntry &item)
+    {
+        chosen = *static_cast<spell_type *>(item.data);
+        return false;
+    };
+    menu.on_examine = [&chosen](const MenuEntry &item)
+    {
+        const spell_type sp = *static_cast<spell_type *>(item.data);
+        if (_touch_spell_actions(sp, true))
+        {
+            chosen = sp;
+            return false;
+        }
+        return true;
+    };
+    menu.show();
+    redraw_screen();
+    update_screen();
+    if (chosen != SPELL_NO_SPELL)
+    {
+        _touch_pending_spell = chosen;
+        macro_buf_add_cmd(CMD_CAST_SPELL);
+    }
+}
+#endif
+
 class SpellMenuEntry : public ToggleableMenuEntry
 {
 public:
@@ -221,9 +388,24 @@ protected:
     {
         if (keyin == '?')
             return CMD_MENU_HELP;
+#ifdef __ANDROID__
+        // "Memorise spells" on the screen bar
+        if (keyin == '&')
+        {
+            touch_memorise = true;
+            return CMD_MENU_EXIT;
+        }
+#endif
         return ToggleableMenu::get_command(keyin);
     }
 
+public:
+#ifdef __ANDROID__
+    bool touch_memorise = false;
+    bool touch_can_cast = false;
+    int touch_cast_choice = 0;
+#endif
+protected:
     bool process_command(command_type cmd) override
     {
         if (cmd == CMD_MENU_HELP)
@@ -258,9 +440,24 @@ protected:
     bool examine_index(int i) override
     {
         ASSERT(i >= 0 && i < static_cast<int>(items.size()));
+#ifdef __ANDROID__
+        // Touch UI: tap a spell = its description with Cast / Favourite /
+        // Fire button (Cast closes the list and casts it)
+        if (items[i]->hotkeys.size())
+        {
+            const int letter = items[i]->hotkeys[0];
+            if (_touch_spell_actions(get_spell_by_letter(letter), touch_can_cast))
+            {
+                touch_cast_choice = letter;
+                return false;
+            }
+        }
+        return true;
+#else
         if (items[i]->hotkeys.size())
             describe_spell(get_spell_by_letter(items[i]->hotkeys[0]), nullptr);
         return true;
+#endif
     }
 };
 
@@ -308,6 +505,21 @@ int list_spells(bool toggle_with_I, bool transient, bool viewing,
     spell_menu.set_more(formatted_string::parse_string(more_str));
     // TODO: should allow toggling between execute and examine
     spell_menu.menu_action = viewing ? Menu::ACT_EXAMINE : Menu::ACT_EXECUTE;
+#ifdef __ANDROID__
+    // Touch UI: a tap always opens the description first (Cast is there)
+    spell_menu.touch_can_cast = !viewing;
+    spell_menu.menu_action = Menu::ACT_EXAMINE;
+    spell_menu.set_title(new ToggleableMenuEntry(
+        make_stringf("Your spells: tap one to %s  (Fail, MP)",
+                     viewing ? "read it" : "cast or read it"),
+        make_stringf("Your spells: tap one to %s  (Fail, MP)",
+                     viewing ? "read it" : "cast or read it"),
+        MEL_TITLE), true, true);
+    spell_menu.set_more(formatted_string::parse_string(make_stringf(
+        "<lightgreen>%d spell level%s left</lightgreen>",
+        player_spell_levels(), player_spell_levels() == 1 ? "" : "s")));
+    spell_menu.touch_keys = "[&] Memorise spells";
+#endif
 
     int initial_hover = 0;
     for (int i = 0; i < 52; ++i)
@@ -318,10 +530,17 @@ int list_spells(bool toggle_with_I, bool transient, bool viewing,
         if (!is_valid_spell(spell))
             continue;
 
+#ifdef __ANDROID__
+        SpellMenuEntry* me =
+            new SpellMenuEntry(_touch_spell_row(spell, transient),
+                               _touch_spell_row(spell, transient),
+                               MEL_ITEM, 1, letter);
+#else
         SpellMenuEntry* me =
             new SpellMenuEntry(_spell_base_description(spell, transient),
                                _spell_extra_description(spell, transient),
                                MEL_ITEM, 1, letter);
+#endif
         me->colour = spell_highlight_by_utility(spell, COL_UNKNOWN, transient);
         // TODO: maybe fill this from the quiver if there's a quivered spell and
         // no last cast one?
@@ -350,6 +569,16 @@ int list_spells(bool toggle_with_I, bool transient, bool viewing,
         redraw_screen();
         update_screen();
     }
+#ifdef __ANDROID__
+    if (spell_menu.touch_cast_choice)
+        choice = spell_menu.touch_cast_choice;
+    if (spell_menu.touch_memorise)
+    {
+        _touch_spell_list_quiet = true;
+        macro_buf_add_cmd(CMD_MEMORISE_SPELL);
+        return 0;
+    }
+#endif
     return choice;
 }
 
@@ -795,8 +1024,15 @@ bool can_cast_spells(bool quiet, bool ignore_silence)
 
 void do_cast_spell_cmd(bool force)
 {
-    if (cast_a_spell(!force) == spret::abort)
+    if (cast_a_spell(!force) == spret::abort
+#ifdef __ANDROID__
+        // closed by "Memorise spells": keep the queued Memorise command
+        && !_touch_spell_list_quiet
+#endif
+        )
+    {
         flush_input_buffer(FLUSH_ON_FAILURE);
+    }
 }
 
 static void _handle_energy_orb(int cost, spret cast_result)
@@ -915,6 +1151,17 @@ spret cast_a_spell(bool check_range, spell_type spell, dist *_target,
     if (crawl_state.game_is_hints())
         Hints.hints_spell_counter++;
 
+#ifdef __ANDROID__
+    // cast from the favourite spells menu
+    if (spell == SPELL_NO_SPELL && _touch_pending_spell != SPELL_NO_SPELL)
+    {
+        if (you.has_spell(_touch_pending_spell))
+            spell = _touch_pending_spell;
+        _touch_pending_spell = SPELL_NO_SPELL;
+    }
+    _touch_spell_list_quiet = false;
+#endif
+
     if (spell == SPELL_NO_SPELL)
     {
         int keyin = 0;
@@ -1006,6 +1253,9 @@ spret cast_a_spell(bool check_range, spell_type spell, dist *_target,
 
         if (key_is_escape(keyin))
         {
+#ifdef __ANDROID__
+            if (!_touch_spell_list_quiet)
+#endif
             canned_msg(MSG_OK);
             crawl_state.zero_turns_taken();
             return spret::abort;
@@ -2345,6 +2595,9 @@ spret your_spells(spell_type spell, int powc, bool actual_spell,
         else
             args.self = confirm_prompt_type::none;
         args.get_desc_func = additional_desc;
+#ifdef __ANDROID__
+        unwind_bool touch_spell_aim(touch_aim_is_spell, true);
+#endif
         if (!spell_direction(*target, beam, &args))
             return spret::abort;
 

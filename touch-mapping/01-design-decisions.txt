@@ -317,6 +317,20 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
     favourited it from its description.
   - LONG PRESS a spell in the favourite spells menu (safety) -> its
     DESCRIPTION with Cast / Favourite / Close.
+  BUILT 2026-12-14 (spl-cast.cc, spl-book.cc, describe.cc
+  describe_spell_touch): option spell_menu = true on Android; spell list
+  rows = name, fail %, MP (fit the phone); description bar = Close / Cast
+  / Add to favourites (Favourite ✓) / Put on Fire button (On Fire button
+  ✓), the last two change in place; "Memorise spells" on the list's bar.
+  Favourites are kept with the character (you.props "touch_fav_spells").
+  Long press Spells = nativeMapTouch kind 3 -> touch_favourite_spells();
+  a tap there casts through CMD_CAST_SPELL + a pending spell. Aiming a
+  spell sends aim flag 32: the aiming bar says CAST ("Cast anyway",
+  "Cast in a direction"). Memorise screen: short rows (name, fail,
+  levels), a tap = description, Memorise button only when the game would
+  allow it (same checks as _learn_spell_checks), then the game's own
+  "Memorise X, consuming N levels?" question. Fire icon redrawn in the
+  framed style of the other bottom icons (bow + arrow tiles).
 
 19. HOW THE TOUCH UI IS BUILT - "THE MIX"                        (2026-12-11)
 -----------------------------------------------------------------------------

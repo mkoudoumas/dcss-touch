@@ -540,7 +540,12 @@ const vector<GameOption*> game_options::build_options_list()
 #endif
             ),
         new BoolGameOption(SIMPLE_NAME(ability_menu), true),
+#ifdef __ANDROID__
+        // Touch UI (03 P3): casting opens the spell list, no letter prompt
+        new BoolGameOption(SIMPLE_NAME(spell_menu), true),
+#else
         new BoolGameOption(SIMPLE_NAME(spell_menu), false),
+#endif
         new BoolGameOption(SIMPLE_NAME(easy_floor_use), false),
         new StringGameOption(ON_SET_NAME(sort_menus), "default", false,
             [this]() {

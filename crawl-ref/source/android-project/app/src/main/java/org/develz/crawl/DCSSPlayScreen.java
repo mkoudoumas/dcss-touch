@@ -123,7 +123,7 @@ public class DCSSPlayScreen extends FrameLayout {
     private int aimFlags = 0;
     // aim flags from the game (syscalls.h jni_aim_info)
     public static final int AIM_LOOKING = 1, AIM_SELF = 2, AIM_QUIVER = 4,
-                            AIM_OBJECTS = 8, AIM_DIRECTION = 16;
+                            AIM_OBJECTS = 8, AIM_DIRECTION = 16, AIM_SPELL = 32;
     private final View recentreButton;
     private final TextView lookHint;
 
@@ -308,7 +308,15 @@ public class DCSSPlayScreen extends FrameLayout {
         bottomBar.setPadding(dp(2), dp(3), dp(2), dp(3));
         bottomBar.setClickable(true);
         bottomBar.addView(bottomButton(R.drawable.dcss_cmd_inventory, "Items", "i", null));
-        bottomBar.addView(bottomButton(R.drawable.dcss_cmd_cast_spell, "Spells", "z", null));
+        // Spells: tap = the spell list, long press = favourite spells
+        View spells = bottomButton(R.drawable.dcss_cmd_cast_spell, "Spells", "z", null);
+        spells.setOnLongClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            setLookMode(false);
+            host.mapTouch(3, 0, 0);
+            return true;
+        });
+        bottomBar.addView(spells);
         bottomBar.addView(bottomButton(R.drawable.dcss_cmd_ability, "Abilities", "a", null));
         // Fire: tap = fire the quivered item, long press = choose what to fire
         bottomBar.addView(bottomButton(R.drawable.dcss_cmd_fire, "Fire", "f", "Q"));
@@ -733,7 +741,10 @@ public class DCSSPlayScreen extends FrameLayout {
             setTileInfo("");
         }
         boolean looking = (aimFlags & AIM_LOOKING) != 0;
+        boolean spell = (aimFlags & AIM_SPELL) != 0;
         fireButton.setVisibility(looking ? View.GONE : View.VISIBLE);
+        if (fireButton instanceof TextView)
+            ((TextView) fireButton).setText(spell ? "CAST" : "FIRE");
         bottomBar.setVisibility(on ? View.GONE : View.VISIBLE);
         aimBar.setVisibility(aim ? View.VISIBLE : View.GONE);
         mapBar.setVisibility(map ? View.VISIBLE : View.GONE);
@@ -744,6 +755,7 @@ public class DCSSPlayScreen extends FrameLayout {
         lookHint.setText(map ? "MAP: drag, pinch, hold a tile for options"
                          : !aim ? "LOOK: drag to move the map, pinch to zoom"
                          : looking ? "LOOK: tap a tile to see what is there"
+                         : spell ? "AIM: tap a target, then CAST"
                          : "AIM: tap a target, then FIRE");
         updateLookHint();
     }
@@ -859,11 +871,13 @@ public class DCSSPlayScreen extends FrameLayout {
         if (!looking) {
             labels.add("Stop at the target square");
             sends.add(".");
-            labels.add("Fire anyway (out of range)");
+            labels.add((aimFlags & AIM_SPELL) != 0 ? "Cast anyway (out of range)"
+                                                   : "Fire anyway (out of range)");
             sends.add("!");
         }
         if ((aimFlags & AIM_DIRECTION) != 0) {
-            labels.add("Fire in a direction\u2026");
+            labels.add((aimFlags & AIM_SPELL) != 0 ? "Cast in a direction\u2026"
+                                                   : "Fire in a direction\u2026");
             sends.add(DIRECTION_MENU);
         }
         if ((aimFlags & AIM_SELF) != 0) {

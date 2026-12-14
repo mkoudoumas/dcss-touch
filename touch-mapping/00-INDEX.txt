@@ -92,7 +92,14 @@ RESUME HERE (last session ended 2026-12-13)
   (what the map shows) - use cell.item() if it happens again.
   Not done: the remembered species is highlighted but may be scrolled
   out of view.
-  NEXT (user, 2026-12-14): SPELLS with the mage (Ciroivath, Deep Elf
+  SPELLS BATCH BUILT 2026-12-14 (see 01-design-decisions SPELLS AND
+  FAVOURITE SPELLS): checked on the emulator with Ciroivath: list,
+  description buttons, favourite toggle, Cast -> aiming with CAST,
+  favourites menu -> aiming, Memorise screen fits + Memorise button
+  hidden for a level 2 spell at XL1. NOT checked: an actual cast (did not
+  want to fight with the user's mage), memorising (no level 1 spell in
+  the library), scroll of amnesia list.
+  WAS NEXT (user, 2026-12-14): SPELLS with the mage (Ciroivath, Deep Elf
   Hedge Wizard, saved on the emulator).
   CRASH SEEN ONCE (phone, 2026-12-14 09:29, user: "if it happens again
   I will tell you" - do nothing until then): ASSERT in macro.cc

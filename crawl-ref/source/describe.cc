@@ -5394,10 +5394,33 @@ void get_spell_desc(const spell_type spell, describe_info &inf)
  * @param mon_owner If this spell is being examined from a monster's
  *                  description, 'mon_owner' is that monster. Else, null.
  */
+#ifdef __ANDROID__
+static int _describe_spell(spell_type spell, const monster_info *mon_owner,
+                           const string &bar, const string &exit_keys);
+
 void describe_spell(spell_type spell, const monster_info *mon_owner,
                     const item_def* item)
 {
     UNUSED(item);
+    _describe_spell(spell, mon_owner, "", "");
+}
+
+int describe_spell_touch(spell_type spell, const string &bar,
+                         const string &exit_keys)
+{
+    return _describe_spell(spell, nullptr, bar, exit_keys);
+}
+
+static int _describe_spell(spell_type spell, const monster_info *mon_owner,
+                           const string &bar, const string &exit_keys)
+{
+    touch_screen_keys touch_bar(bar);
+#else
+void describe_spell(spell_type spell, const monster_info *mon_owner,
+                    const item_def* item)
+{
+    UNUSED(item);
+#endif
 
     string desc;
     _get_spell_description(spell, mon_owner, desc);
@@ -5437,10 +5460,14 @@ void describe_spell(spell_type spell, const monster_info *mon_owner,
     auto popup = make_shared<ui::Popup>(std::move(vbox));
 
     bool done = false;
-    int lastch;
+    int lastch = 0;
     popup->on_keydown_event([&](const KeyEvent& ev) {
         lastch = ev.key();
         done = ui::key_exits_popup(lastch, true);
+#ifdef __ANDROID__
+        if (lastch > 0 && lastch < 128 && exit_keys.find((char) lastch) != string::npos)
+            done = true;
+#endif
         if (scroller->on_event(ev))
             return true;
         return done;
@@ -5462,6 +5489,9 @@ void describe_spell(spell_type spell, const monster_info *mon_owner,
 #endif
 
     ui::run_layout(std::move(popup), done);
+#ifdef __ANDROID__
+    return lastch;
+#endif
 }
 
 /**

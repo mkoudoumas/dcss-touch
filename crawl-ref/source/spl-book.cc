@@ -545,6 +545,15 @@ public:
 protected:
     virtual formatted_string calc_title() override
     {
+#ifdef __ANDROID__
+        // Touch UI: short, fits a narrow screen (rows: name, fail, level)
+        if (default_action == action::memorise)
+        {
+            return formatted_string::parse_string(
+                "<w>Memorise: tap a spell to read it</w>\n"
+                "<lightgrey>Spell                  Fail  Levels</lightgrey>");
+        }
+#endif
         return formatted_string::parse_string(
                     make_stringf("<w>Spells %s                   Type                      %sLevel",
                         current_action == action::cast ? "(Cast)    "
@@ -565,6 +574,23 @@ private:
     // void update_more()
     string get_keyhelp(bool) const override
     {
+#ifdef __ANDROID__
+        // Touch UI: free spell levels + Search (the mode keys are not
+        // needed: a tap opens the description, Memorise is there)
+        if (default_action == action::memorise)
+        {
+            string s = spell_levels_str;
+            if (search_text.size())
+            {
+                s += make_stringf("  Matches: <w>%s</w>",
+                                  replace_all(search_text, "<", "<<").c_str());
+            }
+            s += "\n" + menu_keyhelp_cmd(CMD_MENU_SEARCH) + " search";
+            if (search_text.size())
+                s += "   [<w>Esc</w>] clear the search";
+            return s;
+        }
+#endif
         // TODO: convert this all to widgets, or just printf formatting, or
         // *something* less convoluted and special cased
         ostringstream desc;
@@ -804,6 +830,20 @@ private:
                                                 : entry_colour(spell);
 
             ostringstream desc;
+#ifdef __ANDROID__
+            if (default_action == action::memorise)
+            {
+                const string c = colour_to_str(colour);
+                const string fc = colour_to_str(spell.fail_rate_colour);
+                desc << "<" << c << ">" << chop_string(spell.name, 22)
+                     << "</" << c << "><" << fc << ">"
+                     << chop_string(failure_rate_to_string(spell.raw_fail), 6)
+                     << "</" << fc << "><" << c << ">  " << spell.level
+                     << "</" << c << ">";
+            }
+            else
+#endif
+            {
             desc << "<" << colour_to_str(colour) << ">";
 
             desc << left;
@@ -838,10 +878,18 @@ private:
             }
 
             desc << spell.difficulty;
+            }
 
+#ifdef __ANDROID__
+            // Touch UI: every spell can be tapped to read it (Memorise is
+            // only offered in the description when it is possible)
+            const bool touch_tappable = current_action == action::memorise;
+#else
+            const bool touch_tappable = false;
+#endif
             MenuEntry* me = new MenuEntry(desc.str(), MEL_ITEM, 1,
                     // don't add a hotkey if you can't memorise/cast it
-                    unavailable ? 0 : char(hotkey));
+                    unavailable && !touch_tappable ? 0 : char(hotkey));
             // But do increment hotkeys anyway, to keep the hotkeys consistent.
             ++hotkey;
 
@@ -893,7 +941,7 @@ public:
                 spell_levels_str += " ";
         }
 
-#ifdef USE_TILE_LOCAL
+#if defined(USE_TILE_LOCAL) && !defined(__ANDROID__)
         FontWrapper *font = tiles.get_crt_font();
         int title_width = font->string_width(calc_title());
         m_ui.vbox->min_size().width = 38 + title_width + 10;
@@ -918,10 +966,31 @@ public:
 
             switch (current_action)
             {
+#ifdef __ANDROID__
+            case action::memorise:
+            {
+                // Touch UI: a tap shows the description; its Memorise
+                // button (when there is room) chooses the spell
+                // (the same checks as _learn_spell_checks; the reason is
+                // in the description when it is not possible)
+                const bool can = you_can_memorise(spell)
+                    && !you.has_spell(spell)
+                    && you.spell_no < MAX_KNOWN_SPELLS
+                    && you.experience_level >= spell_difficulty(spell)
+                    && spell_levels_required(spell) <= player_spell_levels();
+                const int key = describe_spell_touch(spell,
+                    can ? "[m] Memorise" : "", can ? "m" : "");
+                return !(can && key == 'm');
+            }
+            case action::cast:
+            case action::imbue:
+                return false;
+#else
             case action::memorise:
             case action::cast:
             case action::imbue:
                 return false;
+#endif
             case action::describe:
                 // n.b. skip superclass handling of ACT_EXAMINE, since we
                 // do not use `menu_action` in this class

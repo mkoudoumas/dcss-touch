@@ -2798,7 +2798,8 @@ bool direction_chooser::choose_direction()
                  | (self != confirm_prompt_type::cancel ? 2 : 0)
                  | (moves.fire_context ? 4 : 0)
                  | (targets_objects() ? 8 : 0)
-                 | (allow_shift_dir && !just_looking ? 16 : 0));
+                 | (allow_shift_dir && !just_looking ? 16 : 0)
+                 | (touch_aim_is_spell && !just_looking ? 32 : 0));
 #endif
     ui::push_layout(directn_view, KMC_TARGETING);
     directn_view->_queue_allocation();

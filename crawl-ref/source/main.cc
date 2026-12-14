@@ -3079,6 +3079,12 @@ static void _touch_map()
     int kind, x, y;
     if (!touch_map_take(kind, x, y))
         return;
+    if (kind == 3) // long press on the Spells button
+    {
+        _touch_unselect();
+        touch_favourite_spells();
+        return;
+    }
     if (kind == 2)
     {
         if (!_touch_selected.origin())

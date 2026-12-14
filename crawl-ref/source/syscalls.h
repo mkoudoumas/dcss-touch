@@ -129,6 +129,8 @@ int touch_top_reserve_px();
 //   kind 2 = tap on the info strip (examine the selected tile)
 // x, y are in device pixels. Old requests (> 1.5 s) are dropped.
 bool touch_map_pending();
+// Touch UI: the aiming screen is for a spell (the aiming bar says CAST)
+extern bool touch_aim_is_spell;
 bool touch_map_take(int &kind, int &x, int &y);
 // Touch UI look mode (01-design-decisions 1, 13): pan and zoom the map
 // without moving. Android hands over finger movement with nativeLook;

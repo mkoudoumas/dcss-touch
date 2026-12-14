@@ -718,6 +718,8 @@ void touch_update_play_screen()
     env->DeleteLocalRef(cls);
 }
 
+bool touch_aim_is_spell = false;
+
 void jni_aim_info(int flags)
 {
     JNIEnv *env = Android_JNI_GetEnv();
