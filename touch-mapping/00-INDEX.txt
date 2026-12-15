@@ -7,8 +7,17 @@ Base: DCSS 0.35.0, branch "touch", https://github.com/mkoudoumas/dcss-touch
 Source code lives in crawl-ref/source/
 
 
-RESUME HERE (last session 2026-12-15)
+RESUME HERE (last session 2026-12-15, ended)
 -----------------------------------------------------------------------------
+  END OF 2026-12-15, all pushed (up to 36326ca). Also built and pushed:
+  Menu > Message log (01 section 29): lines 5/8/10/12/15, default 10
+  (pad off), text size Small/Normal/Large, old lines re-wrapped after a
+  change. Emulator-checked. User to try it on the phone.
+  NEXT SESSION, pick from: (a) see tutorial lessons 2-5 + summaries on
+  a screen; (b) hints mode texts + the "Press ? for a list of commands"
+  line; (c) Tutorial hidden in the start menu (only 2 game types show);
+  (d) own app id, name/icon, two builds, release keys (user's items 1
+  and 2). Ask the user which first.
   2026-12-15: user played ~1 h, nothing to report. Asked "what is
   missing for a release": user chose 1 own app id, 2 release key, 4
   touch help (+ touch tutorial); the Fold unfold test is put off. BUILT
