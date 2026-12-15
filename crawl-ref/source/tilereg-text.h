@@ -52,6 +52,10 @@ public:
     void scroll();
 
     FontWrapper &font() const;
+#ifdef __ANDROID__
+    // touch UI: Menu > Message log > Text size swaps the log's font
+    void set_font(FontWrapper *font_arg);
+#endif
 
     void calculate_grid_size(int inner_x, int inner_y) override;
     int grid_width_to_pixels(int x) const override;

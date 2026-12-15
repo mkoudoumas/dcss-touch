@@ -40,6 +40,16 @@ FontWrapper &TextRegion::font() const
     return *m_font;
 }
 
+#ifdef __ANDROID__
+void TextRegion::set_font(FontWrapper *font_arg)
+{
+    ASSERT(font_arg);
+    m_font = font_arg;
+    dx = m_font->char_width();
+    dy = m_font->char_height();
+}
+#endif
+
 void TextRegion::on_resize()
 {
     delete[] cbuf;

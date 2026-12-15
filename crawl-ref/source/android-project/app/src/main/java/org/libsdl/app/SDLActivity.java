@@ -1243,7 +1243,8 @@ public class SDLActivity extends AppCompatActivity {
             "{overview}Dungeon", "{display_map}Map layers",
             "{message_history}Messages", "{known_items}Known items",
             "#Settings",
-            "{travel}Movement", "{inventory}Item letters",
+            "{travel}Movement", "{message_history}Message log",
+            "{inventory}Item letters",
             "#Game",
             "{help}Help", "{game_menu}Save / quit\u2026",
             "#>", "{keyboard}Keys\u2026"
@@ -1256,7 +1257,8 @@ public class SDLActivity extends AppCompatActivity {
             "\u000f", "|",
             "\u0010", "\\",
             "",
-            DCSSPlayScreen.MOVE_MENU, "=",
+            DCSSPlayScreen.MOVE_MENU, DCSSPlayScreen.LOG_MENU,
+            "=",
             "",
             "?", "~",
             "", "\u0001keys"

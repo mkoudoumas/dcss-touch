@@ -513,10 +513,17 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   and the startup line "Press ? for a list of commands".
   Old keyboards: confirmed Disabled by default (fresh install); a phone
   that saved another choice keeps it.
-29. MESSAGE LOG HEIGHT (2026-12-15, user)
+29. MESSAGE LOG (2026-12-15, user)
   With the pad off the log was 4 lines and tutorial messages did not
-  fit. Now Menu > Movement > "Message log: N lines" (4, 5, 6, 7, 8, 10;
-  default 6), shown while the pad is off; stored as "log_lines".
-  jni_touch_pad(3) gives the lines to tilesdl.cc's touch layout; with
-  the pad on the log keeps the pad's height (at least 4 lines).
-  Help page and tutorial intro mention the setting.
+  fit. Now its own entry, Menu > Message log (Settings, next to
+  Movement):
+  - Lines: 5, 8, 10, 12, 15; default 10 ("10 lines are golden", user);
+    only while the pad is off; stored as "log_lines" (an old saved
+    value that is not in the list falls back to 10).
+  - Text size: Small (the game's own size, default) / Normal (+25%) /
+    Large (+50%); also with the pad on; stored as "log_text".
+  jni_touch_pad(3) = lines, (4) = text size; tilesdl.cc's touch layout
+  loads the log font at that size (TextRegion::set_font). After a
+  relayout the last messages are wrapped again for the new width
+  (touch_rewrap_message_window, message.cc), else old lines were cut
+  at the right edge. Help page and tutorial intro point to the menu.

@@ -138,11 +138,14 @@ public class DCSSPlayScreen extends FrameLayout {
     private static final String[] PAD_SIZE_NAMES = {"Large", "Normal", "Small"};
     private int padSize; // index into PAD_BUTTON_DPS
     private static final int[] RUN_DELAYS_MS = {500, 1000, 1500, 2000};
-    // message log height in lines while the pad is off (swipe moving);
-    // 6 by default (4 cut the tutorial messages, user 2026-12-15)
-    private static final int[] LOG_LINES = {4, 5, 6, 7, 8, 10};
-    private static final int LOG_LINES_DEFAULT = 6;
+    // ---- message log settings (burger menu > Message log) ----
+    // height in lines while the pad is off (swipe moving), 10 by default
+    // (user 2026-12-15); text size Small (the old size) / Normal / Large
+    private static final int[] LOG_LINES = {5, 8, 10, 12, 15};
+    private static final int LOG_LINES_DEFAULT = 10;
     private volatile int logLines;
+    private static final String[] LOG_TEXT_NAMES = {"Small", "Normal", "Large"};
+    private volatile int logText; // index into LOG_TEXT_NAMES
     private final android.content.SharedPreferences prefs;
     private volatile boolean padOn, padLeft;
     private boolean swipeRun;
@@ -181,9 +184,10 @@ public class DCSSPlayScreen extends FrameLayout {
         padLeft = prefs.getBoolean("pad_left", false);
         swipeRun = prefs.getBoolean("swipe_run", false);
         runDelayMs = prefs.getInt("run_delay_ms", 1000);
-        logLines = prefs.getInt("log_lines", LOG_LINES_DEFAULT);
-        if (logLines < LOG_LINES[0] || logLines > LOG_LINES[LOG_LINES.length - 1])
-            logLines = LOG_LINES_DEFAULT;
+        logLines = validLogLines(prefs.getInt("log_lines", LOG_LINES_DEFAULT));
+        logText = prefs.getInt("log_text", 0);
+        if (logText < 0 || logText >= LOG_TEXT_NAMES.length)
+            logText = 0;
         padSize = prefs.getInt("pad_size", 0);
         if (padSize < 0 || padSize >= PAD_BUTTON_DPS.length)
             padSize = 0;
@@ -477,10 +481,13 @@ public class DCSSPlayScreen extends FrameLayout {
 
     /** The pad's size in pixels (0 = no pad), for the game's layout:
      *  what 0 = width, 1 = height, 2 = 1 if it is on the left;
-     *  3 = message log lines while the pad is off (not pixels). */
+     *  3 = message log lines while the pad is off (not pixels);
+     *  4 = message log text size (0 Small, 1 Normal, 2 Large). */
     public int padPx(int what) {
         if (what == 3)
             return logLines;
+        if (what == 4)
+            return logText;
         if (!padOn)
             return 0;
         int side = 3 * (PAD_BUTTON_DPS[padSize] + 4) + 4;
@@ -562,8 +569,6 @@ public class DCSSPlayScreen extends FrameLayout {
         } else {
             labels.add("Swipe and hold to run: " + (swipeRun ? "ON (turn off)" : "OFF (turn on)"));
             sends.add(MOVE_SWIPE_RUN);
-            labels.add("Message log: " + logLines + " lines (change)");
-            sends.add(MOVE_LOG);
         }
         labels.add("Run delay: " + (runDelayMs / 1000f) + " s (change)");
         sends.add(MOVE_DELAY);
@@ -571,9 +576,35 @@ public class DCSSPlayScreen extends FrameLayout {
                          sends.toArray(new String[0]));
     }
 
+    /** Burger menu > Message log. */
+    private void showLogMenu() {
+        List<String> labels = new ArrayList<>();
+        List<String> sends = new ArrayList<>();
+        if (!padOn) {
+            labels.add("Lines: " + logLines + " (change)");
+            sends.add(LOG_LINES_MENU);
+        }
+        labels.add("Text size: " + LOG_TEXT_NAMES[logText] + " (change)");
+        sends.add(LOG_TEXT_MENU);
+        host.showChoices(padOn
+                ? "Message log (lines: turn the direction pad off to choose)"
+                : "Message log", labels.toArray(new String[0]),
+                sends.toArray(new String[0]));
+    }
+
+    private static int validLogLines(int n) {
+        for (int v : LOG_LINES)
+            if (v == n)
+                return n;
+        return LOG_LINES_DEFAULT;
+    }
+
+    public static final String LOG_MENU = "\u0001log";
+    private static final String LOG_LINES_MENU = "\u0001loglines";
+    private static final String LOG_LINES_SET = "\u0001loglset";
+    private static final String LOG_TEXT_MENU = "\u0001logtext";
+    private static final String LOG_TEXT_SET = "\u0001logtset";
     public static final String MOVE_MENU = "\u0001move";
-    private static final String MOVE_LOG = "\u0001mvlog";
-    private static final String MOVE_LOG_SET = "\u0001mvlogset";
     private static final String MOVE_PAD = "\u0001mvpad";
     private static final String MOVE_SIDE = "\u0001mvside";
     private static final String MOVE_SWIPE_RUN = "\u0001mvswrun";
@@ -871,23 +902,38 @@ public class DCSSPlayScreen extends FrameLayout {
                 runDelayMs = 1000;
             prefs.edit().putInt("run_delay_ms", runDelayMs).apply();
             showMovementMenu();
-        } else if (text.equals(MOVE_LOG)) {
+        } else if (text.equals(LOG_MENU)) {
+            showLogMenu();
+        } else if (text.equals(LOG_LINES_MENU)) {
             String[] labels = new String[LOG_LINES.length];
             String[] sends = new String[LOG_LINES.length];
             for (int i = 0; i < LOG_LINES.length; i++) {
                 labels[i] = LOG_LINES[i] + " lines"
                         + (LOG_LINES[i] == LOG_LINES_DEFAULT ? " (default)" : "")
                         + (LOG_LINES[i] == logLines ? "  \u2713" : "");
-                sends[i] = MOVE_LOG_SET + LOG_LINES[i];
+                sends[i] = LOG_LINES_SET + LOG_LINES[i];
             }
-            host.showChoices("Message log height", labels, sends);
-        } else if (text.startsWith(MOVE_LOG_SET)) {
-            int n = num(text.substring(MOVE_LOG_SET.length()));
-            logLines = (n >= LOG_LINES[0] && n <= LOG_LINES[LOG_LINES.length - 1])
-                    ? n : LOG_LINES_DEFAULT;
+            host.showChoices("Message log lines", labels, sends);
+        } else if (text.startsWith(LOG_LINES_SET)) {
+            logLines = validLogLines(num(text.substring(LOG_LINES_SET.length())));
             prefs.edit().putInt("log_lines", logLines).apply();
             host.relayout();
-            showMovementMenu();
+            showLogMenu();
+        } else if (text.equals(LOG_TEXT_MENU)) {
+            String[] labels = new String[LOG_TEXT_NAMES.length];
+            String[] sends = new String[LOG_TEXT_NAMES.length];
+            for (int i = 0; i < LOG_TEXT_NAMES.length; i++) {
+                labels[i] = LOG_TEXT_NAMES[i] + (i == 0 ? " (default)" : "")
+                        + (i == logText ? "  \u2713" : "");
+                sends[i] = LOG_TEXT_SET + i;
+            }
+            host.showChoices("Message log text size", labels, sends);
+        } else if (text.startsWith(LOG_TEXT_SET)) {
+            int t = num(text.substring(LOG_TEXT_SET.length()));
+            logText = (t >= 0 && t < LOG_TEXT_NAMES.length) ? t : 0;
+            prefs.edit().putInt("log_text", logText).apply();
+            host.relayout();
+            showLogMenu();
         } else if (text.equals(DIRECTION_MENU)) {
             String[][] d = directionChoices();
             host.showChoices("Fire in a direction", d[0], d[1]);

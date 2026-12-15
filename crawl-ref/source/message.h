@@ -21,6 +21,9 @@ using std::vector;
 // Write the message window contents out.
 void display_message_window();
 void clear_message_window();
+#ifdef __ANDROID__
+void touch_rewrap_message_window();
+#endif
 
 void scroll_message_window(int n);
 

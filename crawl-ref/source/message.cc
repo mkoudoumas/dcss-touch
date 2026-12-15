@@ -554,6 +554,38 @@ public:
         lines.resize(height());
     }
 
+#ifdef __ANDROID__
+    // Touch UI: the log's size or text size changed (Menu > Message log,
+    // the direction pad): wrap the last messages again for the new width
+    // and show as many as fit. texts = oldest first. All count as read
+    // (no --more-- for them).
+    void touch_rewrap(const vector<string> &texts)
+    {
+        vector<formatted_string> all;
+        for (string text : texts)
+        {
+            vector<formatted_string> newlines;
+            linebreak_string(text, out_width());
+            formatted_string::parse_string_to_multiple(text, newlines);
+            for (const formatted_string &nl : newlines)
+            {
+                formatted_string line;
+                if (use_first_col())
+                    line.add_glyph(_prefix_glyph(prefix_type::none));
+                line += nl;
+                all.push_back(line);
+            }
+        }
+        clear_lines();
+        const int keep = min((int) all.size(), (int) out_height());
+        for (int i = 0; i < keep; ++i)
+            lines[i] = all[all.size() - keep + i];
+        next_line = temp_line = input_line = keep;
+        prompt = prefix_type::none;
+        show();
+    }
+#endif
+
     bool first_col_more() const
     {
         return Options.small_more;
@@ -928,6 +960,24 @@ public:
 
 // Circular buffer for keeping past messages.
 message_store buffer;
+
+#ifdef __ANDROID__
+void touch_rewrap_message_window()
+{
+    flush_prev_message();
+    const store_t& msgs = buffer.get_store();
+    vector<string> texts;
+    for (int i = -1; i >= -NUM_STORED_MESSAGES && texts.size() < 40; --i)
+    {
+        const message_line &msg = msgs[i];
+        if (!msg)
+            break;
+        texts.push_back(msg.full_text());
+    }
+    reverse(texts.begin(), texts.end());
+    msgwin.touch_rewrap(texts);
+}
+#endif
 
 #ifdef USE_TILE_WEB
 bool _more = false, _last_more = false;

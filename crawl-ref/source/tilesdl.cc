@@ -938,6 +938,8 @@ int TilesFramework::getch_ck()
                 if (touch_take_relayout())
                 {
                     resize();
+                    // the log's width / text size may have changed
+                    touch_rewrap_message_window();
                     set_need_redraw();
                     return CK_REDRAW;
                 }
@@ -1063,12 +1065,26 @@ void TilesFramework::do_layout()
     // screen (a zero size would make the stat drawing fail).
     if (true)
     {
-        // log lines with the pad off: Menu > Movement > Message log
-        // (4-10, default 6); with the pad on the log is beside it and at
+        // log lines with the pad off: Menu > Message log > Lines
+        // (5-15, default 10); with the pad on the log is beside it and at
         // least the pad's height
         int TOUCH_MSG_LINES = jni_touch_pad(3);
-        if (TOUCH_MSG_LINES < 3 || TOUCH_MSG_LINES > 12)
-            TOUCH_MSG_LINES = 6;
+        if (TOUCH_MSG_LINES < 3 || TOUCH_MSG_LINES > 15)
+            TOUCH_MSG_LINES = 10;
+        // log text size: Menu > Message log > Text size; Small = the
+        // game's own size, Normal +25%, Large +50%
+        {
+            static const int pct[] = { 100, 125, 150 };
+            int t = jni_touch_pad(4);
+            if (t < 0 || t > 2)
+                t = 0;
+            const int size = max(1, Options.tile_font_msg_size * pct[t] / 100);
+            if (FontWrapper *f = load_font(Options.tile_font_msg_file.c_str(),
+                                           size, true))
+            {
+                m_region_msg->set_font(f);
+            }
+        }
         const int bar_top =
             display_density.device_to_logical(jni_touch_bar_px(true));
         const int bar_bottom =
