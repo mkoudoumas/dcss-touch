@@ -7,8 +7,19 @@ Base: DCSS 0.35.0, branch "touch", https://github.com/mkoudoumas/dcss-touch
 Source code lives in crawl-ref/source/
 
 
-RESUME HERE (last session ended 2026-12-14)
+RESUME HERE (last session 2026-12-15)
 -----------------------------------------------------------------------------
+  2026-12-15: user played ~1 h, nothing to report. Asked "what is
+  missing for a release": user chose 1 own app id, 2 release key, 4
+  touch help (+ touch tutorial); the Fold unfold test is put off. BUILT
+  (01 section 28): "How to play on touch" help page (Menu > Help opens
+  on it), touch wording for the whole tutorial. Emulator-checked: help
+  page / Help home / Touch button, lesson 1 start messages. NOT yet seen
+  on a screen: lessons 2-5 and their summary screens. Still open:
+  hints mode texts; the start menu shows only 2 game types at once
+  (Tutorial is hidden below Dungeon Crawl / Choose Game Seed - new
+  players may not find it); then app id + release key.
+  OLDER (2026-12-14):
   END OF 2026-12-14, all pushed (up to 6c3239b). The looks overhaul,
   launcher, Advanced... (old keyboards kept, default Disabled) are done.
   GAP AUDIT done 2026-12-14 (list in chat, summarised here). Built and
