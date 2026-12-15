@@ -27,8 +27,9 @@ Keep trying, eventually you'll prevail!
 touch tutorial1 start
 
 In this lesson you're going to learn how to move around and explore a level.
-<w>Swipe</w> on the map to take one step in that direction: right,
-left, up or down.
+There are two ways to move. <w>Swipe</w> on the map to take one step in
+that direction. Or, if you turned on the <w>direction pad</w> (Menu >
+<w>Movement</w>), tap its arrows. Choose whichever you like.
 %%%%
 touch tutorial1 go_on
 
@@ -37,15 +38,16 @@ You're doing great! Now, explore a bit until you reach the next blue square.
 touch tutorial1 diagonal
 
 You can also move diagonally: <w>swipe at a slant</w> (up-left,
-down-right...). The arrow under your finger shows the direction before you
-let go. Slide back to the middle to cancel.
+down-right...), or tap a <w>corner arrow</w> of the direction pad. While
+you swipe, the arrow under your finger shows the direction before you let
+go; slide back to the middle to cancel.
 %%%%
 touch tutorial1 shiftmove
 
 A quicker way to "run" through a corridor: <w>swipe and keep your finger
-down</w>. You run until something interesting happens. (Turn this on or off
-by tapping the top bar. Menu > <w>Movement</w> has a direction pad if you
-prefer buttons.)
+down</w>, or <w>hold an arrow</w> of the direction pad. You run until
+something interesting happens. (Swipe-and-hold can be turned on or off by
+tapping the top bar; how long to hold is set in Menu > <w>Movement</w>.)
 %%%%
 touch tutorial1 downstairs
 
@@ -120,6 +122,10 @@ touch tutorial1 exit
 <yellow>Moving</yellow>
   <w>swipe</w>: one step that way
   <w>swipe and hold</w>: run that way
+  or with the <w>direction pad</w>
+  (Menu > Movement):
+    tap an arrow: one step
+    hold an arrow: run
   walk into a door to open it
   <w>hold an open door</w>: close it
 
@@ -154,7 +160,7 @@ weapon and tap <w>Wield</w>.
 touch tutorial2 melee
 
 To attack a monster with your bare hands or wielded weapon, simply walk
-(swipe) into it. <w>Fight</w> in the bottom bar attacks the nearest monster
+into it (swipe, or the pad's arrow). <w>Fight</w> in the bottom bar attacks the nearest monster
 for you.
 %%%%
 touch tutorial2 resting
@@ -166,7 +172,8 @@ important events.
 touch tutorial2 wait
 
 Rather than storm the room and get swarmed by monsters, you can also step
-back and wait (tap <w>Wait</w>) for them to come to you.
+back and wait (tap <w>Wait</w>, or the middle of the direction pad) for
+them to come to you.
 %%%%
 touch tutorial2 resting_reminder
 
@@ -240,7 +247,7 @@ touch tutorial2 exit
   <w>tap a monster</w>: its name
   tap the <w>info strip</w>: its
     full description
-  swipe into it: attack
+  walk into it: attack
   <w>Fight</w>: attack the nearest
   <w>Fire</w>, then <w>FIRE</w>: shoot
   <w>Next</w> / <w>Prev</w>: other target
