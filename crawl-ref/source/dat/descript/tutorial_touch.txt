@@ -1,0 +1,620 @@
+%%%%
+# Touch UI (Android): touch versions of the tutorial messages in
+# tutorial.txt. tutorial_msg() looks up "touch <key>" first on Android and
+# falls back to the normal message when there is no touch version.
+# Button names are written as they show on the screen. Keep summary lines
+# (":nowrap") at most 38 characters: a phone screen is narrow.
+touch tutorial intro
+
+This tutorial teaches the TOUCH controls. You can always reread
+messages by tapping the <w>message log</w>. When the gold
+<w>CONTINUE</w> bar shows at the bottom, tap it to go on.
+Menu > <w>Help</w> lists every touch control.
+%%%%
+touch tutorial death
+
+You die...
+
+In Crawl, death is a sad but common occurrence. Note that there's usually
+something you could have done to survive, for example by using some kind of
+item, running away, resting between fights, or by avoiding combat entirely.
+Keep trying, eventually you'll prevail!
+
+%%%%
+##############################################
+# Tutorial map 1: Movement and exploration   #
+##############################################
+touch tutorial1 start
+
+In this lesson you're going to learn how to move around and explore a level.
+<w>Swipe</w> on the map to take one step in that direction: right,
+left, up or down.
+%%%%
+touch tutorial1 go_on
+
+You're doing great! Now, explore a bit until you reach the next blue square.
+%%%%
+touch tutorial1 diagonal
+
+You can also move diagonally: <w>swipe at a slant</w> (up-left,
+down-right...). The arrow under your finger shows the direction before you
+let go. Slide back to the middle to cancel.
+%%%%
+touch tutorial1 shiftmove
+
+A quicker way to "run" through a corridor: <w>swipe and keep your finger
+down</w>. You run until something interesting happens. (Turn this on or off
+by tapping the top bar. Menu > <w>Movement</w> has a direction pad if you
+prefer buttons.)
+%%%%
+touch tutorial1 downstairs
+
+When standing on a staircase leading downwards, enter the next level:
+<w>tap the Here strip</w> (the line about the stairs above the log) or
+<w>hold your character</w>, then choose <w>Go down</w>.
+%%%%
+touch tutorial1 levelmap
+
+What's this? To find out where you are, tap <w>Map</w> on the top bar.
+Drag to move the map, pinch to zoom. Tap a tile and then <w>TRAVEL</w> to
+walk there. <w>Close</w> returns to the game.
+%%%%
+touch tutorial1 autoexplore
+
+Exploring by hand can get tedious after a while, so you might want to let
+that happen automatically. Try it: tap <w>Explore</w> in the bottom bar.
+%%%%
+touch tutorial1 exclusion
+
+Some dangerous ground is marked with <w>exclusions</w>. Travel will not lead
+you into exclusions. Instead you will automatically stop.
+
+However, Explore will move you safely around exclusions: so, you can safely
+go on by tapping <w>Explore</w>.
+%%%%
+touch tutorial1 autoexplore_announce
+
+Explore stops when you first see items or dungeon features, like these
+stairs. To travel straight to the stairs, <w>hold</w> them and choose
+<w>Travel here</w>. Or <w>hold Explore</w>: it lists the stairs and other
+places of this level, nearest first.
+%%%%
+touch tutorial1 tutorial_end
+
+Congratulations! You've completed the first lesson!
+
+To leave the tutorial, go up these stairs: <w>hold your character</w> and
+choose <w>Go up</w>, then answer <w>Yes</w>.
+%%%%
+touch tutorial1 newlevel
+
+A new level! To begin with, head over to that door to the right.
+
+Also, remember: you can reread old messages by tapping the
+<w>message log</w>.
+%%%%
+touch tutorial1 door
+
+You can open a closed door by walking into it.
+%%%%
+touch tutorial1 close_door
+
+To close an open door, <w>hold the door</w> while standing next to it and
+choose <w>Close the door</w>.
+%%%%
+touch tutorial1 water
+
+Note how you can move through shallow but not through deep water.
+%%%%
+touch tutorial1 upstairs
+
+When standing on a staircase leading upwards, go back to the previous
+level: tap the <w>Here strip</w> or <w>hold your character</w>, then
+<w>Go up</w>.
+%%%%
+touch tutorial1 exit
+
+:nowrap
+<white>Tutorial 1 summary: Movement</white>
+
+<yellow>Moving</yellow>
+  <w>swipe</w>: one step that way
+  <w>swipe and hold</w>: run that way
+  walk into a door to open it
+  <w>hold an open door</w>: close it
+
+<yellow>Stairs</yellow>
+  <w>hold yourself</w> (or tap the
+  Here strip): Go up / Go down
+
+<yellow>Travel</yellow>
+  <w>Explore</w>: explore by itself
+  <w>hold Explore</w>: stairs and
+    places of this level
+  <w>hold a tile</w>: Travel here
+  <w>Map</w>: the level map
+
+<yellow>Messages</yellow>
+  tap the <w>message log</w>
+%%%%
+##############################################
+# Tutorial map 2: Monsters and combat        #
+##############################################
+touch tutorial2 start
+
+This lesson will teach you about monsters and fighting. First, we need a
+weapon! Go and grab the one lying over there.
+%%%%
+touch tutorial2 pickup_weapon
+
+Pick up this weapon: tap the <w>Here strip</w> (or <w>hold your
+character</w>) and choose <w>Pick up</w>. Then tap <w>Items</w>, tap the
+weapon and tap <w>Wield</w>.
+%%%%
+touch tutorial2 melee
+
+To attack a monster with your bare hands or wielded weapon, simply walk
+(swipe) into it. <w>Fight</w> in the bottom bar attacks the nearest monster
+for you.
+%%%%
+touch tutorial2 resting
+
+Very good! You can heal by resting: <w>hold Wait</w> and choose <w>Rest
+until healed</w>. This rests until your health is full, but stops for
+important events.
+%%%%
+touch tutorial2 wait
+
+Rather than storm the room and get swarmed by monsters, you can also step
+back and wait (tap <w>Wait</w>) for them to come to you.
+%%%%
+touch tutorial2 resting_reminder
+
+Remember, you can rest up: <w>hold Wait</w>, then <w>Rest until
+healed</w>.
+%%%%
+touch tutorial2 compare_monster_desc
+
+Examine these monsters: <w>tap a monster</w> and the info strip names it;
+tap the <w>info strip</w> for its full description. Compare them to find out
+which of these cages is safer to fight through.
+%%%%
+touch tutorial2 downstairs
+
+Well done! After resting to full health, go on to the next level: tap the
+<w>Here strip</w> or <w>hold your character</w>, then <w>Go down</w>.
+%%%%
+touch tutorial2 newlevel
+
+Remember: you can reread old messages by tapping the <w>message log</w>.
+%%%%
+touch tutorial2 boomerangs
+
+Now, for ranged combat! Pick up these boomerangs (tap the <w>Here
+strip</w>, then <w>Pick up</w>) and go on.
+%%%%
+touch tutorial2 throwing
+
+Throw your boomerangs at a monster: tap <w>Fire</w>. The nearest monster is
+already targeted, so just tap the red <w>FIRE</w> button. <w>Next</w> and
+<w>Prev</w> pick another monster, or tap the one you want on the map. You can
+also <w>hold a monster</w> and choose <w>Fire at it</w>.
+%%%%
+touch tutorial2 wield_bow
+
+Pick up this shortbow and wield it: <w>Items</w>, tap the shortbow,
+<w>Wield</w>.
+%%%%
+touch tutorial2 firing
+
+With a bow wielded, <w>Fire</w> shoots arrows from it. The worm is harmless
+behind the lava, so aim at the dummy which can fire at you: tap
+<w>Next</w> (or tap the dummy) until it is targeted, then <w>FIRE</w>.
+<w>Hold Fire</w> to choose what to fire.
+%%%%
+touch tutorial2 travel_reminder
+
+Remember that you can explore by tapping <w>Explore</w>.
+%%%%
+touch tutorial2 explore
+
+Find the exit! Remember that you can tap <w>Explore</w>.
+%%%%
+touch tutorial2 tutorial_end
+
+Congratulations! You've survived your first batch of monsters! To exit the
+tutorial, simply go down these stairs.
+%%%%
+touch tutorial2 exit
+
+:nowrap
+<white>Tutorial 2 summary: Combat</white>
+
+<yellow>Weapons</yellow>
+  <w>Here strip</w> / <w>hold yourself</w>:
+    Pick up
+  <w>Items</w>, tap the item: Wield
+  <w>hold Fire</w>: choose what to fire
+
+<yellow>Monsters</yellow>
+  <w>tap a monster</w>: its name
+  tap the <w>info strip</w>: its
+    full description
+  swipe into it: attack
+  <w>Fight</w>: attack the nearest
+  <w>Fire</w>, then <w>FIRE</w>: shoot
+  <w>Next</w> / <w>Prev</w>: other target
+  <w>hold a monster</w>: Fire at it
+
+<yellow>Resting</yellow>
+  <w>Wait</w>: wait one turn
+  <w>hold Wait</w>: Rest until healed
+%%%%
+#######################################
+# Tutorial map 3: Items and Inventory #
+#######################################
+touch tutorial3 start
+
+In this lesson you're going to learn about items and how to use them.
+%%%%
+touch tutorial3 armour
+
+Pick up these boots (<w>Here strip</w>, <w>Pick up</w>) and wear them:
+<w>Items</w>, tap the boots, <w>Wear</w>.
+%%%%
+touch tutorial3 autopickup
+
+Some types of items, marked with a green frame, are picked up
+automatically as you step on them.
+%%%%
+touch tutorial3 scroll
+
+Many items are unidentified when you find them. One way to find out what
+they do is to use them. Try reading this scroll: <w>Items</w>, tap the
+scroll, <w>Read</w>. (<w>Hold Items</w> lists only the things you use up:
+potions, scrolls, wands...)
+%%%%
+touch tutorial3 scroll_noautopickup
+
+Autopickup does not work if there's a monster around. You can either pick
+up this scroll now (<w>Here strip</w>, <w>Pick up</w>), or you can fight the
+nearby enemy and pick it up afterwards.
+%%%%
+touch tutorial3 ego_weapon
+
+An item described as <lightblue>runed</lightblue> or
+<lightblue>glowing</lightblue> will always be enchanted, or have special
+properties, or both. Once you step on top of such an item, its properties
+will be revealed to you.
+%%%%
+touch tutorial3 inventory
+
+To read the description of your new weapon, tap <w>Items</w> and tap the
+weapon. The buttons at the bottom of the description (Wield, Drop...) do
+what they say: every item works this way.
+%%%%
+touch tutorial3 battle
+
+Once you've successfully managed to poison a monster, it is sometimes best
+to retreat and let the poison do the work. Don't forget to retreat to heal
+too, if necessary.
+%%%%
+touch tutorial3 downstairs
+
+Well fought! If necessary, rest up (<w>hold Wait</w>), then go down:
+<w>Here strip</w> or <w>hold your character</w>, <w>Go down</w>.
+%%%%
+touch tutorial3 command_help
+
+If you forget how to do something, Menu (top right) > <w>Help</w> explains
+every touch control. Tapping the <w>message log</w> rereads old messages as
+usual.
+%%%%
+touch tutorial3 trap
+
+Traps can have a variety of unpleasant effects, such as alerting monsters or
+teleporting you into danger. Some traps are permanent and will always be
+revealed as part of the map, but other traps can be triggered by exploring
+new tiles, and won't exist after being triggered. If there's no way around,
+you'll have to trigger the trap and deal with the consequences.
+%%%%
+touch tutorial3 potion
+
+Potions may provide vital healing or useful enchantments, but some have less
+desirable effects. Drink this potion to find out what it does:
+<w>Items</w>, tap the potion, <w>Drink</w>.
+%%%%
+touch tutorial3 artefact_armour
+
+Items with <w>unusual names</w> are artefacts. Artefacts can have a number
+of special properties. Some unique artefacts (such as this cloak) are always
+identified and may have special properties that cannot be found anywhere
+else! Others are generated with a random selection of properties, and are
+unidentified until you step on top of them. Try wearing this cloak:
+<w>Items</w>, tap the cloak, <w>Wear</w>.
+%%%%
+touch tutorial3 wand_fire
+
+You can use a wand: <w>Items</w>, tap the wand, <w>Evoke</w>, then aim and
+tap <w>FIRE</w>.
+%%%%
+touch tutorial3 wand_digging
+
+A wand of digging can destroy rock walls. <w>Tap a wall</w> to see what kind
+of wall it is (tap the info strip for more).
+%%%%
+touch tutorial3 amulet
+
+Jewellery is put on like the rest: <w>Items</w>, tap the amulet, <w>Put
+on</w>.
+%%%%
+touch tutorial3 drop
+
+This amulet would be very powerful if your character had a god to worship,
+but here and now, it's useless. You may want to drop it: <w>Items</w>, tap
+the amulet, <w>Drop</w>.
+%%%%
+touch tutorial3 gold
+
+Gold can be spent in shops. It takes no inventory space and cannot be
+dropped.
+%%%%
+touch tutorial3 shop
+
+Shops offer a variety of items, but they don't buy items from anyone.
+%%%%
+touch tutorial3 enter_shop
+
+To enter this shop, tap the <w>Here strip</w> or <w>hold your
+character</w>, then <w>Enter the shop</w>. Inside, tap the items you want to
+buy, tap the gold buy button and answer <w>Yes</w>. Tap an item's
+description to read about it first.
+%%%%
+touch tutorial3 autoexplore_reminder
+
+Remember, you can explore the level automatically with <w>Explore</w>.
+%%%%
+touch tutorial3 go_shopping
+
+You now have enough gold to do some serious shopping! The quickest way back
+to the shop: <w>hold Explore</w>. It lists the shops, stairs and other
+places of this level. Tap the shop to travel there.
+%%%%
+touch tutorial3 optional_battle
+
+Warning, this way leads to <lightred>a difficult battle</lightred>. You may
+choose to use what you've learned so far in a fight, or try to reach the
+other exit on the island. Either way, it may be a good idea to do some
+shopping, if you haven't already.
+%%%%
+touch tutorial3 tutorial_end
+
+Well done! To exit the tutorial, simply go down these stairs.
+%%%%
+touch tutorial3 exit
+
+:nowrap
+<white>Tutorial 3 summary: Items</white>
+
+<yellow>Items</yellow>
+  <w>Here strip</w>: Pick up
+  <w>Items</w>, tap an item, then:
+    Wield, Wear, Put on, Take off,
+    Read, Drink, Evoke, Drop...
+  <w>hold Items</w>: only potions,
+    scrolls, wands and the like
+
+<yellow>Other</yellow>
+  <w>Explore</w>: explore by itself
+  <w>hold Explore</w>: shops, stairs
+    and places, tap to travel
+  Menu > <w>Help</w>: all controls
+%%%%
+##############################################
+# Tutorial map 4: Magic and Spellcasting     #
+##############################################
+touch tutorial4 start
+
+In this lesson you're going to learn how to memorise and cast spells.
+%%%%
+touch tutorial4 spellbook
+
+To memorise a spell, <w>hold Spells</w>. Tap a spell to read about it, then
+<w>Memorise</w>. At experience level 1, only level 1 spells are available to
+you. This will change as you gain experience. To find new spells, find and
+pick up spellbooks, and the spells will be added to your library.
+%%%%
+touch tutorial4 spellcasting
+
+To cast a spell, first memorise it (<w>hold Spells</w>). Then tap
+<w>Spells</w>: it lists your spells with their failure chance and magic
+cost. Tap a spell, then <w>Cast</w>, aim and tap <w>CAST</w>.
+%%%%
+touch tutorial4 spellquivering
+
+You can also put a spell on the Fire button: tap <w>Spells</w>, tap the
+spell, <w>Put on Fire button</w>. Now <w>Fire</w> casts it. You can also
+<w>hold a monster</w> and choose <w>Cast a spell at it</w>.
+
+Once you are out of magic points, retreat and rest to regain them (<w>hold
+Wait</w>, <w>Rest until healed</w>).
+%%%%
+touch tutorial4 ring_power
+
+Put on this ring (<w>Items</w>, tap the ring, <w>Put on</w>), and then rest
+up to your new full potential.
+%%%%
+touch tutorial4 undead
+
+Unlike most monsters, zombies and skeletons do not regenerate health.
+%%%%
+touch tutorial4 spell_success
+
+To check how well you cast, tap <w>Spells</w>: the list shows each spell's
+chance to fail. Compare your failure rates before and after wearing this
+ring.
+%%%%
+touch tutorial4 mephitic_cloud
+
+Mephitic Cloud is a level 3 spell, so you can't memorise it yet. To level up
+quickly, here are more training dummies — without stones to throw this time.
+
+At experience level 3, you'll be able to increase one of your stats — choosing
+<w>Intelligence</w> will help your spellcasting even further.
+%%%%
+touch tutorial4 meph_reminder
+
+Don't forget to memorise your newly-available spell: <w>hold Spells</w>!
+%%%%
+touch tutorial4 aiming_clouds
+
+Mephitic Cloud covers an area in noxious fumes when cast, and you'll be able
+to see the area it affects as you target it. Try to catch multiple enemies
+in a single cloud in order to be more efficient with your magic.
+%%%%
+touch tutorial4 forget_spell
+
+Gaining experience levels and raising your Spellcasting skill gives you
+spell slots to spend on spells. You can also <w>forget a memorised
+spell</w> to make space for a new one by reading a scroll of amnesia. Read
+the scroll (<w>Items</w>, tap it, <w>Read</w>), and then choose the spell
+you want to forget. You can relearn forgotten spells from your spell library
+later, as long as you have spell slots available.
+%%%%
+touch tutorial4 memorise2
+
+After forgetting one of your old spells to make space, memorise this new
+spell (<w>hold Spells</w>). Then try your new spell and summon a demonic
+ally!
+%%%%
+touch tutorial4 displace_allies
+
+Did you notice you can swap places with your allies by moving into them?
+Among other things, displacing a friendly creature can be a good way to
+escape a fight.
+%%%%
+touch tutorial4 order_allies
+
+Try to let your ally do the killing! If necessary, you can give it orders:
+<w>hold your character</w>, <w>Shout / command allies</w>. Before opening
+this gate, you may want to <w>Wait</w> until your ally has caught up with
+you. Your summons will only stick around for a short time, so don't wait too
+long, or refresh your summon by casting it again before starting a fight.
+%%%%
+touch tutorial4 heavy_armour
+
+Heavy armour really hampers spellcasting. Try wearing that mail and shield
+(<w>Items</w>, tap it, <w>Wear</w>), and compare your spell failure rates in
+the <w>Spells</w> list. To take armour off again: <w>Items</w>, tap it,
+<w>Take off</w>.
+%%%%
+touch tutorial4 resting_reminder
+
+Make sure you are at full health and magic points before entering a new
+area. If necessary, rest up (<w>hold Wait</w>).
+
+You can only summon a limited number of allies at once from any given spell,
+so try to take advantage of a wide range of spells. For example, your
+summoned imps are resistant to poison, so you can cast Mephitic Cloud to
+fight alongside them without harming your allies.
+%%%%
+touch tutorial4 tutorial_end
+
+Congratulations, you're a real wizard now! To exit the tutorial, simply go
+down these stairs.
+%%%%
+touch tutorial4 exit
+
+:nowrap
+<white>Tutorial 4 summary: Magic</white>
+
+<yellow>Spells</yellow>
+  <w>hold Spells</w>: memorise
+  <w>Spells</w>: your spells with
+    failure chance; tap one, then
+    Cast
+  in a spell's description:
+    Put on Fire button
+  <w>hold a monster</w>: Cast a
+    spell at it
+
+<yellow>Other</yellow>
+  <w>hold Wait</w>: rest to regain
+    magic and health
+  <w>hold yourself</w>: Shout /
+    command allies
+  <w>Items</w>, tap armour: Take off
+%%%%
+##############################################
+# Tutorial map 5: Gods and divine abilities  #
+##############################################
+touch tutorial5 start
+
+In this lesson you're going to learn about gods and how to use their powers.
+%%%%
+touch tutorial5 dungeon_overview
+
+Up ahead is an altar to Trog the Wrathful! Trog is just one of many gods. In
+a real game, Menu > <w>Dungeon</w> lists all altars and other interesting
+places found so far.
+%%%%
+touch tutorial5 altar
+
+Stand on the altar and pray: tap the <w>Here strip</w> or <w>hold your
+character</w>, then <w>Pray at the altar</w>. You see what the god offers
+you, and you can join the faith with the buttons at the bottom of that
+screen.
+%%%%
+touch tutorial5 religion
+
+Have a look at your god and your standing: Menu > <w>Religion</w>. The
+buttons at the bottom of that screen show more details.
+%%%%
+touch tutorial5 piety_on_kill
+
+Some gods really like it if you kill monsters in their name. Let the
+slaughter begin!
+%%%%
+touch tutorial5 berserk
+
+Against particularly tough foes, you may want to use Trog's Berserk power:
+tap <w>Abilities</w>, then <w>Berserk</w>.
+%%%%
+touch tutorial5 exhaustion
+
+A berserker rage is truly exhausting. After it ends, you cannot berserk
+again for a short while and are slowed. It's best to rest (<w>hold
+Wait</w>) until you feel fit again.
+%%%%
+touch tutorial5 berserk2
+
+Berserk is also really useful against multiple enemies — as long as you
+don't run out of steam in-between.
+%%%%
+touch tutorial5 tutorial_end
+
+Congratulations! You've finished the last tutorial lesson and are now ready
+for the real game. Good luck!
+
+To exit the tutorial, just go down these stairs.
+%%%%
+touch tutorial5 exit
+
+:nowrap
+<white>Tutorial 5 summary: Religion</white>
+
+<yellow>Gods</yellow>
+  on an altar, <w>Here strip</w>:
+    Pray at the altar
+  <w>Abilities</w>: god powers
+  Menu > <w>Religion</w>: your god
+
+<yellow>Resting</yellow>
+  <w>Wait</w>: wait one turn
+  <w>hold Wait</w>: Rest until healed
+
+<yellow>Other</yellow>
+  Menu > <w>Dungeon</w>: overview of
+    the dungeon
+  Menu > <w>Help</w>: all controls
+%%%%

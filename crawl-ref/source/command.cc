@@ -446,7 +446,11 @@ static help_file help_files[] =
     { "quickstart.txt",     '^', false },
     { "macros_guide.txt",  '~', false },
     { "options_guide.txt", '&', false },
-#ifdef USE_TILE_LOCAL
+#ifdef __ANDROID__
+    // Touch UI: the mouse / keyboard tiles help does not apply here; 't'
+    // is the touch controls page instead (docs/touch_help.txt).
+    { "touch_help.txt",    't', false },
+#elif defined(USE_TILE_LOCAL)
     { "tiles_help.txt",    't', false },
 #endif
     { nullptr, 0, false }
@@ -805,6 +809,9 @@ static void _add_formatted_help_menu(column_composer &cols)
         "obtain more information on a certain\n"
         "aspect of Dungeon Crawl.\n"
 
+#ifdef __ANDROID__
+        "<w>T</w>: How to play on touch\n"
+#endif
         "<w>?</w>: List of commands\n"
         "<w>^</w>: Quickstart Guide");
     if (!crawl_state.game_started)
@@ -825,7 +832,7 @@ static void _add_formatted_help_menu(column_composer &cols)
         "<w>%</w>: Table of aptitudes\n"
         "<w>/</w>: Lookup description\n"
         "<w>Q</w>: FAQ\n"
-#ifdef USE_TILE_LOCAL
+#if defined(USE_TILE_LOCAL) && !defined(__ANDROID__)
         "<w>T</w>: Tiles key help\n"
 #endif
         "<w>V</w>: Version information\n"
@@ -1317,7 +1324,12 @@ static int _get_help_section(int section, formatted_string &header_out, formatte
     static map<int, formatted_string> page_text;
     static map<int, string> headers = {
         {'*', "Manual"}, {'%', "Aptitudes"}, {'^', "Quickstart"},
-        {'~', "Macros"}, {'&', "Options"}, {'t', "Tiles"},
+        {'~', "Macros"}, {'&', "Options"},
+#ifdef __ANDROID__
+        {'t', "Touch controls"},
+#else
+        {'t', "Tiles"},
+#endif
         {'?', "Key help"}
     };
 
@@ -1474,7 +1486,7 @@ void show_help(int section, string highlight_string)
     // Touch UI (06-menus N7): the help pages as screen bar buttons; the
     // manual's sections (A, B, ...) are reached by scrolling the Manual.
     touch_screen_keys touch_keys(
-        "[<w>Home</w>] Help home  [<w>?</w>] Commands  [<w>*</w>] Manual  "
+        "[<w>T</w>] Touch  [<w>Home</w>] Help home  [<w>?</w>] Commands  [<w>*</w>] Manual  "
         "[<w>^</w>] Quickstart  [<w>%</w>] Aptitudes  [<w>/</w>] Lookup  "
         "[<w>Q</w>] FAQ");
 #endif

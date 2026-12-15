@@ -491,3 +491,25 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   it comes back when that tile is unselected. main.cc _touch_here_refresh
   runs each turn; "\x01" before the text tells the Java side it is a
   Here strip. Tested on the emulator with a throwaway character.
+
+28. HELP PAGE + TOUCH TUTORIAL (2026-12-15, user)
+  Product gaps the user wants first: own app id + release key (later),
+  and "how to play on touch". The Fold unfold / rotate test is put off
+  (maybe a later update).
+  HELP: a "How to play on touch" page, crawl-ref/docs/touch_help.txt
+  (lines at most 38 characters so Huge text needs no smaller font). On
+  Android it takes the 't' slot of the mouse/keyboard tiles help
+  (command.cc help_files), the Help screen bar starts with "Touch", Help
+  home lists "T: How to play on touch", and show_help() opens on it by
+  default (Menu > Help, the start screen's Help). Other help pages keep
+  their key text (they are the game's own manual).
+  TUTORIAL (built 2026-12-15): the game's 5 tutorial lessons stay (same
+  maps and flow) but their messages teach TOUCH ONLY (user: no key text
+  for keyboard players). tutorial.txt is left untouched (easy merges);
+  dat/descript/tutorial_touch.txt has "touch <key>" for all 88 messages
+  (added to the hints DB on Android, database.cc) and tutorial_msg()
+  (hints.cc) asks for "touch <key>" first. Summary screens use lines of
+  at most 38 characters. NEXT: the hints mode texts (hints.txt, hints.cc)
+  and the startup line "Press ? for a list of commands".
+  Old keyboards: confirmed Disabled by default (fresh install); a phone
+  that saved another choice keeps it.

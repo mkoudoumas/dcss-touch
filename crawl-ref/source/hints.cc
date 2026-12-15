@@ -2380,7 +2380,15 @@ void hints_observe_cell(const coord_def& gc)
 
 void tutorial_msg(const char *key, bool end)
 {
+#ifdef __ANDROID__
+    // Touch UI: tutorial_touch.txt has touch wording ("touch <key>") for
+    // the tutorial; fall back to the normal text when there is none.
+    string text = getHintString(string("touch ") + key);
+    if (text.empty())
+        text = getHintString(key);
+#else
     string text = getHintString(key);
+#endif
     if (text.empty())
         return mprf(MSGCH_ERROR, "Error, no message for '%s'.", key);
 

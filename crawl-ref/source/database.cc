@@ -148,6 +148,9 @@ static TextDB AllDBs[] =
     TextDB("hints", "descript/",
           { "hints.txt",    // hints mode
             "tutorial.txt", // tutorial mode
+#ifdef __ANDROID__
+            "tutorial_touch.txt", // tutorial mode, touch wording
+#endif
             }),
 
     TextDB("egos", "descript/",
