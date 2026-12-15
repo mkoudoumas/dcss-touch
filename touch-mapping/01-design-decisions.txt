@@ -513,3 +513,10 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   and the startup line "Press ? for a list of commands".
   Old keyboards: confirmed Disabled by default (fresh install); a phone
   that saved another choice keeps it.
+29. MESSAGE LOG HEIGHT (2026-12-15, user)
+  With the pad off the log was 4 lines and tutorial messages did not
+  fit. Now Menu > Movement > "Message log: N lines" (4, 5, 6, 7, 8, 10;
+  default 6), shown while the pad is off; stored as "log_lines".
+  jni_touch_pad(3) gives the lines to tilesdl.cc's touch layout; with
+  the pad on the log keeps the pad's height (at least 4 lines).
+  Help page and tutorial intro mention the setting.

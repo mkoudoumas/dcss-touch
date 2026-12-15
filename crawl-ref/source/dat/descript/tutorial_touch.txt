@@ -8,8 +8,9 @@ touch tutorial intro
 
 This tutorial teaches the TOUCH controls. You can always reread
 messages by tapping the <w>message log</w>. When the gold
-<w>CONTINUE</w> bar shows at the bottom, tap it to go on.
-Menu > <w>Help</w> lists every touch control.
+<w>CONTINUE</w> bar shows at the bottom, tap it to go on. If a message
+does not fit, Menu > <w>Movement</w> > <w>Message log</w> makes the log
+taller. Menu > <w>Help</w> lists every touch control.
 %%%%
 touch tutorial death
 

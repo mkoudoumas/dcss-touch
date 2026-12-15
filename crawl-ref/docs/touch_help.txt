@@ -40,7 +40,9 @@ under your feet ("Here: ...").
 
 THE MESSAGE LOG: the last few
 messages. Tap it to read all of the
-older messages.
+older messages. Menu > Movement >
+Message log makes it taller or
+shorter.
 
 THE BOTTOM BAR: the actions you use
 most. It changes to other buttons
@@ -271,7 +273,9 @@ Map layers hide or show monsters,
 Messages   all older messages
 Known items  what you have found out
 Movement   direction pad, swipe and
-           hold timing
+           hold timing, how many
+           lines the message log
+           shows (pad off)
 Item letters  the inventory letters
 Help       these help pages
 Save / quit...  save and leave, or

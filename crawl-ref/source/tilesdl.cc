@@ -1063,7 +1063,12 @@ void TilesFramework::do_layout()
     // screen (a zero size would make the stat drawing fail).
     if (true)
     {
-        const int TOUCH_MSG_LINES = 4;
+        // log lines with the pad off: Menu > Movement > Message log
+        // (4-10, default 6); with the pad on the log is beside it and at
+        // least the pad's height
+        int TOUCH_MSG_LINES = jni_touch_pad(3);
+        if (TOUCH_MSG_LINES < 3 || TOUCH_MSG_LINES > 12)
+            TOUCH_MSG_LINES = 6;
         const int bar_top =
             display_density.device_to_logical(jni_touch_bar_px(true));
         const int bar_bottom =
@@ -1082,8 +1087,9 @@ void TilesFramework::do_layout()
         const int pad_w = display_density.device_to_logical(jni_touch_pad(0));
         const int pad_h = display_density.device_to_logical(jni_touch_pad(1));
         const bool pad_left = jni_touch_pad(2) == 1;
-        const int msg_h = max(pad_h,
-                    m_region_msg->grid_height_to_pixels(TOUCH_MSG_LINES));
+        const int msg_h = pad_h > 0
+            ? max(pad_h, m_region_msg->grid_height_to_pixels(4))
+            : m_region_msg->grid_height_to_pixels(TOUCH_MSG_LINES);
         const int tile_iw = m_windowsz.x;
         const int tile_ih = max(m_region_tile->dy * 3,
                                 m_windowsz.y - bar_top - bar_bottom - msg_h);

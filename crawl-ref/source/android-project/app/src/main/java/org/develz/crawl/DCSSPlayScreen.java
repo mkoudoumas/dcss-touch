@@ -138,6 +138,11 @@ public class DCSSPlayScreen extends FrameLayout {
     private static final String[] PAD_SIZE_NAMES = {"Large", "Normal", "Small"};
     private int padSize; // index into PAD_BUTTON_DPS
     private static final int[] RUN_DELAYS_MS = {500, 1000, 1500, 2000};
+    // message log height in lines while the pad is off (swipe moving);
+    // 6 by default (4 cut the tutorial messages, user 2026-12-15)
+    private static final int[] LOG_LINES = {4, 5, 6, 7, 8, 10};
+    private static final int LOG_LINES_DEFAULT = 6;
+    private volatile int logLines;
     private final android.content.SharedPreferences prefs;
     private volatile boolean padOn, padLeft;
     private boolean swipeRun;
@@ -176,6 +181,9 @@ public class DCSSPlayScreen extends FrameLayout {
         padLeft = prefs.getBoolean("pad_left", false);
         swipeRun = prefs.getBoolean("swipe_run", false);
         runDelayMs = prefs.getInt("run_delay_ms", 1000);
+        logLines = prefs.getInt("log_lines", LOG_LINES_DEFAULT);
+        if (logLines < LOG_LINES[0] || logLines > LOG_LINES[LOG_LINES.length - 1])
+            logLines = LOG_LINES_DEFAULT;
         padSize = prefs.getInt("pad_size", 0);
         if (padSize < 0 || padSize >= PAD_BUTTON_DPS.length)
             padSize = 0;
@@ -468,8 +476,11 @@ public class DCSSPlayScreen extends FrameLayout {
     }
 
     /** The pad's size in pixels (0 = no pad), for the game's layout:
-     *  what 0 = width, 1 = height, 2 = 1 if it is on the left. */
+     *  what 0 = width, 1 = height, 2 = 1 if it is on the left;
+     *  3 = message log lines while the pad is off (not pixels). */
     public int padPx(int what) {
+        if (what == 3)
+            return logLines;
         if (!padOn)
             return 0;
         int side = 3 * (PAD_BUTTON_DPS[padSize] + 4) + 4;
@@ -551,6 +562,8 @@ public class DCSSPlayScreen extends FrameLayout {
         } else {
             labels.add("Swipe and hold to run: " + (swipeRun ? "ON (turn off)" : "OFF (turn on)"));
             sends.add(MOVE_SWIPE_RUN);
+            labels.add("Message log: " + logLines + " lines (change)");
+            sends.add(MOVE_LOG);
         }
         labels.add("Run delay: " + (runDelayMs / 1000f) + " s (change)");
         sends.add(MOVE_DELAY);
@@ -559,6 +572,8 @@ public class DCSSPlayScreen extends FrameLayout {
     }
 
     public static final String MOVE_MENU = "\u0001move";
+    private static final String MOVE_LOG = "\u0001mvlog";
+    private static final String MOVE_LOG_SET = "\u0001mvlogset";
     private static final String MOVE_PAD = "\u0001mvpad";
     private static final String MOVE_SIDE = "\u0001mvside";
     private static final String MOVE_SWIPE_RUN = "\u0001mvswrun";
@@ -855,6 +870,23 @@ public class DCSSPlayScreen extends FrameLayout {
             if (runDelayMs <= 0)
                 runDelayMs = 1000;
             prefs.edit().putInt("run_delay_ms", runDelayMs).apply();
+            showMovementMenu();
+        } else if (text.equals(MOVE_LOG)) {
+            String[] labels = new String[LOG_LINES.length];
+            String[] sends = new String[LOG_LINES.length];
+            for (int i = 0; i < LOG_LINES.length; i++) {
+                labels[i] = LOG_LINES[i] + " lines"
+                        + (LOG_LINES[i] == LOG_LINES_DEFAULT ? " (default)" : "")
+                        + (LOG_LINES[i] == logLines ? "  \u2713" : "");
+                sends[i] = MOVE_LOG_SET + LOG_LINES[i];
+            }
+            host.showChoices("Message log height", labels, sends);
+        } else if (text.startsWith(MOVE_LOG_SET)) {
+            int n = num(text.substring(MOVE_LOG_SET.length()));
+            logLines = (n >= LOG_LINES[0] && n <= LOG_LINES[LOG_LINES.length - 1])
+                    ? n : LOG_LINES_DEFAULT;
+            prefs.edit().putInt("log_lines", logLines).apply();
+            host.relayout();
             showMovementMenu();
         } else if (text.equals(DIRECTION_MENU)) {
             String[][] d = directionChoices();
