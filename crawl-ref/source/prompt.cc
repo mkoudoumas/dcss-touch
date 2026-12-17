@@ -201,6 +201,9 @@ int yesno(const char *str, bool allow_lowercase, int default_answer, bool clear_
 
         MenuEntry *question = new MenuEntry(prompt, MEL_TITLE);
         question->wrap_text();
+#ifdef __ANDROID__
+        pop.touch_cards = true; // Yes / No as cards (01-design-decisions 32)
+#endif
         pop.set_title(question);
         pop.add_entry(y_me);
         pop.add_entry(n_me);

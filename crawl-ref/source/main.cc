@@ -2076,6 +2076,9 @@ public:
     void fill_entries()
     {
         clear();
+#ifdef __ANDROID__
+        touch_cards = true; // 01-design-decisions 32
+#endif
         add_entry(new CmdMenuEntry("", MEL_SUBTITLE));
         add_entry(new CmdMenuEntry("Return to game", MEL_ITEM, CK_ESCAPE,
             CMD_NO_CMD, false));
@@ -2880,7 +2883,8 @@ static string _touch_here_text()
 // portal, shop, altar, transporter. Codes = the icon on the Java side
 // (DCSSPlayScreen.setHereAction).
 enum touch_here_action { THA_NONE, THA_PICKUP, THA_DOWN, THA_UP, THA_ENTER,
-                         THA_LEAVE, THA_SHOP, THA_PRAY, THA_TRANSPORTER };
+                         THA_LEAVE, THA_SHOP, THA_PRAY, THA_TRANSPORTER,
+                         THA_TRAVEL };
 
 static touch_here_action _touch_here_action(command_type &cmd,
                                             string &label)
@@ -2914,7 +2918,30 @@ static touch_here_action _touch_here_action(command_type &cmd,
     return label = "Go down", THA_DOWN;
 }
 
+// A selected (tapped) tile you could travel to: the action button becomes
+// "Travel", always with the travel icon. 01-design-decisions section 33.
+static touch_here_action _touch_travel_action(const coord_def &gc,
+                                              string &label)
+{
+    if (!in_bounds(gc) || gc == you.pos())
+        return THA_NONE;
+    const map_cell &cell = env.map_knowledge(gc);
+    const dungeon_feature_type feat = cell.feat();
+    if (!(you.see_cell(gc) || cell.seen())
+        || !(feat_is_traversable(feat) || feat_is_closed_door(feat)))
+    {
+        return THA_NONE;
+    }
+    // a monster there: tap it / hold it for fighting instead
+    if (const monster_info *mi = cell.monsterinfo())
+        if (mi->attitude != ATT_FRIENDLY)
+            return THA_NONE;
+    label = "Travel";
+    return THA_TRAVEL;
+}
+
 static int _touch_here_action_sent = -1;
+static string _touch_here_label_sent;
 
 /** Update the info strip and the action button. */
 static void _touch_here_refresh()
@@ -2930,10 +2957,14 @@ static void _touch_here_refresh()
 
     command_type cmd;
     string label;
-    const int action = _touch_here_action(cmd, label);
-    if (action != _touch_here_action_sent)
+    // a selected tile: travel there; else what to do where you stand
+    const int action = _touch_selected.origin()
+                       ? _touch_here_action(cmd, label)
+                       : _touch_travel_action(_touch_selected, label);
+    if (action != _touch_here_action_sent || label != _touch_here_label_sent)
     {
         _touch_here_action_sent = action;
+        _touch_here_label_sent = label;
         jni_here_action(action, label);
     }
 }
@@ -3404,25 +3435,67 @@ static void _touch_map()
     if (kind == 8)
     {
         // stats panel: an equipped item (x = inventory slot)
+        // Closed without doing anything (Take off, Drop...) = back to
+        // the panel, as if the item screen opened on top of it.
         if (x >= 0 && x < ENDOFPACK && you.inv[x].defined())
         {
-            describe_item(you.inv[x]);
+            const bool just_closed = describe_item(you.inv[x]);
             redraw_screen();
             update_screen();
+            if (just_closed)
+                jni_panel("\x01open");
+        }
+        return;
+    }
+    if (kind == 11)
+    {
+        // burger menu > Save & exit (the game menu's Save, one tap less)
+        macro_buf_add_cmd(CMD_SAVE_GAME_NOW);
+        return;
+    }
+    if (kind == 10)
+    {
+        // stats panel quick equip: x = the inventory item picked for an
+        // empty slot (y = 1: the quiver). Takes a turn like Wear/Wield.
+        if (x >= 0 && x < ENDOFPACK && you.inv[x].defined())
+        {
+            if (y == 1)
+                quiver::set_to_quiver(quiver::slot_to_action(x),
+                                      you.quiver_action);
+            else
+                try_equip_item(you.inv[x]);
         }
         return;
     }
     if (kind == 9)
     {
-        // stats panel: the god box opens the religion screen
-        macro_buf_add_cmd(CMD_DISPLAY_RELIGION);
+        // stats panel: the god box opens the religion screen, and closing
+        // it goes back to the panel
+        if (!you_worship(GOD_NO_GOD))
+        {
+            describe_god(you.religion);
+            redraw_screen();
+            update_screen();
+            jni_panel("\x01open");
+        }
         return;
     }
     if (kind == 7)
     {
-        // the action button: pick up / stairs / shop... where you stand
+        // the action button: travel to the selected tile, or pick up /
+        // stairs / shop... where you stand
         command_type cmd;
         string label;
+        if (!_touch_selected.origin())
+        {
+            const coord_def dest = _touch_selected;
+            if (_touch_travel_action(dest, label) != THA_NONE)
+            {
+                _touch_unselect();
+                start_travel(dest);
+            }
+            return;
+        }
         if (_touch_here_action(cmd, label) != THA_NONE)
         {
             _touch_unselect();

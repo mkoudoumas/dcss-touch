@@ -124,6 +124,7 @@ public class DCSSPlayScreen extends FrameLayout {
         R.drawable.dcss_here_up, R.drawable.dcss_here_enter,
         R.drawable.dcss_here_leave, R.drawable.dcss_here_shop,
         R.drawable.dcss_here_pray, R.drawable.dcss_here_transporter,
+        R.drawable.dcss_ic_travel, // 9 = travel to a selected tile
     };
     private final View lookButton;
     private final View mapButton;
@@ -379,13 +380,14 @@ public class DCSSPlayScreen extends FrameLayout {
         // Long presses (01-design-decisions section 22): Items = use an
         // item list, Spells = memorise, Fire = what to fire, Explore =
         // places on this level, Fight = fight without moving / stop level,
-        // Wait = rest / wait N turns. The game-side ones go through
+        // Wait = rest / wait N turns, Abilities = the Passive / Active
+        // abilities screen (01-design-decisions 34). The game-side ones go through
         // mapTouch kinds 3-6 (main.cc _touch_map).
         bottomBar.addView(nativeLongPress(
                 bottomButton(R.drawable.dcss_cmd_inventory, "Items", "i", null), 4));
         bottomBar.addView(nativeLongPress(
                 bottomButton(R.drawable.dcss_cmd_cast_spell, "Spells", "z", null), 3));
-        bottomBar.addView(bottomButton(R.drawable.dcss_cmd_ability, "Abilities", "a", null));
+        bottomBar.addView(bottomButton(R.drawable.dcss_cmd_ability, "Abilities", "a", "A"));
         bottomBar.addView(bottomButton(R.drawable.dcss_cmd_fire, "Fire", "f", "Q"));
         bottomBar.addView(nativeLongPress(
                 bottomButton(R.drawable.dcss_cmd_explore, "Explore", "o", null), 6));
@@ -704,8 +706,15 @@ public class DCSSPlayScreen extends FrameLayout {
 
     /** The stats panel's data from the game (output.cc touch_push_panel). */
     public void setPanelData(String data) {
-        if (statsPanel != null)
-            statsPanel.setData(data);
+        if (statsPanel == null)
+            return;
+        if ("\u0001open".equals(data)) {
+            // a screen opened from the panel (item, religion) was closed:
+            // back to the panel, not the map
+            setPanelOpen(true);
+            return;
+        }
+        statsPanel.setData(data);
     }
 
     /** Open / close the stats panel. */
@@ -827,8 +836,14 @@ public class DCSSPlayScreen extends FrameLayout {
 
     /** Menu choices that start with \u0001 are ours, not keys for the game
      *  (SDLActivity's menu popup hands them here). */
+    /** Burger menu: save and return to the start menu, no questions. */
+    public static final String SAVE_EXIT = "\u0001save";
+
     public void onMenuSentinel(String text) {
-        if (text.equals(MOVE_MENU)) {
+        if (text.equals(SAVE_EXIT)) {
+            // burger > Save & exit: saves at once (main.cc kind 11)
+            host.mapTouch(11, 0, 0);
+        } else if (text.equals(MOVE_MENU)) {
             showMovementMenu();
         } else if (text.equals(MOVE_PAD)) {
             padOn = !padOn;

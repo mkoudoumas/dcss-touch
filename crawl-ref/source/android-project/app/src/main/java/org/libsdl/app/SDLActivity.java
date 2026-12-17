@@ -1266,7 +1266,8 @@ public class SDLActivity extends AppCompatActivity {
             "{travel}Movement", "{message_history}Message log",
             "{inventory}Item letters",
             "#Game",
-            "{help}Help", "{game_menu}Save / quit\u2026",
+            "{save}Save & exit", "{game_menu}Game menu\u2026",
+            "{help}Help",
             "#>", "{keyboard}Keys\u2026"
         };
         String[] sends = {
@@ -1280,7 +1281,8 @@ public class SDLActivity extends AppCompatActivity {
             DCSSPlayScreen.MOVE_MENU, DCSSPlayScreen.LOG_MENU,
             "=",
             "",
-            "?", "~",
+            DCSSPlayScreen.SAVE_EXIT, "~",
+            "?",
             "", "\u0001keys"
         };
         mMenuPopup.showPopup("Menu", labels, sends, "Close", "\u0001", false);
@@ -1810,6 +1812,17 @@ class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
     protected static long touchStart = 0L;
     protected static float touchStartX = 0;
     protected static float touchStartY = 0;
+    // Touch UI: the long press fires while the finger is still down (after
+    // the hold time, with a buzz), not when it is lifted
+    protected static boolean longFired = false;
+    private final Runnable longHold = () -> {
+        if (touchStart == 0L || scrolling)
+            return;
+        longFired = true;
+        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        SDLActivity.onNativeMouse(MotionEvent.BUTTON_SECONDARY, MotionEvent.ACTION_DOWN, touchStartX, touchStartY);
+        SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP, touchStartX, touchStartY);
+    };
 
     // Startup
     public SDLSurface(Context context) {
@@ -2085,6 +2098,13 @@ class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
                         return true;
                     }
 
+                    // a finger that moves is no long press
+                    {
+                        float m = Math.min(mWidth, mHeight) / 100;
+                        if (Math.abs(event.getX() - touchStartX) > m
+                            || Math.abs(event.getY() - touchStartY) > m)
+                            removeCallbacks(longHold);
+                    }
                     // CRAWL HACK: Long press as right click
                     SDLActivity.onNativeMouse(MotionEvent.BUTTON_PRIMARY, action, event.getX(0), event.getY(0));
                     break;
@@ -2093,6 +2113,7 @@ class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
                 //case MotionEvent.ACTION_POINTER_UP:
                 case MotionEvent.ACTION_POINTER_DOWN:
                     scrolling = true;
+                    removeCallbacks(longHold);
                     break;
 
                 // CRAWL HACK: Long press as right click
@@ -2100,11 +2121,17 @@ class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
                     touchStart = System.currentTimeMillis();
                     touchStartX = event.getX();
                     touchStartY = event.getY();
+                    longFired = false;
+                    removeCallbacks(longHold);
+                    postDelayed(longHold, 500);
                     break;
 
                 // CRAWL HACK: Long press as right click
                 case MotionEvent.ACTION_UP:
-                    if (!scrolling) {
+                    removeCallbacks(longHold);
+                    if (longFired) {
+                        // done while the finger was down
+                    } else if (!scrolling) {
                         // Don't perform a click if the finger moved more than 1%
                         float margin = Math.min(mWidth, mHeight) / 100;
                         if (event.getX() + margin >= touchStartX && event.getX() - margin <= touchStartX &&
@@ -2124,6 +2151,7 @@ class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
 
                 case MotionEvent.ACTION_CANCEL:
                     // CRAWL HACK: Stop actions
+                    removeCallbacks(longHold);
                     scrolling = false;
                     touchStart = 0L;
                     break;

@@ -34,6 +34,16 @@ public:
 #ifdef __ANDROID__
     // Touch UI: keep the row as short as its text (no finger-sized row)
     bool touch_compact = false;
+    // Touch UI: drawn as a rounded card (gold border when chosen)
+    bool touch_card = false;
+    // ... and only as wide as its grid column gives (equal columns)
+    bool touch_flex_width = false;
+    // a heading over its description (cards)
+    string touch_title;
+    // drawn gold-bordered while set, whatever has the focus (segments)
+    bool touch_chosen = false;
+    // the focus does not draw the gold border (skill cards)
+    bool touch_ignore_focus = false;
 #endif
 
     bool activate();
@@ -88,6 +98,13 @@ public:
     // Height of a finger-sized row (logical px).
     static int touch_row_height();
 #endif
+#ifdef __ANDROID__
+    // Touch UI: any widget (a heading) in the grid, `span` columns wide
+    void touch_add_widget(shared_ptr<ui::Widget> w, int x, int y,
+                          int span = 1);
+    // descriptions in the card font, under a gold heading
+    bool touch_cards = false;
+#endif
     void add_button(shared_ptr<MenuButton> btn, int x, int y);
     void add_label(shared_ptr<ui::Text> label, int x, int y);
     MenuButton* get_button(int x, int y);
@@ -132,3 +149,65 @@ protected:
 
     static bool focus_button_on_mouseenter;
 };
+
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+// Touch UI: the card look of the in-game menus, for the start screens.
+class FontBuffer;
+
+// The app's font (Alegreya), `pct` percent of the menu font size.
+FontWrapper *touch_card_font(bool bold, int pct = 125);
+// Picture size on a card (logical px) and its scale from a 32 px tile.
+int touch_card_tile();
+float touch_card_tile_scale();
+// Card colours
+extern const VColour touch_gold, touch_dim;
+
+// Text in a true colour (gold headings), wrapped to its width.
+class TouchLabel : public ui::Widget
+{
+public:
+    TouchLabel(const string &text, bool bold, VColour col, int pct = 125);
+    ~TouchLabel();
+    void set_text(const string &text);
+    void set_colour(VColour col);
+    bool no_shrink = false; // never narrower than its text (numbers)
+    void _render() override;
+    ui::SizeReq _get_preferred_size(ui::Widget::Direction, int) override;
+    void _allocate_region() override;
+private:
+    vector<string> lines(int width) const;
+    string m_text;
+    FontWrapper *m_font;
+    VColour m_col;
+    unique_ptr<FontBuffer> m_buf;
+};
+
+// A plain card behind its child (description box, name field).
+class TouchCardBox : public ui::Bin
+{
+public:
+    void _render() override;
+    ui::SizeReq _get_preferred_size(ui::Widget::Direction, int) override;
+    void _allocate_region() override;
+    bool gold = false; // gold border
+private:
+    ShapeBuffer m_buf;
+};
+
+// The padding inside a card (logical px)
+int touch_card_pad();
+// A gold title with a dim line under it, over a whole screen
+shared_ptr<ui::Widget> touch_screen_title(const string &title,
+                                          const string &sub);
+// A tile picture at card size (nullptr for no tile), `mult` times bigger
+shared_ptr<ui::Widget> touch_card_picture(tile_def tile, float mult = 1.f);
+// A card button: picture (nullptr: an empty space), the name in bold, an
+// optional second line (wrapped) in a colour
+shared_ptr<MenuButton> touch_card_button(shared_ptr<ui::Widget> picture,
+        const string &name, COLOURS name_col, const string &sub,
+        VColour sub_col = touch_gold, int name_pct = 125);
+
+// Card drawing shared by the above.
+void touch_card_draw(ShapeBuffer &buf, const ui::Region &r, bool chosen,
+                     bool pressed);
+#endif

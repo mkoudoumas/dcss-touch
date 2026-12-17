@@ -895,6 +895,23 @@ private:
 
             me->indent_no_hotkeys = true;
             me->colour = colour;
+#ifdef __ANDROID__
+            {
+                // card: the name, then schools . level . fail
+                const string c = colour_to_str(colour);
+                const string fc = colour_to_str(unavailable
+                                    ? (colour_t) DARKGRAY
+                                    : spell.fail_rate_colour);
+                me->touch_name = "<" + c + ">" + spell.name + "</" + c + ">";
+                me->touch_sub = make_stringf(
+                    "<%s>%s \u00b7 Level %d \u00b7 </%s><%s>%s fail</%s>",
+                    unavailable ? "darkgrey" : "lightgrey",
+                    spell.school.c_str(), spell.difficulty,
+                    unavailable ? "darkgrey" : "lightgrey", fc.c_str(),
+                    failure_rate_to_string(spell.raw_fail).c_str(),
+                    fc.c_str());
+            }
+#endif
             me->add_tile(tile_def(tileidx_spell(spell.spell)));
 
             me->data = &(spell.spell);
@@ -920,6 +937,9 @@ public:
         hidden_count(0)
     {
         set_highlighter(nullptr);
+#ifdef __ANDROID__
+        touch_cards = true;
+#endif
         // Actual text handled by calc_title
         set_title(new MenuEntry(""), true, true);
 

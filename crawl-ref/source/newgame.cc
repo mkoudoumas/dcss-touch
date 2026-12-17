@@ -192,6 +192,17 @@ static string _welcome(const newgame_def& ng)
     return text;
 }
 
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+// Touch UI: the start screens' card look (outer-menu.h)
+static shared_ptr<MenuButton> _touch_card_button(const string &name,
+        tile_def tile, COLOURS name_col, const string &sub,
+        VColour sub_col = touch_gold)
+{
+    return touch_card_button(touch_card_picture(tile), name, name_col, sub,
+                             sub_col);
+}
+#endif
+
 void choose_tutorial_character(newgame_def& ng_choice)
 {
     ng_choice.species = SP_HUMAN;
@@ -1179,12 +1190,25 @@ public:
         welcome.textcolour(YELLOW);
         welcome.cprintf(" Please select your ");
         welcome.cprintf(m_choice_type == C_JOB ? "background." : "species.");
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+        // Touch UI: a gold title, who you are under it (no key letters)
+        m_vbox->add_child(touch_screen_title(m_choice_type == C_JOB
+                ? "Choose your background" : "Choose your species",
+            _touch_title_sub()));
+#else
         m_vbox->add_child(make_shared<Text>(welcome));
+#endif
 
         descriptions = make_shared<Switcher>();
 
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+        // Touch UI: cards two to a row under gold group headings
+        m_main_items = make_shared<OuterMenu>(true, 2, 80);
+        m_main_items->touch_cards = true;
+#else
         m_main_items = make_shared<OuterMenu>(true, 3, 20);
-#ifdef __ANDROID__
+#endif
+#if defined(__ANDROID__) && !defined(USE_TILE_LOCAL)
         // Touch UI: one list when three columns do not fit the screen
         if (!OuterMenu::touch_columns_fit(3, 20))
             m_main_items->touch_stack_columns();
@@ -1205,7 +1229,18 @@ public:
         descriptions->set_margin_for_sdl(0, 0, 15, 0);
         descriptions->current() = -1;
         descriptions->shrink_h = true;
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+        {   // the tapped one's description, on a card under the list
+            const int pad = touch_card_pad();
+            descriptions->set_margin_for_sdl(pad);
+            auto desc_card = make_shared<TouchCardBox>();
+            desc_card->set_child(descriptions);
+            desc_card->set_margin_for_sdl(pad / 2, 0, 0, 0);
+            m_vbox->add_child(std::move(desc_card));
+        }
+#else
         m_vbox->add_child(descriptions);
+#endif
 
         if (m_choice_type == C_JOB)
             _construct_backgrounds_menu(m_ng, m_defaults, this);
@@ -1219,9 +1254,14 @@ public:
 #endif
         m_sub_items->menu_id = m_choice_type == C_JOB ?
             "background-sub" : "species-sub";
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+        // Touch UI: these are buttons in the screen bar (_prompt_choice),
+        // their keys handled below
+#else
         m_sub_items->descriptions = descriptions;
         m_vbox->add_child(m_sub_items);
         _add_choice_menu_options(m_choice_type, m_ng, m_defaults);
+#endif
 
         m_main_items->linked_menus[2] = m_sub_items;
         m_sub_items->linked_menus[0] = m_main_items;
@@ -1250,6 +1290,33 @@ public:
                 else
                     m_ng_choice.species = SP_UNKNOWN;
                 return done = true;
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+            // Touch UI: the screen bar's buttons (see touch_newgame_keys)
+            case '+':
+                menu_item_activated(_other_known() ? M_VIABLE : M_RANDOM);
+                return true;
+            case '#':
+                menu_item_activated(M_VIABLE_CHAR);
+                return true;
+            case '%':
+                menu_item_activated(M_APTITUDES);
+                return true;
+            case '?':
+                menu_item_activated(M_HELP);
+                return true;
+            case '*':
+                menu_item_activated(M_RANDOM);
+                return true;
+            case '!':
+                menu_item_activated(M_RANDOM_CHAR);
+                return true;
+            case '=':
+                menu_item_activated(M_ABORT);
+                return true;
+            case '\t':
+                menu_item_activated(M_DEFAULT_CHOICE);
+                return true;
+#endif
             default:
                 return false;
             }
@@ -1277,6 +1344,65 @@ public:
 protected:
     friend struct job_group;
     friend struct species_group;
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    // Touch UI: the cards' place in the two-column grid
+    int m_touch_row = 0, m_touch_col = 0;
+    bool m_touch_any = false;
+
+    bool _other_known() const
+    {
+        return m_choice_type == C_JOB ? m_ng.species != SP_UNKNOWN
+                                      : m_ng.job != JOB_UNKNOWN;
+    }
+
+    string _touch_title_sub() const
+    {
+        // "Welcome, Blast the Minotaur." -> "Blast the Minotaur"
+        string who = _welcome(m_ng);
+        if (starts_with(who, "Welcome, "))
+            who = who.substr(9);
+        else
+            who.clear();
+        if (!who.empty() && who.back() == '.')
+            who.pop_back();
+        if (m_choice_type == C_JOB && m_ng.species != SP_UNKNOWN)
+            return who + (who.empty() ? "" : " \u00b7 ")
+                   + "Recommended = good for "
+                   + article_a(species::name(m_ng.species));
+        if (m_choice_type == C_SPECIES && m_ng.job != JOB_UNKNOWN)
+            return who + (who.empty() ? "" : " \u00b7 ")
+                   + "Recommended = good for " + article_a(get_job_name(m_ng.job));
+        return who + (who.empty() ? "" : " \u00b7 ")
+               + "Tap one to read about it, again to pick it";
+    }
+
+    void _touch_add_item(int id, int item_status, const string &item_name,
+                         tile_def item_tile, bool is_active_item,
+                         menu_letter letter)
+    {
+        auto btn = _touch_card_button(item_name, item_tile,
+            item_status == ITEM_STATUS_RESTRICTED ? LIGHTGREY : WHITE,
+            item_status == ITEM_STATUS_ALLOWED ? "Recommended" : "");
+        btn->touch_flex_width = true;
+        btn->id = id;
+        string desc = unwrap_desc(getGameStartDescription(item_name));
+        trim_string(desc);
+        btn->description = desc;
+        btn->touch_title = item_name;
+        btn->hotkey = letter;
+
+        m_main_items->add_button(btn, m_touch_col, m_touch_row);
+        if (is_active_item || !m_touch_any)
+            m_main_items->set_initial_focus(btn.get());
+        m_touch_any = true;
+        if (++m_touch_col == 2)
+        {
+            m_touch_col = 0;
+            ++m_touch_row;
+        }
+    }
+#endif
+
     void _add_group_item(menu_letter &letter,
                                 int id,
                                 int item_status,
@@ -1286,6 +1412,12 @@ protected:
                                 coord_def position)
 
     {
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+        UNUSED(position);
+        _touch_add_item(id, item_status, item_name, item_tile, is_active_item,
+                        letter);
+        return;
+#endif
         auto label = make_shared<Text>();
 
 #ifdef USE_TILE
@@ -1354,6 +1486,20 @@ protected:
 
     void _add_group_title(const char* name, coord_def position)
     {
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+        UNUSED(position);
+        if (m_touch_col)
+        {
+            m_touch_col = 0;
+            ++m_touch_row;
+        }
+        auto head = make_shared<TouchLabel>(uppercase_string(name), true,
+                                            touch_gold, 100);
+        head->set_margin_for_sdl(m_touch_row ? touch_card_pad() * 2 : 0, 0,
+                                 touch_card_pad() / 2, touch_card_pad() / 2);
+        m_main_items->touch_add_widget(std::move(head), 0, m_touch_row++, 2);
+        return;
+#endif
         auto text = make_shared<Text>(formatted_string(name, LIGHTBLUE));
         text->set_margin_for_sdl(7, 0, 7, 32+2+6);
         m_main_items->add_label(std::move(text), position.x, position.y);
@@ -1667,8 +1813,21 @@ static void _prompt_choice(int choice_type, newgame_def& ng, newgame_def& ng_cho
     popup->on_layout_pop([](){ tiles.pop_ui_layout(); });
 #endif
 
-#ifdef __ANDROID__
-    // Touch UI: tap = look at an entry, tap again or Choose = take it
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    // Touch UI: tap = look at an entry, tap again or Choose = take it; the
+    // old key lines are these buttons (UINewGameMenu's hotkey handler)
+    const bool other_known = choice_type == C_JOB ? ng.species != SP_UNKNOWN
+                                                  : ng.job != JOB_UNKNOWN;
+    const string other = choice_type == C_JOB ? "species" : "background";
+    string keys = "[<w>Enter</w>] Choose  [<w>*</w>] Random  "
+        "[<w>+</w>] Suggested  [<w>%</w>] Aptitudes  [<w>?</w>] Help  "
+        "[<w>=</w>] " + string(other_known ? "Change " + other
+                                           : other + " first") + "  "
+        "[<w>!</w>] Random character  [<w>#</w>] Suggested character";
+    if (_char_defined(defaults))
+        keys += "  [<w>Tab</w>] Again: " + newgame_char_description(defaults);
+    touch_screen_keys touch_keys(keys);
+#elif defined(__ANDROID__)
     touch_screen_keys touch_keys("[<w>Enter</w>] Choose  [<w>*</w>] Random  "
         "[<w>+</w>] Suggested  [<w>%</w>] Aptitudes  [<w>?</w>] Help");
 #endif
@@ -1739,6 +1898,27 @@ static void _construct_weapon_menu(const newgame_def& ng,
     {
         const auto& choice = choices[i];
 
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+        {   // Touch UI: a card, the aptitude under the name
+            const int apt = species_apt(choice.skill, ng.species);
+            const VColour apt_col = apt > 0 ? VColour(143, 211, 106, 255)
+                                  : apt < 0 ? VColour(232, 128, 106, 255)
+                                            : touch_dim;
+            auto btn = _touch_card_button(uppercase_first(choice.label),
+                tile_def(choice.tile),
+                weapons[i].second == CC_UNRESTRICTED ? WHITE : LIGHTGREY,
+                make_stringf("%+d aptitude", apt), apt_col);
+            btn->id = weapons[i].first;
+            btn->hotkey = 'a' + i;
+            if (weapons[i].first == defweapon
+                || (defweapon == WPN_UNKNOWN && i == 0))
+            {
+                main_items->set_initial_focus(btn.get());
+            }
+            main_items->add_button(std::move(btn), 0, i);
+            continue;
+        }
+#endif
         auto hbox = make_shared<Box>(Box::HORZ);
         hbox->set_cross_alignment(Widget::Align::CENTER);
         hbox->set_margin_for_sdl(2, 10, 2, 2);
@@ -1798,6 +1978,10 @@ static void _construct_weapon_menu(const newgame_def& ng,
         main_items->add_button(std::move(btn), 0, i);
     }
 
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    // Touch UI: these are screen bar buttons (_prompt_weapon)
+    return;
+#endif
     _add_menu_sub_item(sub_items, 0, 0, "+ - Recommended random choice",
             "Picks a random recommended weapon", '+', M_VIABLE);
     _add_menu_sub_item(sub_items, 0, 1, "% - List aptitudes",
@@ -1851,9 +2035,20 @@ static bool _prompt_weapon(const newgame_def& ng, newgame_def& ng_choice,
 
     auto vbox = make_shared<Box>(Box::VERT);
     vbox->set_cross_alignment(Widget::Align::STRETCH);
-    vbox->add_child(title_hbox);
     auto prompt = make_shared<Text>(formatted_string("You have a choice of weapons.", CYAN));
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    {   // Touch UI: gold title, who you are under it
+        string who = _welcome(ng);
+        if (starts_with(who, "Welcome, "))
+            who = who.substr(9);
+        if (!who.empty() && who.back() == '.')
+            who.pop_back();
+        vbox->add_child(touch_screen_title("Choose your weapon", who));
+    }
+#else
+    vbox->add_child(title_hbox);
     vbox->add_child(prompt);
+#endif
 
     auto main_items = make_shared<OuterMenu>(true, 1, weapons.size());
     main_items->menu_id = "weapon-main";
@@ -1862,12 +2057,14 @@ static bool _prompt_weapon(const newgame_def& ng, newgame_def& ng_choice,
     vbox->add_child(main_items);
 
     auto sub_items = make_shared<OuterMenu>(false, 2, 3);
-#ifdef __ANDROID__
+#if defined(__ANDROID__) && !defined(USE_TILE_LOCAL)
     if (!OuterMenu::touch_columns_fit(2, 30))
         sub_items->touch_stack_columns();
 #endif
     sub_items->menu_id = "weapon-sub";
+#if !(defined(__ANDROID__) && defined(USE_TILE_LOCAL))
     vbox->add_child(sub_items);
+#endif
 
     main_items->linked_menus[2] = sub_items;
     sub_items->linked_menus[0] = main_items;
@@ -1876,9 +2073,7 @@ static bool _prompt_weapon(const newgame_def& ng, newgame_def& ng_choice,
 
     bool done = false, ret = false;
 
-    vbox->on_activate_event([&](const ActivateEvent& event) {
-        const auto button = static_pointer_cast<MenuButton>(event.target());
-        const auto id = button->id;
+    auto choose = [&](int id) {
         switch (id)
         {
             case M_ABORT:
@@ -1910,6 +2105,10 @@ static bool _prompt_weapon(const newgame_def& ng, newgame_def& ng_choice,
                 break;
         }
         return ret = done = true;
+    };
+    vbox->on_activate_event([&](const ActivateEvent& event) {
+        const auto button = static_pointer_cast<MenuButton>(event.target());
+        return choose(button->id);
     });
 
     auto popup = make_shared<ui::Popup>(vbox);
@@ -1933,6 +2132,19 @@ static bool _prompt_weapon(const newgame_def& ng, newgame_def& ng_choice,
 #endif
                 end(0);
                 break;
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+            // Touch UI: the screen bar's buttons
+            case '+':
+                return choose(M_VIABLE);
+            case '*':
+                return choose(M_RANDOM);
+            case '%':
+                return choose(M_APTITUDES);
+            case '?':
+                return choose(M_HELP);
+            case '\t':
+                return defweapon != WPN_UNKNOWN && choose(M_DEFAULT_CHOICE);
+#endif
             default:
                 break;
         }
@@ -1950,7 +2162,19 @@ static bool _prompt_weapon(const newgame_def& ng, newgame_def& ng_choice,
     tiles.push_ui_layout("newgame-choice", 1);
     popup->on_layout_pop([](){ tiles.pop_ui_layout(); });
 #endif
-#ifdef __ANDROID__
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    string keys = "[<w>Enter</w>] Choose  [<w>*</w>] Random  "
+        "[<w>+</w>] Suggested  [<w>%</w>] Aptitudes  [<w>?</w>] Help";
+    if (defweapon != WPN_UNKNOWN)
+    {
+        keys += "  [<w>Tab</w>] Again: ";
+        keys += defweapon == WPN_RANDOM  ? "random" :
+                defweapon == WPN_VIABLE  ? "suggested" :
+                defweapon == WPN_UNARMED ? "unarmed" :
+                weapon_base_name(defweapon);
+    }
+    touch_screen_keys touch_keys(keys);
+#elif defined(__ANDROID__)
     touch_screen_keys touch_keys("[<w>Enter</w>] Choose  [<w>*</w>] Random  "
         "[<w>+</w>] Suggested  [<w>%</w>] Aptitudes  [<w>?</w>] Help");
 #endif

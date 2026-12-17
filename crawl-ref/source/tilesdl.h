@@ -235,6 +235,11 @@ public:
     // Height of a menu row whose content (text, icon) is content_h high:
     // content + Row spacing, at least a finger (48 dp). Logical px.
     int touch_row_height(int content_h) const;
+    // a font for the touch UI's own drawing (menu cards); cached
+    FontWrapper* touch_load_font(const char *file, int size)
+    {
+        return load_font(file, size, false);
+    }
     int m_touch_crt_base = 0; // menu font size at 100%
     int m_touch_crt_want = 0; // ... times Menu size
     // (window manager, not m_windowsz: that is in device pixels early on)

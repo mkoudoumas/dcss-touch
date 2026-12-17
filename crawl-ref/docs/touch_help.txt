@@ -133,6 +133,9 @@ once, more = a list), Go down, Go
 up, Enter, Leave, Shop, Pray. Items
 come first; then the stairs.
 
+With a tile tapped (selected), it
+becomes TRAVEL: go there.
+
 
 THE BOTTOM BUTTONS
 ------------------
@@ -151,13 +154,17 @@ ITEMS
         throwing weapons...).
 
 SPELLS
-  tap:  your spells. Tap one to read
-        about it, then Cast.
+  tap:  your spells. Tap one to cast
+        it, its ! to read about it.
   hold: learn (memorise) new spells.
 
 ABILITIES
   tap:  your abilities (god powers,
         species powers...).
+        Tap one to use it, its ! to
+        read about it.
+  hold: all your abilities to read:
+        Passive and Active pages.
 
 FIRE
   tap:  fire your missile weapon,
@@ -273,8 +280,8 @@ THE MENU (TOP RIGHT)
 --------------------
 Character  your character sheet
 Skills     choose what to train
-Abilities  your powers and
-           mutations
+Abilities  all your abilities to
+           read: Passive / Active
 Religion   your god
 Dungeon    overview of all levels
 Map layers hide or show monsters,
@@ -288,8 +295,10 @@ Message log  how many lines (pad
            off) and text size
 Item letters  the inventory letters
 Help       these help pages
-Save / quit...  save and leave, or
-           give up the game
+Save & exit  save and go back to
+           the start screen
+Game menu...  more: give up the
+           game, character dump...
 Keys...    send any key
 
 
@@ -307,5 +316,5 @@ The game saves by itself when you
 leave the app, when the screen goes
 off, and when you change level. You
 can close the app at any time.
-Menu > Save / quit... saves and
+Menu > Save & exit saves and
 returns to the start screen.

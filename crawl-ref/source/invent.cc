@@ -299,6 +299,9 @@ InvMenu::InvMenu(int mflags)
         title_annotate(nullptr), cur_osel(0)
 {
     menu_action = ACT_EXAMINE; // default
+#ifdef __ANDROID__
+    touch_cards = true;
+#endif
     if (!Options.single_column_item_menus)
         set_flags(get_flags() | MF_USE_TWO_COLUMNS);
 }

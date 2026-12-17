@@ -282,7 +282,12 @@ public:
     SpellMenu()
         : ToggleableMenu(MF_SINGLESELECT | MF_ANYPRINTABLE
             | MF_NO_WRAP_ROWS | MF_ALLOW_FORMATTING
-            | MF_ARROWS_SELECT | MF_INIT_HOVER) {}
+            | MF_ARROWS_SELECT | MF_INIT_HOVER)
+    {
+#ifdef __ANDROID__
+        touch_cards = true;
+#endif
+    }
 protected:
     command_type get_command(int keyin) override
     {
@@ -408,16 +413,19 @@ int list_spells(bool toggle_with_I, bool transient, bool viewing,
     // TODO: should allow toggling between execute and examine
     spell_menu.menu_action = viewing ? Menu::ACT_EXAMINE : Menu::ACT_EXECUTE;
 #ifdef __ANDROID__
-    // Touch UI: a tap always opens the description first (Cast is there)
+    // Touch UI (01-design-decisions 32): tap a card = cast it, its "!" =
+    // the description (which still has Cast). Only viewing: tap = read.
     spell_menu.touch_can_cast = !viewing;
     spell_menu.touch_action = action;
-    spell_menu.menu_action = Menu::ACT_EXAMINE;
-    spell_menu.set_title(new ToggleableMenuEntry(
-        make_stringf("Your spells: tap one to %s  (Fail, MP)",
-                     viewing ? "read it" : (action + " or read it").c_str()),
-        make_stringf("Your spells: tap one to %s  (Fail, MP)",
-                     viewing ? "read it" : (action + " or read it").c_str()),
-        MEL_TITLE), true, true);
+    spell_menu.menu_action = viewing ? Menu::ACT_EXAMINE : Menu::ACT_EXECUTE;
+    spell_menu.touch_info_button = !viewing;
+    {
+        const string t = viewing ? string("Your spells: tap one to read it")
+                       : make_stringf("Your spells: tap to %s, ! to read",
+                                      action.c_str());
+        spell_menu.set_title(new ToggleableMenuEntry(t, t, MEL_TITLE),
+                             true, true);
+    }
     spell_menu.set_more(formatted_string::parse_string(make_stringf(
         "<lightgreen>%d spell level%s left</lightgreen>",
         player_spell_levels(), player_spell_levels() == 1 ? "" : "s")));
@@ -446,6 +454,20 @@ int list_spells(bool toggle_with_I, bool transient, bool viewing,
                                MEL_ITEM, 1, letter);
 #endif
         me->colour = spell_highlight_by_utility(spell, COL_UNKNOWN, transient);
+#ifdef __ANDROID__
+        {
+            // card: the name, then schools . level . fail . MP
+            const string col = colour_to_str(me->colour);
+            me->touch_name = make_stringf("<%s>%s</%s>", col.c_str(),
+                                          spell_title(spell), col.c_str());
+            me->touch_sub = make_stringf(
+                "<lightgrey>%s \u00b7 Level %d \u00b7 </lightgrey>%s"
+                "<lightgrey> fail \u00b7 %d MP</lightgrey>",
+                spell_schools_string(spell).c_str(), spell_difficulty(spell),
+                spell_failure_rate_string(spell, false).c_str(),
+                spell_mana(spell));
+        }
+#endif
         // TODO: maybe fill this from the quiver if there's a quivered spell and
         // no last cast one?
         if (allow_preselect && you.last_cast_spell == spell)
@@ -1191,12 +1213,22 @@ spret cast_a_spell(bool check_range, spell_type spell, dist *_target,
 
     const bool needs_target = testbits(get_spell_flags(spell),
                                        spflag::needs_target);
-    if ((check_range || needs_target) && spell_no_hostile_in_range(spell))
+    if ((check_range || needs_target) && spell_no_hostile_in_range(spell)
+#ifdef __ANDROID__
+        // Touch UI: there is no Z key (cast anyway), so ask instead
+        && (needs_target
+            || !yesno("No monsters for it in range. Cast anyway?", true, 'n'))
+#endif
+       )
     {
         // Abort if there are no hostiles within range, but flash the range
         // markers for a short while.
+#ifdef __ANDROID__
+        mpr("You can't see any susceptible monsters within range!");
+#else
         mprf("You can't see any susceptible monsters within range!%s",
              needs_target ? "" : " (Use <w>Z</w> to cast anyway.)");
+#endif
 
         if ((Options.use_animations & UA_RANGE) && Options.darken_beyond_range)
         {

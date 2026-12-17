@@ -104,6 +104,12 @@ public:
     vector<int> hotkeys;
     MenuEntryLevel level;
     bool indent_no_hotkeys;
+#ifdef __ANDROID__
+    // Touch UI menu cards: the card's name and second line (colour markup);
+    // empty = made from the entry's text (a touch_sub alone: name from the
+    // text, this second line)
+    string touch_name, touch_sub;
+#endif
     string preface_format;
     void *data;
     function<bool(const MenuEntry&)> on_select;
@@ -438,6 +444,19 @@ protected:
     bool remap_numpad;
 
     int last_hovered;
+#ifdef __ANDROID__
+public:
+    // Touch UI (01-design-decisions 32): draw the entries as cards (item
+    // menus: inventory, pick up, drop, which item, shops, examine list;
+    // spells, abilities).
+    bool touch_cards = false;
+    // a "!" button on each card = describe (always on in lists where a
+    // tap selects; set this to add it where a tap acts, e.g. abilities)
+    bool touch_info_button = false;
+    // no "!" even where a tap selects (known items: nothing to read there)
+    bool touch_no_info = false;
+protected:
+#endif
     KeymapContext m_kmc;
 
     resumable_line_reader *m_filter;

@@ -832,6 +832,9 @@ public:
 
     void _render() override;
     SizeReq _get_preferred_size(Direction dim, int prosp_width) override;
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    float touch_scale = 1.f; // Touch UI: a bigger picture (start screen cards)
+#endif
 
 protected:
     tile_def m_tile = {TILEG_ERROR};
@@ -1050,6 +1053,9 @@ protected:
 public:
     // Touch UI: always as wide as the screen (the start screens)
     bool touch_full_width = false;
+    // Touch UI: drawn over the screen under it (dimmed), not instead of it
+    // (a skill's description over the skills screen)
+    bool touch_overlay = false;
 #endif
 };
 
@@ -1257,6 +1263,9 @@ public:
     void _render() override;
     SizeReq _get_preferred_size(Direction dim, int prosp_width) override;
     void _allocate_region() override;
+#ifdef __ANDROID__
+    float touch_scale = 1.f; // Touch UI: a bigger doll (saved game cards)
+#endif
 
 protected:
     void _pack_doll();

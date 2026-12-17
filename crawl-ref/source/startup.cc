@@ -588,6 +588,66 @@ static bool _game_defined(const newgame_def& ng)
            && ng.job != JOB_UNKNOWN;
 }
 
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+// Touch UI: New Game opens this: every game mode as a card (no Arena).
+// Returns the chosen game_type, or -1 for Close.
+static int _touch_pick_mode()
+{
+    static const game_type modes[] = {
+        GAME_TYPE_NORMAL, GAME_TYPE_TUTORIAL, GAME_TYPE_HINTS,
+        GAME_TYPE_SPRINT, GAME_TYPE_CUSTOM_SEED };
+    int picked = -1;
+    bool done = false;
+
+    auto vbox = make_shared<Box>(Box::VERT);
+    vbox->set_cross_alignment(Widget::Align::STRETCH);
+    vbox->add_child(touch_screen_title("New game",
+                                       "Choose how you want to play"));
+    auto list = make_shared<OuterMenu>(true, 1, ARRAYSZ(modes));
+    for (size_t i = 0; i < ARRAYSZ(modes); ++i)
+    {
+        const game_type id = modes[i];
+        string name, desc;
+        for (const auto &e : entries)
+            if (e.id == id)
+            {
+                name = e.label;
+                desc = e.description;
+            }
+        // shorter names; no "Dungeon Crawl: " in front of its description
+        name = id == GAME_TYPE_TUTORIAL ? "Tutorial"
+             : id == GAME_TYPE_HINTS ? "Hints mode"
+             : id == GAME_TYPE_CUSTOM_SEED ? "Choose game seed" : name;
+        if (starts_with(desc, "Dungeon Crawl: "))
+            desc = desc.substr(15);
+        auto btn = touch_card_button(
+            touch_card_picture(tile_def(tileidx_gametype(id)), 1.25f),
+            name, WHITE, desc, touch_dim, 150);
+        btn->id = id;
+        if (!i)
+            list->set_initial_focus(btn.get());
+        list->add_button(std::move(btn), 0, i);
+    }
+    vbox->add_child(list);
+    vbox->on_activate_event([&](const ActivateEvent& event) {
+        picked = static_pointer_cast<const MenuButton>(event.target())->id;
+        return done = true;
+    });
+
+    auto popup = make_shared<ui::Popup>(vbox);
+    popup->touch_full_width = true;
+    popup->on_hotkey_event([&](const KeyEvent& ev) {
+        if (ui::key_exits_popup(ev.key(), false))
+            return done = true;
+        return false;
+    });
+    touch_close_button_back close_back;   // Close = back to the start
+    touch_screen_keys touch_keys("");
+    ui::run_layout(std::move(popup), done);
+    return picked;
+}
+#endif
+
 class UIStartupMenu : public Widget
 {
 public:
@@ -603,6 +663,10 @@ public:
         m_root = make_shared<Box>(Box::VERT);
         add_internal_child(m_root);
         m_root->set_cross_alignment(Widget::Align::STRETCH);
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+        _touch_build();
+        return;
+#endif
 
         auto about = make_shared<Text>(opening_screen());
 #ifdef __ANDROID__
@@ -782,6 +846,133 @@ public:
     }
 
 private:
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    // Touch UI: cards (01-design-decisions 36). New Game first (it opens
+    // the game modes), the saved games under it, High Scores and
+    // Instructions at the bottom; no Arena.
+    static constexpr int TOUCH_NEW_GAME = NUM_GAME_TYPE + 100000;
+    static constexpr int TOUCH_NAME = NUM_GAME_TYPE + 100001;
+
+    void _touch_build()
+    {
+        const int pad = touch_card_pad();
+
+        auto title = make_shared<Box>(Box::VERT);
+        title->set_cross_alignment(Widget::Align::CENTER);
+        title->add_child(make_shared<TouchLabel>("Dungeon Crawl", true,
+                                                 touch_gold, 230));
+        title->add_child(make_shared<TouchLabel>(
+            string("Stone Soup ") + Version::Short, false, touch_dim, 105));
+        title->set_margin_for_sdl(pad, 0, pad * 2, 0);
+        title->flex_grow = 0;
+        m_root->add_child(std::move(title));
+
+        // the name: tap it for the phone keyboard
+        auto name_head = make_shared<TouchLabel>("YOUR NAME", true,
+                                                 touch_gold, 100);
+        name_head->set_margin_for_sdl(0, 0, pad / 2, pad / 2);
+        name_head->flex_grow = 0;
+        m_root->add_child(std::move(name_head));
+        input_text = make_shared<Text>(formatted_string(input_string, WHITE));
+        if (FontWrapper *f = touch_card_font(true, 140))
+            input_text->set_font(f);
+        input_text->set_margin_for_sdl(pad + 2, pad * 2);
+        auto name_btn = make_shared<MenuButton>();
+        name_btn->set_child(input_text);
+        name_btn->touch_card = true;
+        name_btn->id = TOUCH_NAME;
+        name_btn->flex_grow = 0;
+        m_root->add_child(std::move(name_btn));
+
+        descriptions = make_shared<Switcher>();
+        game_modes_menu = make_shared<OuterMenu>(true, 1, num_saves + 2);
+        game_modes_menu->set_margin_for_sdl(pad, 0, 0, 0);
+        auto newgame = touch_card_button(
+            touch_card_picture(tile_def(tileidx_gametype(GAME_TYPE_NORMAL)),
+                               1.4f),
+            "New Game", WHITE, "Dungeon Crawl, Tutorial, Hints, Sprint, Seed",
+            touch_dim, 180);
+        newgame->id = TOUCH_NEW_GAME;
+        game_modes_menu->add_button(std::move(newgame), 0, 0);
+        if (num_saves)
+        {
+            auto head = make_shared<TouchLabel>("SAVED GAMES", true,
+                                                touch_gold, 100);
+            head->set_margin_for_sdl(pad * 2, 0, pad / 2, pad / 2);
+            game_modes_menu->touch_add_widget(std::move(head), 0, 1);
+        }
+        for (int i = 0; i < num_saves; ++i)
+        {
+            const player_save_info &c = chars[i];
+            auto doll = make_shared<ui::PlayerDoll>(c.doll);
+            doll->touch_scale = touch_card_tile_scale();
+            const bool last = c.name == defaults.name;
+            string sub;
+            if (!c.save_loadable)
+                sub = "Can't be loaded by this version";
+            else
+            {
+                const string mode = game_state::game_type_name_for(
+                                                        c.saved_game_type);
+                if (last)
+                    sub = "Last played \u00b7 ";
+                if (!mode.empty())
+                    sub += mode + " \u00b7 ";
+                sub += make_stringf("Level %d %s %s", c.experience_level,
+                                    c.species_name.c_str(),
+                                    c.class_name.c_str());
+                if (c.religion != GOD_NO_GOD)
+                    sub += " of " + c.god_name;
+            }
+            auto btn = touch_card_button(doll, c.name,
+                                         c.save_loadable ? WHITE : RED, sub,
+                                         last ? touch_gold : touch_dim, 140);
+            btn->id = NUM_GAME_TYPE + i;
+            game_modes_menu->add_button(std::move(btn), 0, 2 + i);
+        }
+        m_root->add_child(game_modes_menu);
+        // (the saves are in the list above)
+        save_games_menu = make_shared<OuterMenu>(false, 1, 1);
+
+        auto bottom = make_shared<OuterMenu>(false, 2, 1);
+        const game_type bottom_ids[] = { GAME_TYPE_HIGH_SCORES,
+                                         GAME_TYPE_INSTRUCTIONS };
+        for (int i = 0; i < 2; ++i)
+        {
+            auto btn = touch_card_button(
+                touch_card_picture(tile_def(tileidx_gametype(bottom_ids[i]))),
+                i ? "Instructions" : "High Scores", WHITE, "");
+            btn->id = bottom_ids[i];
+            btn->touch_flex_width = true;
+            bottom->add_button(std::move(btn), i, 0);
+        }
+        bottom->set_margin_for_sdl(pad, 0, 0, 0);
+        bottom->flex_grow = 0;
+        m_root->add_child(std::move(bottom));
+
+        if (recent_error_messages())
+        {
+            auto err = make_shared<Text>(formatted_string::parse_string(
+                "<red>Errors during initialization!</red>"));
+            err->flex_grow = 0;
+            m_root->add_child(std::move(err));
+        }
+
+        m_root->on_activate_event([this](const ActivateEvent& event) {
+            const auto button = static_pointer_cast<const MenuButton>(event.target());
+            this->menu_item_activated(button->id);
+            return true;
+        });
+        for (auto &w : game_modes_menu->get_buttons())
+        {
+            if (!w)
+                continue;
+            w->on_focusin_event([w, this](const FocusEvent&) {
+                return this->on_button_focusin(*w);
+            });
+        }
+    }
+#endif
     newgame_def& ng_choice;
     const newgame_def &defaults;
     string input_string;
@@ -792,6 +983,18 @@ private:
 
     bool on_button_focusin(const MenuButton& btn)
     {
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+        if (btn.id == TOUCH_NEW_GAME || btn.id == TOUCH_NAME)
+        {
+            // a new game: not under the name of a saved one
+            if (btn.id == TOUCH_NEW_GAME && _find_save(chars, input_string) != -1)
+            {
+                input_string = "";
+                input_text->set_text(formatted_string(input_string, WHITE));
+            }
+            return false;
+        }
+#endif
         selected_game_type = btn.id;
         switch (selected_game_type)
         {
@@ -878,6 +1081,10 @@ void UIStartupMenu::on_show()
     else
         id = default_id;
 
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    // Touch UI: the save under the remembered name, else New Game
+    id = save != -1 ? NUM_GAME_TYPE + save : TOUCH_NEW_GAME;
+#endif
     if (auto focus = game_modes_menu->get_button_by_id(id))
         game_modes_menu->scroll_button_into_view(focus);
     else if (auto focus2 = save_games_menu->get_button_by_id(id))
@@ -963,9 +1170,15 @@ void UIStartupMenu::on_show()
         // with the given name exists, or load the corresponding
         // game.
         int i = _find_save(chars, input_string);
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+        auto menu = game_modes_menu;
+        auto btn = menu->get_button_by_id(i == -1 ? TOUCH_NEW_GAME
+                                                  : NUM_GAME_TYPE + i);
+#else
         auto menu = i == -1 ? game_modes_menu : save_games_menu;
         auto btn = i == -1 ? menu->get_button_by_id(default_id)
                            : menu->get_button(0, i);
+#endif
         if (btn)
             menu->scroll_button_into_view(btn);
         return true;
@@ -974,6 +1187,26 @@ void UIStartupMenu::on_show()
 
 void UIStartupMenu::menu_item_activated(int id)
 {
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    if (id == TOUCH_NAME)
+    {
+        jni_keyboard_control(1);
+        return;
+    }
+    if (id == TOUCH_NEW_GAME)
+    {
+        // a new game: not under the name of a saved one (that would load it)
+        if (_find_save(chars, input_string) != -1)
+        {
+            input_string = "";
+            input_text->set_text(formatted_string(input_string, WHITE));
+        }
+        const int mode = _touch_pick_mode();
+        if (mode >= 0)
+            menu_item_activated(mode);
+        return;
+    }
+#endif
     switch (id)
     {
     case GAME_TYPE_NORMAL:
@@ -998,12 +1231,22 @@ void UIStartupMenu::menu_item_activated(int id)
         return;
 
     case GAME_TYPE_INSTRUCTIONS:
+    {
+#ifdef __ANDROID__
+        touch_close_button_back close_back;
+#endif
         show_help();
         return;
+    }
 
     case GAME_TYPE_HIGH_SCORES:
+    {
+#ifdef __ANDROID__
+        touch_close_button_back close_back;
+#endif
         show_hiscore_table();
         return;
+    }
 
     default:
         // It was a savegame instead
@@ -1046,8 +1289,20 @@ static void _show_startup_menu(newgame_def& ng_choice,
 #ifdef __ANDROID__
     // Touch UI: big buttons under the start menu; no Close (Esc quits)
     touch_no_close_button touch_no_close;
+#ifdef USE_TILE_LOCAL
+    // Touch UI: everything is a card; the bar only has "the same
+    // character again" (Tab) when there is no save to tap for it
+    string keys;
+    if (_game_defined(defaults)
+        && (defaults.name.empty() || !save_exists(get_save_filename(defaults.name))))
+    {
+        keys = "[<w>Tab</w>] Play again: " + newgame_char_description(defaults);
+    }
+    touch_screen_keys touch_keys(keys);
+#else
     touch_screen_keys touch_keys("[<w>Up</w>] Up  [<w>Down</w>] Down  "
                                  "[<w>Enter</w>] Choose  [<w>Tab</w>] Last game");
+#endif
 #endif
 
     ui::run_layout(std::move(popup), startup_ui->done);

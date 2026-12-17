@@ -761,6 +761,19 @@ touch_no_close_button::~touch_no_close_button()
     touch_update_play_screen();
 }
 
+touch_close_button_back::touch_close_button_back()
+    : m_saved(_touch_no_close)
+{
+    _touch_no_close = 0;
+    touch_update_play_screen();
+}
+
+touch_close_button_back::~touch_close_button_back()
+{
+    _touch_no_close = m_saved;
+    touch_update_play_screen();
+}
+
 void touch_update_play_screen()
 {
     static int shown = -1;

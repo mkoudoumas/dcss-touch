@@ -31,6 +31,17 @@ public:
         set_type(menu_type::know);
         if (!Options.single_column_item_menus)
             set_flags(get_flags() | MF_USE_TWO_COLUMNS);
+#ifdef __ANDROID__
+        // Touch UI (01-design-decisions 35): tap a card = cycle its
+        // auto-pickup; pages with the screen bar; no "!" (nothing to read)
+        touch_no_info = true;
+        if (!_all_items_known)
+        {
+            touch_keys = show_unknown
+                ? "[<w>-</w>] \u25c0 Recognised"
+                : "[<w>-</w>] Not yet recognised \u25b6";
+        }
+#endif
         set_more(); // force derived class get_keyhelp()
     }
 
@@ -70,6 +81,24 @@ protected:
 
     bool process_key(int key) override
     {
+#ifdef __ANDROID__
+        // a tap on a card: cycle that item's auto-pickup here (the
+        // generic multiselect handling closed the screen on touch)
+        if (key == CK_MOUSE_B2)
+            return true;
+        if (key == CK_MOUSE_B1)
+        {
+            if (is_set(MF_MULTISELECT) && last_hovered >= 0
+                && last_hovered < static_cast<int>(items.size())
+                && items[last_hovered]->level == MEL_ITEM
+                && items[last_hovered]->hotkeys_count())
+            {
+                items[last_hovered]->select(-1);
+                update_menu(true);
+            }
+            return true;
+        }
+#endif
         bool resetting = (lastch == CONTROL('D'));
         if (resetting)
         {
@@ -128,6 +157,13 @@ protected:
 
     string get_keyhelp(bool scrollable) const override
     {
+#ifdef __ANDROID__
+        // no key list: the pages are screen bar buttons (touch_keys)
+        UNUSED(scrollable);
+        return is_set(MF_NOSELECT) ? ""
+            : "<lightgrey>Tap an item to change it: default, always, "
+              "never.</lightgrey>";
+#endif
         string navigation;
         if (is_set(MF_NOSELECT))
         {
@@ -188,7 +224,25 @@ public:
     {
         hotkeys[0] = inv->hotkeys[0];
         selected_qty = inv->selected_qty;
+#ifdef __ANDROID__
+        touch_refresh();
+#endif
     }
+
+#ifdef __ANDROID__
+    // the card's second line: the auto-pickup setting in words
+    void touch_refresh()
+    {
+        if (selected_qty == 1)
+            touch_sub = "<lightgreen>Auto-pickup: always</lightgreen>";
+        else if (selected_qty == 2)
+            touch_sub = "<lightred>Auto-pickup: never</lightred>";
+        else
+            touch_sub = item_needs_autopickup(*item)
+                ? "<lightgrey>Auto-pickup: yes (default)</lightgrey>"
+                : "<darkgrey>Auto-pickup: no (default)</darkgrey>";
+    }
+#endif
 
     virtual string get_text() const override
     {
@@ -285,6 +339,9 @@ public:
             set_item_autopickup(*item, AP_FORCE_ON);
         else
             set_item_autopickup(*item, AP_FORCE_NONE);
+#ifdef __ANDROID__
+        touch_refresh();
+#endif
     }
 };
 
@@ -501,6 +558,12 @@ void check_item_knowledge(bool unknown_items)
     KnownMenu menu(unknown_items, all_items_known);
     string stitle;
 
+#ifdef __ANDROID__
+    if (unknown_items)
+        stitle = "Not yet recognised";
+    else
+        stitle = "Known items: tap to change auto-pickup";
+#else
     if (unknown_items)
         stitle = "Items not yet recognised:";
     else if (!all_items_known)
@@ -512,6 +575,7 @@ void check_item_knowledge(bool unknown_items)
     //TODO: when the menu is opened, the text is not justified properly.
     stitle = stitle + string(max(0, MIN_COLS - strwidth(stitle + prompt)),
                              ' ') + prompt;
+#endif
 
     menu.set_preselect(&selected_items);
     menu_letter ml;

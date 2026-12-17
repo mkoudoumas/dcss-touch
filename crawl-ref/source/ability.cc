@@ -24,6 +24,7 @@
 #include "chardump.h"
 #include "cleansing-flame-source-type.h"
 #include "cloud.h"
+#include "colour.h"
 #include "coordit.h"
 #include "database.h"
 #include "decks.h"
@@ -4329,7 +4330,32 @@ int choose_ability_menu(const vector<talent>& talents)
             | MF_INIT_HOVER);
 
     abil_menu.set_highlighter(nullptr);
-#ifdef USE_TILE_LOCAL
+#ifdef __ANDROID__
+    // Touch UI: cards (01-design-decisions 32); no column words in the title
+    abil_menu.touch_cards = true;
+    abil_menu.touch_info_button = true; // tap = use it, "!" = read about it
+    {
+        ToggleableMenuEntry* me =
+            new ToggleableMenuEntry("Ability - do what?",
+                                    "Ability - describe what?", MEL_ITEM);
+        me->colour = BLUE;
+        abil_menu.set_title(me, true, true);
+    }
+    // the card: name, then cost . fail
+    auto touch_card = [](ToggleableMenuEntry *me, const talent &tal)
+    {
+        const string c = colour_to_str(me->colour);
+        string cost = make_cost_description(tal.which);
+        if (cost == "None")
+            cost = "No cost";
+        me->touch_name = "<" + c + ">" + ability_name(tal.which) + "</" + c
+                         + ">";
+        me->touch_sub = make_stringf("<%s>%s \u00b7 %s fail</%s>",
+            me->colour == COL_INAPPLICABLE ? "darkgrey" : "lightgrey",
+            cost.c_str(), failure_rate_to_string(tal.fail).c_str(),
+            me->colour == COL_INAPPLICABLE ? "darkgrey" : "lightgrey");
+    };
+#elif defined(USE_TILE_LOCAL)
     {
         // Hack like the one in spl-cast.cc:list_spells() to align the title.
         ToggleableMenuEntry* me =
@@ -4393,13 +4419,19 @@ int choose_ability_menu(const vector<talent>& talents)
                 me->colour = COL_INAPPLICABLE;
                 me->add_tile(tile_def(TILEI_MESH));
             }
+#ifdef __ANDROID__
+            touch_card(me, talents[i]);
+#endif
             abil_menu.add_entry(me);
         }
     }
 
     if (found_invocations)
     {
-#ifdef USE_TILE_LOCAL
+#ifdef __ANDROID__
+        // a section header over the cards
+        abil_menu.add_entry(new MenuEntry("Invocations", MEL_SUBTITLE));
+#elif defined(USE_TILE_LOCAL)
         MenuEntry* subtitle = new MenuEntry(" Invocations -    ", MEL_ITEM);
         subtitle->colour = BLUE;
         abil_menu.add_entry(subtitle);
@@ -4421,6 +4453,9 @@ int choose_ability_menu(const vector<talent>& talents)
                     me->colour = COL_INAPPLICABLE;
                     me->add_tile(tile_def(TILEI_MESH));
                 }
+#ifdef __ANDROID__
+                touch_card(me, talents[i]);
+#endif
                 abil_menu.add_entry(me);
             }
         }

@@ -64,6 +64,10 @@ public:
                                          vector<formatted_string> &out,
                                          int wrap_col = 0);
 
+#ifdef __ANDROID__
+    // (touch UI menu cards read the colour of an entry's key prefix)
+    int last_colour() const { return find_last_colour(); }
+#endif
 
 private:
     static int get_colour(const string &tag);

@@ -44,3 +44,9 @@ vector<string> player_passive_effects();
 void print_overview_screen();
 
 string dump_overview_screen();
+
+#ifdef __ANDROID__
+#include "god-type.h"
+// Touch UI: a god passive's short name ("Gift you melee weapons")
+string touch_short_passive(string s, god_type god);
+#endif

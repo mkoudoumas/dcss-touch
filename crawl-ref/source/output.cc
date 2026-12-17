@@ -59,6 +59,7 @@
 #include "syscalls.h"
 #ifdef __ANDROID__
 #include "quiver.h"
+#include "items.h"
 #include "terrain.h"
 #include "tilepick.h"
 #include "rltiles/tiledef-feat.h"
@@ -2358,6 +2359,43 @@ static const char *_panel_slot_label(equipment_slot slot)
     }
 }
 
+// Quick equip: the items you carry that could go in an empty slot, as
+// "inv\x1dname\x1dtile" joined by \x1c (Java lists them; tap = kind 10).
+static string _panel_candidates(equipment_slot slot)
+{
+    string out;
+    for (int i = 0; i < ENDOFPACK; i++)
+    {
+        item_def &item = you.inv[i];
+        if (!item.defined() || item_is_equipped(item))
+            continue;
+        bool fits;
+        if (slot == SLOT_UNUSED) // the quiver: things to fire or throw
+        {
+            auto a = item.base_type == OBJ_MISSILES ? quiver::slot_to_action(i)
+                                                    : nullptr;
+            fits = a && a->is_valid() && a->is_enabled();
+        }
+        else
+        {
+            const equipment_slot base = get_item_slot(item);
+            fits = base != SLOT_UNUSED
+                   && (base == slot
+                       || find(get_alternate_slots(base).begin(),
+                               get_alternate_slots(base).end(), slot)
+                          != get_alternate_slots(base).end())
+                   && can_equip_item(item, true);
+        }
+        if (!fits)
+            continue;
+        if (!out.empty())
+            out += '\x1c';
+        out += to_string(i) + '\x1d' + _panel_clean(item.name(DESC_PLAIN, true))
+               + '\x1d' + _panel_tile(tileidx_item(item));
+    }
+    return out;
+}
+
 static void _panel_equipment(string &s)
 {
     for (equipment_slot slot : slot_order)
@@ -2372,7 +2410,8 @@ static void _panel_equipment(string &s)
         {
             if (i >= (int) eq.size())
                 _panel_rec(s, {"E", label, "", melded ? "melded" : "empty",
-                               "-1", "1"});
+                               "-1", "1",
+                               melded ? "" : _panel_candidates(slot)});
             else if (eq[i].is_overflow)
                 _panel_rec(s, {"E", label, "", "(in use)", "-1", "1"});
             else
@@ -2397,13 +2436,13 @@ static void _panel_equipment(string &s)
         _panel_rec(s, {"E", "Quiver", "",
                        q && q->is_valid() ? q->quiver_description().tostring()
                                           : "nothing",
-                       "-1", "1"});
+                       "-1", "1", _panel_candidates(SLOT_UNUSED)});
 }
 
 // A passive's tile name: its sentence without "<God> will " / "You can " and
 // cut before "as", "when", "if" or a comma ("Trog will gift you melee
 // weapons as you gain piety." -> "Gift you melee weapons").
-static string _panel_short_passive(string s, god_type god)
+string touch_short_passive(string s, god_type god)
 {
     for (const string &pre : {god_name(god) + " will ", god_name(god) + " ",
                               string("You can "), string("You "),
@@ -2495,7 +2534,7 @@ static void _panel_god(string &s)
         }
         else
         {
-            name = _panel_short_passive(general, god);
+            name = touch_short_passive(general, god);
             desc += general + "\n\nAlways on: nothing to use.";
             req += " \u00b7 passive";
         }

@@ -433,12 +433,13 @@ touch tutorial4 spellcasting
 
 To cast a spell, first memorise it (<w>hold Spells</w>). Then tap
 <w>Spells</w>: it lists your spells with their failure chance and magic
-cost. Tap a spell, then <w>Cast</w>, aim and tap <w>CAST</w>.
+cost. Tap a spell to cast it, aim and tap <w>CAST</w>. Tap a spell's
+<w>!</w> to read about it first.
 %%%%
 touch tutorial4 spellquivering
 
 You can also put a spell on the Fire button: tap <w>Spells</w>, tap the
-spell, <w>Put on Fire button</w>. Now <w>Fire</w> casts it. You can also
+spell's <w>!</w>, <w>Put on Fire button</w>. Now <w>Fire</w> casts it. You can also
 <w>hold a monster</w> and choose <w>Cast a spell at it</w>.
 
 Once you are out of magic points, retreat and rest to regain them (<w>hold

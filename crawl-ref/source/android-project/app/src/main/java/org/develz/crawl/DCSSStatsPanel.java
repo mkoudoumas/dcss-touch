@@ -69,6 +69,7 @@ public class DCSSStatsPanel extends LinearLayout {
     private final LinearLayout content;
     private final FrameLayout sheet;
     private final TextView sheetTitle, sheetBody;
+    private final LinearLayout sheetList; // quick equip choices
     private String data = "";
     private boolean dirty = true;
 
@@ -132,7 +133,14 @@ public class DCSSStatsPanel extends LinearLayout {
         sheetBody = text("", 16, DCSSTheme.TEXT, false);
         sheetBody.setLineSpacing(0, 1.15f);
         sheetBody.setPadding(0, dp(8), 0, dp(12));
-        bodyScroll.addView(sheetBody);
+        LinearLayout bodyBox = new LinearLayout(context);
+        bodyBox.setOrientation(VERTICAL);
+        bodyBox.addView(sheetBody);
+        sheetList = new LinearLayout(context);
+        sheetList.setOrientation(VERTICAL);
+        sheetList.setPadding(0, 0, 0, dp(10));
+        bodyBox.addView(sheetList);
+        bodyScroll.addView(bodyBox);
         card.addView(bodyScroll, new LayoutParams(LayoutParams.MATCH_PARENT,
                                                   LayoutParams.WRAP_CONTENT));
         TextView sheetClose = text("Close", 17, DCSSTheme.TEXT, true);
@@ -160,8 +168,48 @@ public class DCSSStatsPanel extends LinearLayout {
 
     private void showSheet(String title, String body) {
         sheetTitle.setText(stars(title));
+        sheetList.removeAllViews();
+        sheetBody.setVisibility(View.VISIBLE);
         sheetBody.setText(body.trim().replaceAll("\n[ \t]*\n(\\s*\n)+", "\n\n"));
         sheet.setVisibility(View.VISIBLE);
+    }
+
+    /** Quick equip: the items that fit an empty slot; tap one = equip it
+     *  (main.cc kind 10, takes a turn), so the panel closes. */
+    private void showEquipChoices(String slot, String candidates, boolean quiver) {
+        showSheet(quiver ? "Quiver: pick what to fire" : slot + ": put on", "");
+        sheetBody.setVisibility(View.GONE);
+        for (String c : candidates.split("\u001c")) {
+            String[] f = c.split("\u001d", -1);
+            if (f.length < 3)
+                continue;
+            final int inv = num(f[0]);
+            LinearLayout row = new LinearLayout(getContext());
+            row.setOrientation(HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(10), dp(4), dp(10), dp(4));
+            row.setBackground(DCSSTheme.stateful(getContext(), DCSSTheme.Kind.NORMAL));
+            Bitmap bmp = tile(f[2]);
+            if (bmp != null) {
+                ImageView iv = new ImageView(getContext());
+                BitmapDrawable d = new BitmapDrawable(getResources(), bmp);
+                d.setFilterBitmap(false);
+                iv.setImageDrawable(d);
+                LayoutParams ilp = new LayoutParams(dp(36), dp(36));
+                ilp.setMargins(0, 0, dp(10), 0);
+                row.addView(iv, ilp);
+            }
+            TextView name = text(f[1], 16, DCSSTheme.TEXT, false);
+            row.addView(name, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+            tap(row, () -> {
+                hideSheet();
+                listener.closePanel();
+                listener.mapTouch(10, inv, quiver ? 1 : 0);
+            });
+            LayoutParams rlp = new LayoutParams(LayoutParams.MATCH_PARENT, dp(54));
+            rlp.setMargins(0, dp(3), 0, dp(3));
+            sheetList.addView(row, rlp);
+        }
     }
 
     /** New data from the game; built now if the panel shows, else on open. */
@@ -319,7 +367,9 @@ public class DCSSStatsPanel extends LinearLayout {
     }
 
     private View equipBox(String[] f) {
-        // E slot tile name inv dim
+        // E slot tile name inv dim [candidates]
+        final String cands = f.length > 6 ? f[6] : "";
+        final boolean canEquip = !cands.isEmpty();
         LinearLayout b = box(true);
         b.setGravity(Gravity.CENTER_HORIZONTAL);
         b.setPadding(dp(3), dp(4), dp(3), dp(5));
@@ -334,11 +384,14 @@ public class DCSSStatsPanel extends LinearLayout {
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             pic = iv;
         } else {
-            pic = new View(getContext());
+            TextView ph = text(canEquip ? "+" : "", 20, DCSSTheme.TITLE, true);
+            ph.setGravity(Gravity.CENTER);
             GradientDrawable g = new GradientDrawable();
             g.setCornerRadius(dp(4));
-            g.setStroke(dp(1), Color.parseColor("#5a4c36"), dp(3), dp(2));
-            pic.setBackground(g);
+            g.setStroke(dp(1), canEquip ? DCSSTheme.PANEL_BORDER
+                                        : Color.parseColor("#5a4c36"), dp(3), dp(2));
+            ph.setBackground(g);
+            pic = ph;
         }
         LayoutParams plp = new LayoutParams(dp(34), dp(34));
         plp.setMargins(0, dp(2), 0, dp(2));
@@ -349,7 +402,7 @@ public class DCSSStatsPanel extends LinearLayout {
         name.setEllipsize(TextUtils.TruncateAt.END);
         name.setLineSpacing(0, 0.9f);
         b.addView(name, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-        if ("1".equals(f[5]))
+        if ("1".equals(f[5]) && !canEquip)
             b.setAlpha(0.6f);
         final int inv = num(f[4]);
         b.setContentDescription(f[1] + ": " + f[3]);
@@ -357,8 +410,11 @@ public class DCSSStatsPanel extends LinearLayout {
             if (inv >= 0) {
                 listener.closePanel();
                 listener.mapTouch(8, inv, 0);
-            } else
+            } else if (canEquip)
+                showEquipChoices(f[1], cands, f[1].equals("Quiver"));
+            else if (!f[3].equals("empty") && !f[3].equals("nothing"))
                 showSheet(f[1] + ": " + f[3], emptySlotText(f[1], f[3]));
+            // empty with nothing to put on: nothing happens
         });
         return b;
     }

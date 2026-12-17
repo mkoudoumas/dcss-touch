@@ -13,7 +13,10 @@
 #include "tileweb.h"
 #include "unwind.h"
 #if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+#include "options.h"
+#include "stringutil.h"
 #include "syscalls.h"
+#include "tilebuf.h"
 #include "tilesdl.h"
 #endif
 
@@ -27,6 +30,221 @@ bool OuterMenu::focus_button_on_mouseenter = false;
 // on the same button chooses it. Only compared, never used as a pointer.
 static const MenuButton *_touch_looked = nullptr;
 
+const VColour touch_gold(226, 196, 138, 255), touch_dim(179, 168, 145, 255);
+
+FontWrapper *touch_card_font(bool bold, int pct)
+{
+    const int size = max(10, Options.tile_font_crt_size * pct / 100);
+    return tiles.touch_load_font(bold ? "fonts/Alegreya-Bold.ttf"
+                                      : "fonts/Alegreya-Medium.ttf", size);
+}
+
+int touch_card_tile()
+{
+    FontWrapper *f = touch_card_font(false);
+    return max(32, f ? (int)f->char_height() * 2 : 32);
+}
+
+float touch_card_tile_scale()
+{
+    return touch_card_tile() / 32.f;
+}
+
+static void _touch_round_rect(ShapeBuffer &buf, float x0, float y0, float x1,
+                              float y1, float r, const VColour &c)
+{
+    r = min(r, min((x1 - x0) / 2, (y1 - y0) / 2));
+    const int steps = max(1, (int)r);
+    const float h = r / steps;
+    for (int s = 0; s < steps; s++)
+    {
+        const float dy = r - (s + 0.5f) * h;
+        const float in = r - sqrtf(max(0.f, r * r - dy * dy));
+        buf.add(x0 + in, y0 + s * h, x1 - in, y0 + (s + 1) * h, c);
+        buf.add(x0 + in, y1 - (s + 1) * h, x1 - in, y1 - s * h, c);
+    }
+    buf.add(x0, y0 + r, x1, y1 - r, c);
+}
+
+static int _touch_fh()
+{
+    FontWrapper *f = touch_card_font(false);
+    return f ? f->char_height() : 16;
+}
+
+// The space between cards (half on each side of one)
+static int _touch_gap()
+{
+    return max(2, _touch_fh() / 6);
+}
+
+void touch_card_draw(ShapeBuffer &buf, const ui::Region &reg, bool chosen,
+                     bool pressed)
+{
+    const VColour card_bg(33, 29, 24, 255), card_border(90, 76, 54, 255),
+                  press_bg(58, 51, 40, 255), sel_bg(58, 47, 24, 255);
+    const int fh = _touch_fh();
+    const float r = max(3, fh / 3);
+    const float bw = max(1, fh / 14) * (chosen ? 2 : 1);
+    const float g = _touch_gap() / 2.f;
+    const float x0 = reg.x + g, y0 = reg.y + g,
+                x1 = reg.ex() - g, y1 = reg.ey() - g;
+    _touch_round_rect(buf, x0, y0, x1, y1, r, chosen ? touch_gold : card_border);
+    _touch_round_rect(buf, x0 + bw, y0 + bw, x1 - bw, y1 - bw,
+                      max(1.f, r - bw),
+                      pressed ? press_bg : chosen ? sel_bg : card_bg);
+}
+
+int touch_card_pad()
+{
+    return max(4, _touch_fh() / 3);
+}
+
+shared_ptr<Widget> touch_screen_title(const string &title, const string &sub)
+{
+    auto box = make_shared<Box>(Box::VERT);
+    box->set_cross_alignment(Widget::Align::STRETCH);
+    box->add_child(make_shared<TouchLabel>(title, true, touch_gold, 170));
+    if (!sub.empty())
+        box->add_child(make_shared<TouchLabel>(sub, false, touch_dim, 105));
+    box->set_margin_for_sdl(0, 0, touch_card_pad(), 0);
+    return box;
+}
+
+shared_ptr<Widget> touch_card_picture(tile_def tile, float mult)
+{
+    if (!tile.tile)
+        return nullptr;
+    auto img = make_shared<Image>(tile);
+    img->touch_scale = touch_card_tile_scale() * mult;
+    return img;
+}
+
+shared_ptr<MenuButton> touch_card_button(shared_ptr<Widget> picture,
+        const string &name, COLOURS name_col, const string &sub,
+        VColour sub_col, int name_pct)
+{
+    const int pad = touch_card_pad();
+    auto hbox = make_shared<Box>(Box::HORZ);
+    hbox->set_cross_alignment(Widget::Align::CENTER);
+    if (!picture)
+    {
+        auto gap = make_shared<Box>(Box::HORZ);
+        gap->min_size() = Size{touch_card_tile()};
+        picture = std::move(gap);
+    }
+    picture->flex_grow = 0;
+    picture->set_margin_for_sdl(0, pad, 0, 0);
+    hbox->add_child(std::move(picture));
+
+    auto col = make_shared<Box>(Box::VERT);
+    auto label = make_shared<Text>(formatted_string(name, name_col));
+    if (FontWrapper *f = touch_card_font(true, name_pct))
+        label->set_font(f);
+    label->set_wrap_text(true);
+    col->add_child(std::move(label));
+    if (!sub.empty())
+        col->add_child(make_shared<TouchLabel>(sub, false, sub_col, 95));
+    hbox->add_child(std::move(col));
+    hbox->set_margin_for_sdl(pad + 2, pad, pad + 2, pad + 2);
+
+    auto btn = make_shared<MenuButton>();
+    btn->set_child(std::move(hbox));
+    btn->touch_card = true;
+    return btn;
+}
+
+TouchLabel::TouchLabel(const string &text, bool bold, VColour col, int pct)
+    : m_text(text), m_font(touch_card_font(bold, pct)), m_col(col)
+{
+    if (!m_font)
+        m_font = tiles.get_crt_font();
+    m_buf = make_unique<FontBuffer>(m_font);
+}
+
+TouchLabel::~TouchLabel() = default;
+
+void TouchLabel::set_text(const string &text)
+{
+    if (text == m_text)
+        return;
+    m_text = text;
+    _invalidate_sizereq();
+    _queue_allocation();
+}
+
+void TouchLabel::set_colour(VColour col)
+{
+    m_col = col;
+    _queue_allocation();
+}
+
+vector<string> TouchLabel::lines(int width) const
+{
+    vector<string> out;
+    for (const string &para : split_string("\n", m_text, false, true))
+    {
+        if (width <= 0)
+        {
+            out.push_back(para);
+            continue;
+        }
+        const formatted_string w = m_font->split(formatted_string(para),
+                                                 width, INT_MAX);
+        for (const string &l : split_string("\n", w.tostring(), false, true))
+            out.push_back(l);
+    }
+    return out;
+}
+
+ui::SizeReq TouchLabel::_get_preferred_size(ui::Widget::Direction dim,
+                                            int prosp_width)
+{
+    if (!dim)
+    {
+        int w = 0;
+        for (const string &l : lines(0))
+            w = max(w, (int)m_font->string_width(l.c_str()));
+        return { no_shrink ? w : 0, w };
+    }
+    const int h = lines(prosp_width).size() * m_font->char_height();
+    return { h, h };
+}
+
+void TouchLabel::_allocate_region()
+{
+    m_buf->clear();
+    int y = m_region.y;
+    for (const string &l : lines(m_region.width))
+    {
+        m_buf->add(l, m_col, m_region.x, y);
+        y += m_font->char_height();
+    }
+}
+
+void TouchLabel::_render()
+{
+    m_buf->draw();
+}
+
+void TouchCardBox::_render()
+{
+    m_buf.draw();
+    m_child->render();
+}
+
+ui::SizeReq TouchCardBox::_get_preferred_size(ui::Widget::Direction dim,
+                                              int prosp_width)
+{
+    return m_child->get_preferred_size(dim, prosp_width);
+}
+
+void TouchCardBox::_allocate_region()
+{
+    m_buf.clear();
+    touch_card_draw(m_buf, m_region, gold, false);
+    m_child->allocate_region(m_region);
+}
 #endif
 
 MenuButton::MenuButton()
@@ -58,6 +276,8 @@ SizeReq MenuButton::_get_preferred_size(Direction dim, int prosp_width)
 {
 #if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
     SizeReq sr = m_child->get_preferred_size(dim, prosp_width);
+    if (dim == HORZ && touch_flex_width)
+        return { 0, 0 }; // the grid's columns share the width equally
     if (dim == VERT && !touch_compact)
     {
         // finger-sized rows: the content + Row spacing
@@ -90,6 +310,15 @@ void MenuButton::_allocate_region()
 #ifdef USE_TILE_LOCAL
     m_buf.clear();
     m_line_buf.clear();
+#ifdef __ANDROID__
+    if (touch_card)
+    {
+        touch_card_draw(m_buf, m_region,
+                        touch_chosen || focused && !touch_ignore_focus,
+                        active);
+        return;
+    }
+#endif
     if (focused)
     {
         const VColour bg = active ?
@@ -358,6 +587,15 @@ bool OuterMenu::touch_columns_fit(int cols, int chars)
 }
 #endif
 
+#ifdef __ANDROID__
+void OuterMenu::touch_add_widget(shared_ptr<Widget> w, int x, int y, int span)
+{
+    ASSERT(x >= 0 && x + span <= m_width);
+    ASSERT(y >= 0 && y < m_height);
+    m_grid->add_child(std::move(w), x, y, span, 1);
+}
+#endif
+
 void OuterMenu::add_label(shared_ptr<Text> label, int x, int y)
 {
 #ifdef __ANDROID__
@@ -406,6 +644,21 @@ void OuterMenu::add_button(shared_ptr<MenuButton> btn, int x, int y)
     {
         auto desc_text = make_shared<Text>(formatted_string(btn->description, WHITE));
         desc_text->set_wrap_text(true);
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+        if (touch_cards)
+        {
+            if (FontWrapper *f = touch_card_font(false, 115))
+                desc_text->set_font(f);
+            auto box = make_shared<Box>(Box::VERT);
+            box->set_cross_alignment(Widget::Align::STRETCH);
+            if (!btn->touch_title.empty())
+                box->add_child(make_shared<TouchLabel>(btn->touch_title, true,
+                                                       touch_gold));
+            box->add_child(std::move(desc_text));
+            descriptions->add_child(std::move(box));
+        }
+        else
+#endif
         descriptions->add_child(std::move(desc_text));
         m_description_indexes[y*m_width + x] = descriptions->num_children()-1;
     }

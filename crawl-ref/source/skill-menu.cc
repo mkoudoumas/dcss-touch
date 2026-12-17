@@ -35,7 +35,11 @@
 #include "ui.h"
 #include "unwind.h"
 #ifdef __ANDROID__
+#include "jobs.h"
+#include "outer-menu.h"
 #include "syscalls.h"
+#include "tilebuf.h"
+#include "tilepick.h"
 #include "tilesdl.h" // display_density (touch row height)
 #endif
 
@@ -2065,6 +2069,856 @@ static void _touch_skill_bar()
 }
 #endif
 
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+// ===================================================================
+// Touch UI (01-design-decisions 37): the skills screen as cards. One card
+// per skill under gold group headings: icon, name, level, a second line
+// (training % / cost / target, and the aptitude), a bar to the next
+// level and an OFF / TRAIN / FOCUS badge; tap = next state, hold = read
+// about it. The game's switches are segmented buttons at the top. The
+// potion of experience keeps the game's own screen (SKMF_EXPERIENCE).
+// ===================================================================
+
+static const VColour _ts_green(143, 211, 106, 255), _ts_magenta(214, 140, 214, 255),
+                     _ts_offtext(154, 143, 122, 255);
+
+// a thin bar: progress to the next level
+class TouchSkillBar : public Widget
+{
+public:
+    void set(int pct, bool dim)
+    {
+        m_pct = pct;
+        m_dim = dim;
+        _queue_allocation();
+    }
+    void _render() override { m_buf.draw(); }
+    SizeReq _get_preferred_size(Direction dim, int) override
+    {
+        const int h = max(4, touch_card_pad() * 2 / 3);
+        return dim ? SizeReq{ h, h } : SizeReq{ 0, 0 };
+    }
+    void _allocate_region() override
+    {
+        m_buf.clear();
+        const ui::Region &r = m_region;
+        m_buf.add(r.x, r.y, r.ex(), r.ey(), VColour(58, 50, 38, 255));
+        const int w = r.width * max(0, min(100, m_pct)) / 100;
+        if (w > 0)
+        {
+            m_buf.add(r.x, r.y, r.x + w, r.ey(),
+                      m_dim ? VColour(107, 96, 79, 255) : touch_gold);
+        }
+    }
+private:
+    int m_pct = 0;
+    bool m_dim = false;
+    ShapeBuffer m_buf;
+};
+
+// OFF / TRAIN / FOCUS / MAX
+class TouchSkillBadge : public Widget
+{
+public:
+    TouchSkillBadge() : m_font(touch_card_font(true, 80))
+    {
+        if (!m_font)
+            m_font = tiles.get_crt_font();
+        m_text_buf = make_unique<FontBuffer>(m_font);
+    }
+    void set(const string &text, VColour bg, VColour border, VColour fg)
+    {
+        m_text = text;
+        m_bg = bg;
+        m_border = border;
+        m_fg = fg;
+        _queue_allocation();
+    }
+    void _render() override
+    {
+        m_buf.draw();
+        m_text_buf->draw();
+    }
+    SizeReq _get_preferred_size(Direction dim, int) override
+    {
+        const int pad = touch_card_pad();
+        const int n = dim ? m_font->char_height() + pad
+                          : m_font->string_width("FOCUS") + pad * 2;
+        return { n, n };
+    }
+    void _allocate_region() override
+    {
+        m_buf.clear();
+        m_text_buf->clear();
+        if (m_text.empty())
+            return;
+        const ui::Region &r = m_region;
+        m_buf.add(r.x, r.y, r.ex(), r.ey(), m_border);
+        m_buf.add(r.x + 1, r.y + 1, r.ex() - 1, r.ey() - 1, m_bg);
+        const int tw = m_font->string_width(m_text.c_str());
+        m_text_buf->add(m_text, m_fg, r.x + (r.width - tw) / 2,
+                        r.y + (r.height - (int)m_font->char_height()) / 2);
+    }
+private:
+    FontWrapper *m_font;
+    unique_ptr<FontBuffer> m_text_buf;
+    ShapeBuffer m_buf;
+    string m_text;
+    VColour m_bg, m_border, m_fg;
+};
+
+struct ts_card
+{
+    skill_type sk;
+    MenuButton *btn;
+    Image *icon;
+    Text *name;
+    TouchLabel *level, *line2, *line3, *target;
+    TouchSkillBar *bar;
+    TouchSkillBadge *badge;
+};
+
+// ids of the screen's own buttons (skills use their skill_type)
+enum
+{
+    TS_VIEW_TRAINING = 1000, TS_VIEW_COST, TS_VIEW_TARGETS,
+    TS_MODE_AUTO, TS_MODE_MANUAL, TS_SHOW_USEFUL, TS_SHOW_ALL,
+};
+
+struct touch_skills
+{
+    vector<ts_card> cards;
+    vector<MenuButton*> segs;
+    TouchLabel *status = nullptr;
+    bool target_mode = false;
+    bool rebuild = false, done = false;
+    skill_type describe = SK_NONE, target = SK_NONE;
+    bool help = false;
+    string message;
+
+    static bool gnoll() { return you.has_mutation(MUT_DISTRIBUTED_TRAINING); }
+    static bool simple() { return crawl_state.game_is_hints_tutorial(); }
+    static skill_menu_state view()
+    {
+        const skill_menu_state v = skill_menu_state(you.skill_menu_view);
+        if (v == SKM_VIEW_COST || v == SKM_VIEW_TARGETS && !gnoll())
+            return v;
+        return SKM_VIEW_TRAINING;
+    }
+    static bool show_all()
+    {
+        if (gnoll())
+            return true;
+        if (simple())
+            return false;
+        return _touch_show_state >= 0 ? _touch_show_state == SKM_SHOW_ALL
+                                      : Options.default_show_all_skills;
+    }
+    static bool can_toggle(skill_type sk)
+    {
+        return !gnoll() && you.skills[sk] < MAX_SKILL_LEVEL
+               && !is_useless_skill(sk);
+    }
+    // why a shown skill can't be switched ("" if it can), as of now
+    static string why_not(skill_type sk)
+    {
+        if (gnoll())
+            return "Gnolls train every skill at once";
+        if (you.skills[sk] >= MAX_SKILL_LEVEL)
+            return string(skill_name(sk)) + " is mastered: it can't go higher";
+        if (is_forbidden_skill(sk))
+            return god_name(you.religion) + " forbids training magic";
+        if (is_useless_skill(sk))
+            return "You can't train " + string(skill_name(sk));
+        return "";
+    }
+};
+
+static touch_skills *_ts = nullptr;
+
+// the shown target: the base one unless only the modified one is set
+static bool _ts_target_base(skill_type sk)
+{
+    const bool base = false;
+    if (!you.get_training_target(sk, base)
+        && you.get_training_target(sk, !base)
+        && you.skill(sk, 10, true, false) == you.skill(sk, 10, false, false))
+    {
+        return !base;
+    }
+    return base;
+}
+
+static void _ts_refresh()
+{
+    touch_skills &ts = *_ts;
+    for (ts_card &c : ts.cards)
+    {
+        const skill_type sk = c.sk;
+        const bool mastered = you.skills[sk] >= MAX_SKILL_LEVEL;
+        const bool on = you.train[sk] != TRAINING_DISABLED;
+        const int real = you.skill(sk, 10, true), shown = you.skill(sk, 10);
+
+        c.icon->set_tile(tile_def(tileidx_skill(sk,
+            mastered ? TRAINING_MASTERED
+            : you.training[sk] == TRAINING_DISABLED && !touch_skills::gnoll()
+              ? TRAINING_INACTIVE : you.train[sk])));
+        c.name->set_text(formatted_string(skill_name(sk),
+                                          on || mastered || touch_skills::gnoll()
+                                          ? WHITE : LIGHTGREY));
+        c.level->set_text(mastered ? to_string(shown / 10)
+                                   : make_stringf("%.1f", shown / 10.0));
+        c.level->set_colour(shown > real ? _ts_green
+                            : shown < real ? _ts_magenta
+                            : on || touch_skills::gnoll() ? touch_gold
+                                                          : _ts_offtext);
+
+        // line 2: training and aptitude; line 3: cost and target
+        string line;
+        if (mastered)
+            line = "Mastered";
+        else
+        {
+            line = you.training[sk] ? make_stringf("Training %d%%",
+                                                   you.training[sk])
+                 : you.train[sk] == TRAINING_DISABLED ? "Not training"
+                 : you.auto_training ? "Trains when you use it"
+                                     : "Training 0%";
+        }
+        const int apt = species_apt(sk, you.species);
+        line += make_stringf(" \u00b7 Aptitude %s%d", apt > 0 ? "+" : "", apt);
+        if (you.skill_manual_points[sk])
+            line += " (manual +4)";
+        // a skill that can't be switched says why (not mastered: "MAX" does)
+        const bool blocked = !mastered && !touch_skills::gnoll()
+                             && !touch_skills::can_toggle(sk);
+        if (blocked)
+            line = touch_skills::why_not(sk);
+        c.line2->set_text(line);
+        c.line2->set_colour(blocked ? VColour(232, 128, 106, 255) : touch_dim);
+        if (blocked)
+        {
+            c.name->set_text(formatted_string(skill_name(sk), LIGHTGREY));
+            c.level->set_colour(_ts_offtext);
+        }
+
+        const float cost = scaled_skill_cost(sk);
+        string line3 = mastered || cost <= 0 ? ""
+                     : make_stringf("Cost %.*f", cost < 100 ? 1 : 0, cost);
+        if (shown != real)
+        {
+            line3 += make_stringf("%s%s from %.1f", line3.empty() ? "" : " \u00b7 ",
+                                  shown > real ? "boosted" : "lowered",
+                                  real / 10.0);
+        }
+        c.line3->set_text(line3);
+        const int t = touch_skills::gnoll() ? 0
+                    : you.get_training_target(sk, _ts_target_base(sk));
+        c.target->set_text(t ? (line3.empty() ? "" : " \u00b7 ")
+                               + string("Target ") + _format_skill_target(t)
+                             : "");
+
+        c.bar->set(mastered ? 100 : get_skill_percentage(sk), !on);
+
+        if (mastered)
+            c.badge->set("MAX", VColour(23, 20, 15, 255), touch_gold, touch_gold);
+        else if (touch_skills::gnoll())
+            c.badge->set("", VColour(), VColour(), VColour());
+        else if (blocked)
+            c.badge->set("NO", VColour(23, 20, 15, 255),
+                         VColour(61, 53, 42, 255), VColour(232, 128, 106, 255));
+        else if (you.train[sk] == TRAINING_FOCUSED)
+            c.badge->set("FOCUS", touch_gold, touch_gold, VColour(26, 20, 8, 255));
+        else if (on)
+            c.badge->set("TRAIN", VColour(29, 42, 20, 255),
+                         VColour(79, 122, 53, 255), _ts_green);
+        else
+            c.badge->set("OFF", VColour(23, 20, 15, 255),
+                         VColour(61, 53, 42, 255), VColour(138, 127, 108, 255));
+    }
+    for (MenuButton *b : ts.segs)
+    {
+        const int id = b->id;
+        const bool chosen =
+            id == TS_MODE_AUTO ? you.auto_training
+          : id == TS_MODE_MANUAL ? !you.auto_training
+          : id == TS_SHOW_USEFUL ? !touch_skills::show_all()
+          : touch_skills::show_all();
+        if (b->touch_chosen != chosen)
+        {
+            b->touch_chosen = chosen;
+            b->_queue_allocation();
+        }
+    }
+    if (ts.status)
+    {
+        ts.status->set_text(!ts.message.empty() ? ts.message
+            : ts.target_mode ? "Tap a skill to set its target"
+            : touch_skills::gnoll()
+              ? "Your experience trains all skills \u00b7 hold one to read"
+                " about it"
+              : "Tap a skill: off \u2192 train \u2192 focus \u00b7 hold to"
+                " read about it");
+        ts.status->set_colour(ts.message.empty() && !ts.target_mode
+                              ? touch_dim : touch_gold);
+    }
+}
+
+static void _ts_bar()
+{
+    vector<string> labels, sends;
+    if (!touch_skills::gnoll())
+    {
+        labels.push_back(_ts && _ts->target_mode ? "~Cancel target"
+                                                 : "Set target");
+        sends.push_back("=");
+        bool any = false;
+        for (skill_type sk = SK_FIRST_SKILL; sk < NUM_SKILLS; ++sk)
+            any |= you.get_training_target(sk, true)
+                   || you.get_training_target(sk, false);
+        if (any)
+        {
+            labels.push_back("~Clear all targets");
+            sends.push_back("-");
+        }
+    }
+    labels.push_back("~Help");
+    sends.push_back("?");
+    jni_choice_popup_show("", labels, sends, "Close", "\x1b", true);
+}
+
+// the group headings: the game's own groups (skill_display_order)
+static const char *_ts_group_name(int group)
+{
+    static const char *names[] = {
+        "FIGHTING", "WEAPONS (STRENGTH)", "WEAPONS (DEXTERITY)", "DEFENCE",
+        "MAGIC", "SPELL SCHOOLS", "OTHER POWERS" };
+    return group < (int)ARRAYSZ(names) ? names[group] : "";
+}
+
+static shared_ptr<MenuButton> _ts_segment(const string &label, int id)
+{
+    auto text = make_shared<TouchLabel>(label, true, VColour(238, 226, 198, 255),
+                                        100);
+    auto box = make_shared<Box>(Box::HORZ);
+    box->set_main_alignment(Widget::Align::CENTER);
+    box->set_cross_alignment(Widget::Align::CENTER);
+    box->add_child(std::move(text));
+    auto btn = make_shared<MenuButton>();
+    btn->set_child(std::move(box));
+    btn->touch_card = true;
+    btn->touch_ignore_focus = true;
+    btn->touch_flex_width = true;
+    btn->id = id;
+    return btn;
+}
+
+static shared_ptr<Widget> _ts_segments(const string &label,
+                                       const vector<pair<string, int>> &opts)
+{
+    auto box = make_shared<Box>(Box::VERT);
+    box->set_cross_alignment(Widget::Align::STRETCH);
+    box->add_child(make_shared<TouchLabel>(label, true, touch_gold, 80));
+    auto row = make_shared<OuterMenu>(false, opts.size(), 1);
+    for (size_t i = 0; i < opts.size(); ++i)
+    {
+        auto b = _ts_segment(opts[i].first, opts[i].second);
+        _ts->segs.push_back(b.get());
+        row->add_button(std::move(b), i, 0);
+    }
+    box->add_child(std::move(row));
+    return box;
+}
+
+static shared_ptr<Widget> _ts_build()
+{
+    touch_skills &ts = *_ts;
+    ts.cards.clear();
+    ts.segs.clear();
+    const int pad = touch_card_pad();
+
+    auto root = make_shared<Box>(Box::VERT);
+    root->set_cross_alignment(Widget::Align::STRETCH);
+
+    string who = you.your_name + " the " + species::name(you.species) + " "
+                 + get_job_name(you.char_class);
+    auto head = touch_screen_title("Skills", who);
+    head->flex_grow = 0;
+    root->add_child(head);
+
+    if (!touch_skills::gnoll() && !touch_skills::simple())
+    {
+        auto seg_row2 = make_shared<Box>(Box::HORZ);
+        seg_row2->set_main_alignment(Widget::Align::STRETCH);
+        auto a = _ts_segments("TRAINING", { { "Auto", TS_MODE_AUTO },
+                                            { "Manual", TS_MODE_MANUAL } });
+        a->set_margin_for_sdl(0, pad, 0, 0);
+        seg_row2->add_child(std::move(a));
+        seg_row2->add_child(_ts_segments("LIST", { { "Useful", TS_SHOW_USEFUL },
+                                                   { "All", TS_SHOW_ALL } }));
+        seg_row2->set_margin_for_sdl(0, 0, 0, 0);
+        seg_row2->flex_grow = 0;
+        root->add_child(seg_row2);
+    }
+
+    auto status = make_shared<TouchLabel>("", false, touch_dim, 95);
+    status->set_margin_for_sdl(pad / 2, 0, pad / 2, pad / 2);
+    status->flex_grow = 0;
+    ts.status = status.get();
+    root->add_child(status);
+
+    // the shown skills, in the game's order, a heading per group
+    skill_set shown = _shown_skills(touch_skills::show_all() ? SKM_SHOW_ALL
+                                                             : SKM_SHOW_DEFAULT);
+    auto list = make_shared<OuterMenu>(true, 1, ARRAYSZ(skill_display_order) * 2);
+    int row = 0, group = 0;
+    bool group_started = false;
+    for (const skill_type sk : skill_display_order)
+    {
+        if (sk == SK_BLANK_LINE || sk == SK_COLUMN_BREAK)
+        {
+            if (group_started)
+                ++group;
+            group_started = false;
+            continue;
+        }
+        if (sk == SK_TITLE || is_invalid_skill(sk) || !shown.count(sk))
+            continue;
+        if (!group_started)
+        {
+            auto h = make_shared<TouchLabel>(_ts_group_name(group), true,
+                                             touch_gold, 100);
+            h->set_margin_for_sdl(row ? pad * 2 : pad / 2, 0, pad / 2, pad / 2);
+            list->touch_add_widget(std::move(h), 0, row++);
+            group_started = true;
+        }
+
+        ts_card c;
+        c.sk = sk;
+        auto icon = make_shared<Image>(tile_def(tileidx_skill(sk, TRAINING_ENABLED)));
+        icon->touch_scale = touch_card_tile_scale();
+        icon->flex_grow = 0;
+        icon->set_margin_for_sdl(0, pad, 0, 0);
+        c.icon = icon.get();
+
+        auto name = make_shared<Text>(formatted_string(skill_name(sk), WHITE));
+        if (FontWrapper *f = touch_card_font(true))
+            name->set_font(f);
+        name->set_margin_for_sdl(0, pad, 0, 0);
+        c.name = name.get();
+        auto level = make_shared<TouchLabel>("", true, touch_gold, 150);
+        level->no_shrink = true;
+        c.level = level.get();
+
+        auto line2 = make_shared<TouchLabel>("", false, touch_dim, 90);
+        c.line2 = line2.get();
+        auto line3 = make_shared<TouchLabel>("", false, touch_dim, 90);
+        line3->no_shrink = true;
+        c.line3 = line3.get();
+        auto target = make_shared<TouchLabel>("", false, _ts_green, 90);
+        target->no_shrink = true;
+        c.target = target.get();
+        auto row3 = make_shared<Box>(Box::HORZ);
+        row3->add_child(std::move(line3));
+        row3->add_child(std::move(target));
+        auto bar = make_shared<TouchSkillBar>();
+        bar->set_margin_for_sdl(pad / 2, 0, 0, 0);
+        c.bar = bar.get();
+
+        auto col = make_shared<Box>(Box::VERT);
+        col->set_cross_alignment(Widget::Align::STRETCH);
+        col->add_child(std::move(name));
+        col->add_child(std::move(line2));
+        col->add_child(std::move(row3));
+        col->add_child(std::move(bar));
+
+        // the right side: level over the badge
+        auto badge = make_shared<TouchSkillBadge>();
+        c.badge = badge.get();
+        auto right = make_shared<Box>(Box::VERT);
+        right->set_cross_alignment(Widget::Align::CENTER);
+        right->add_child(std::move(level));
+        right->add_child(std::move(badge));
+        right->flex_grow = 0;
+        right->set_margin_for_sdl(0, 0, 0, pad);
+
+        auto hbox = make_shared<Box>(Box::HORZ);
+        hbox->set_cross_alignment(Widget::Align::CENTER);
+        hbox->set_main_alignment(Widget::Align::STRETCH);
+        hbox->add_child(std::move(icon));
+        hbox->add_child(std::move(col));
+        hbox->add_child(std::move(right));
+        hbox->set_margin_for_sdl(pad, pad + 2, pad, pad + 2);
+
+        auto btn = make_shared<MenuButton>();
+        btn->set_child(std::move(hbox));
+        btn->touch_card = true;
+        btn->touch_ignore_focus = true;
+        btn->id = sk;
+        c.btn = btn.get();
+        // a long press arrives as the right button: read about the skill
+        btn->on_mousedown_event([sk](const MouseEvent& ev) {
+            if (ev.button() != MouseEvent::Button::Right)
+                return false;
+            _ts->describe = sk;
+            return true;
+        });
+        ts.cards.push_back(c);
+        list->add_button(std::move(btn), 0, row++);
+    }
+    root->add_child(list);
+
+    root->on_activate_event([](const ActivateEvent& event) {
+        touch_skills &t = *_ts;
+        const int id = static_pointer_cast<const MenuButton>(event.target())->id;
+        t.message.clear();
+        switch (id)
+        {
+        case TS_VIEW_TRAINING:
+        case TS_VIEW_COST:
+        case TS_VIEW_TARGETS:
+            you.skill_menu_view = id == TS_VIEW_COST ? SKM_VIEW_COST
+                                : id == TS_VIEW_TARGETS ? SKM_VIEW_TARGETS
+                                                        : SKM_VIEW_TRAINING;
+            break;
+        case TS_MODE_AUTO:
+        case TS_MODE_MANUAL:
+            if (you.auto_training != (id == TS_MODE_AUTO))
+            {
+                // as the game's own switch (SkillMenu::toggle)
+                you.auto_training = !you.auto_training;
+                Options.default_manual_training = !you.auto_training;
+                Options.prefs_dirty = true;
+                FixedVector<training_status, NUM_SKILLS> tmp = you.train;
+                you.train = you.train_alt;
+                you.train_alt = tmp;
+                reset_training();
+            }
+            break;
+        case TS_SHOW_USEFUL:
+        case TS_SHOW_ALL:
+            if (touch_skills::show_all() != (id == TS_SHOW_ALL))
+            {
+                _touch_show_state = id == TS_SHOW_ALL ? SKM_SHOW_ALL
+                                                      : SKM_SHOW_DEFAULT;
+                t.rebuild = true;
+            }
+            break;
+        default:
+        {
+            const skill_type sk = skill_type(id);
+            if (is_invalid_skill(sk))
+                break;
+            if (t.target_mode)
+            {
+                t.target = sk;
+                break;
+            }
+            if (!touch_skills::can_toggle(sk))
+            {
+                // nothing to switch: say why (hold still reads about it)
+                t.message = touch_skills::why_not(sk);
+                break;
+            }
+            // off -> train -> focus (train / off with focus switched off)
+            const int n = Options.skill_focus == SKM_FOCUS_OFF
+                          || touch_skills::simple() ? 2 : NUM_TRAINING_STATUSES;
+            set_training_status(sk, (training_status)((you.train[sk] + 1) % n));
+            reset_training();
+            break;
+        }
+        }
+        _ts_refresh();
+        _ts_bar();
+        return true;
+    });
+    _ts_refresh();
+    return root;
+}
+
+// The target sheet: a number (pad or quick buttons), Set / No target.
+static void _ts_set_target(skill_type sk)
+{
+    const bool base = _ts_target_base(sk);
+    const int old = you.get_training_target(sk, base);
+    string num = old ? _format_skill_target(old) : "";
+    bool done = false;
+    int result = -1; // -1 cancel, else the target * 10
+    string error;
+
+    auto box = make_shared<Box>(Box::VERT);
+    box->set_cross_alignment(Widget::Align::STRETCH);
+    box->add_child(touch_screen_title(string(skill_name(sk)) + " target",
+        make_stringf("Now level %.1f \u00b7 it stops training when it gets"
+                     " there", you.skill(sk, 10) / 10.0)));
+    box->add_child(make_shared<TouchLabel>("TRAIN UP TO LEVEL", true,
+                                           touch_gold, 80));
+    auto field = make_shared<Text>();
+    if (FontWrapper *f = touch_card_font(true, 170))
+        field->set_font(f);
+    const int pad = touch_card_pad();
+    field->set_margin_for_sdl(pad, pad * 2);
+    auto field_card = make_shared<TouchCardBox>();
+    field_card->gold = true;
+    field_card->set_child(field);
+    box->add_child(field_card);
+    auto err = make_shared<TouchLabel>("", false, _ts_magenta, 90);
+    box->add_child(err);
+
+    auto chips = make_shared<OuterMenu>(false, 5, 1);
+    const int quick[] = { 5, 8, 10, 15, 27 };
+    for (int i = 0; i < 5; ++i)
+        chips->add_button(_ts_segment(to_string(quick[i]), quick[i]), i, 0);
+    box->add_child(chips);
+    auto acts = make_shared<OuterMenu>(false, 3, 1);
+    acts->add_button(_ts_segment("Cancel", -10), 0, 0);
+    acts->add_button(_ts_segment("No target", -11), 1, 0);
+    auto set = _ts_segment("Set", -12);
+    set->touch_chosen = true;
+    acts->add_button(std::move(set), 2, 0);
+    acts->set_margin_for_sdl(pad, 0, 0, 0);
+    box->add_child(acts);
+
+    auto show = [&]() {
+        field->set_text(formatted_string(num.empty() ? "0" : num, WHITE));
+        err->set_text(error);
+    };
+    auto accept = [&]() {
+        const int v = num.empty() ? 0 : (int)round(atof(num.c_str()) * 10.0);
+        if (v > 270)
+        {
+            error = "Your training target must be 27 or below!";
+            show();
+            return;
+        }
+        result = v;
+        done = true;
+    };
+    box->on_activate_event([&](const ActivateEvent& event) {
+        const int id = static_pointer_cast<const MenuButton>(event.target())->id;
+        if (id == -10)
+            done = true;
+        else if (id == -11)
+        {
+            result = 0;
+            done = true;
+        }
+        else if (id == -12)
+            accept();
+        else
+        {
+            num = to_string(id);
+            error.clear();
+            show();
+        }
+        return true;
+    });
+    auto popup = make_shared<ui::Popup>(box);
+    popup->touch_full_width = true;
+    popup->on_hotkey_event([&](const KeyEvent& ev) {
+        const int key = ev.key();
+        if (ui::key_exits_popup(key, false))
+            return done = true;
+        if (key == CK_ENTER)
+        {
+            accept();
+            return true;
+        }
+        if (key == CK_BKSP)
+        {
+            if (!num.empty())
+                num.pop_back();
+        }
+        else if (isadigit(key) || key == '.' || key == ',')
+        {
+            if (num.size() < 4)
+                num += key == ',' ? '.' : (char)key;
+        }
+        else
+            return false;
+        error.clear();
+        show();
+        return true;
+    });
+    show();
+    touch_number_input pad_keys(true);
+    touch_choice_popup bar("", { "Set" }, { "\r" }, "Cancel", "\x1b", true);
+    ui::run_layout(std::move(popup), done);
+    if (result >= 0)
+        you.set_training_target(sk, result, false, base);
+}
+
+// Hold a skill: its description in a popup over the skills screen
+static void _ts_describe(skill_type sk)
+{
+    string details;
+    string desc = trimmed_string(get_skill_description(sk, false, &details));
+    const int pad = touch_card_pad();
+    bool done = false, show_details = false;
+
+    auto box = make_shared<Box>(Box::VERT);
+    box->set_cross_alignment(Widget::Align::STRETCH);
+
+    // icon, name, level / aptitude / state
+    const bool mastered = you.skills[sk] >= MAX_SKILL_LEVEL;
+    const int apt = species_apt(sk, you.species);
+    string sub = mastered ? "Level 27 (mastered)"
+                          : make_stringf("Level %.1f", you.skill(sk, 10) / 10.0);
+    sub += make_stringf(" \u00b7 Aptitude %s%d", apt > 0 ? "+" : "", apt);
+    if (!touch_skills::gnoll() && !mastered)
+    {
+        sub += you.train[sk] == TRAINING_FOCUSED ? " \u00b7 Focused"
+             : you.train[sk] ? " \u00b7 Training" : " \u00b7 Off";
+    }
+    auto head = make_shared<Box>(Box::HORZ);
+    head->set_cross_alignment(Widget::Align::CENTER);
+    auto icon = make_shared<Image>(tile_def(tileidx_skill(sk, TRAINING_ENABLED)));
+    icon->touch_scale = touch_card_tile_scale() * 1.3f;
+    icon->set_margin_for_sdl(0, pad * 2, 0, 0);
+    icon->flex_grow = 0;
+    head->add_child(std::move(icon));
+    auto names = make_shared<Box>(Box::VERT);
+    names->add_child(make_shared<TouchLabel>(skill_name(sk), true, touch_gold,
+                                             170));
+    names->add_child(make_shared<TouchLabel>(sub, false, touch_dim, 100));
+    head->add_child(std::move(names));
+    head->set_margin_for_sdl(0, 0, pad * 2, 0);
+    box->add_child(std::move(head));
+
+    // the game's description (and the spell failure details, '!')
+    auto text = make_shared<Text>();
+    if (FontWrapper *f = touch_card_font(false, 115))
+        text->set_font(f);
+    text->set_wrap_text(true);
+    auto set_text = [&]() {
+        string t = desc;
+        if (show_details && !details.empty())
+            t += "\n\n" + trimmed_string(details);
+        text->set_text(formatted_string::parse_string(t));
+    };
+    set_text();
+    auto scroller = make_shared<Scroller>();
+    scroller->set_child(text);
+    box->add_child(scroller);
+
+    if (touch_skills::can_toggle(sk))
+    {
+        auto states = make_shared<Box>(Box::VERT);
+        states->add_child(make_shared<TouchLabel>("Training states", true,
+                                                  touch_gold, 100));
+        states->add_child(make_shared<TouchLabel>(
+            "OFF: gets no experience\n"
+            "TRAIN: gets a share of your experience\n"
+            "FOCUS: gets twice the share", false,
+            VColour(238, 226, 198, 255), 100));
+        states->set_margin_for_sdl(pad);
+        auto card = make_shared<TouchCardBox>();
+        card->set_child(std::move(states));
+        card->set_margin_for_sdl(pad * 2, 0, 0, 0);
+        card->flex_grow = 0;
+        box->add_child(std::move(card));
+    }
+
+    auto popup = make_shared<ui::Popup>(box);
+    popup->touch_overlay = true;
+    popup->on_hotkey_event([&](const KeyEvent& ev) {
+        const int key = ev.key();
+        if (key == '!' && !details.empty())
+        {
+            show_details = !show_details;
+            set_text();
+            return true;
+        }
+        if (ui::key_exits_popup(key, false) || key == CK_ENTER || key == ' ')
+            return done = true;
+        return false;
+    });
+    vector<string> labels, sends;
+    if (!details.empty())
+    {
+        labels.push_back("Spell failure details");
+        sends.push_back("!");
+    }
+    touch_choice_popup bar("", labels, sends, "Close", "\x1b", true);
+    ui::run_layout(std::move(popup), done);
+}
+
+static void _touch_skills_screen()
+{
+    touch_skills ts;
+    unwind_var<touch_skills *> cur(_ts, &ts);
+    // a skill must be on when you leave (SkillMenu::do_skill_enabled_check)
+    while (!ts.done && !crawl_state.seen_hups)
+    {
+        ts.rebuild = false;
+        auto popup = make_shared<ui::Popup>(_ts_build());
+        popup->touch_full_width = true;
+        popup->on_hotkey_event([](const KeyEvent& ev) {
+            touch_skills &t = *_ts;
+            const int key = ev.key();
+            t.message.clear();
+            if (key == '=' && !touch_skills::gnoll())
+            {
+                t.target_mode = !t.target_mode;
+            }
+            else if (key == '-')
+                you.clear_all_training_targets();
+            else if (key == '?')
+                t.help = true;
+            else if (ui::key_exits_popup(key, false))
+            {
+                if (t.target_mode)
+                    t.target_mode = false;
+                else if (!skills_being_trained() && trainable_skills())
+                    t.message = "You need to turn on at least one skill.";
+                else
+                    t.done = true;
+            }
+            else
+                return false;
+            _ts_refresh();
+            _ts_bar();
+            return true;
+        });
+        ui::push_layout(std::move(popup));
+        _ts_bar();
+        while (!ts.done && !ts.rebuild && !crawl_state.seen_hups)
+        {
+            ui::pump_events();
+            // things that open their own screen, done here and not inside
+            // the tap that asked (that would rebuild the rows under it)
+            if (ts.describe != SK_NONE)
+            {
+                const skill_type sk = ts.describe;
+                ts.describe = SK_NONE;
+                _ts_describe(sk);
+                _ts_bar();
+            }
+            if (ts.target != SK_NONE)
+            {
+                const skill_type sk = ts.target;
+                ts.target = SK_NONE;
+                ts.target_mode = false;
+                _ts_set_target(sk);
+                _ts_refresh();
+                _ts_bar();
+            }
+            if (ts.help)
+            {
+                ts.help = false;
+                {
+                    touch_choice_popup bar("", {}, {}, "Close", "\x1b", true);
+                    show_skill_menu_help();
+                }
+                _ts_bar();
+            }
+        }
+        ui::pop_layout();
+    }
+    jni_choice_popup_hide();
+}
+#endif
+
 void skill_menu(int flag)
 {
     if (flag & SKMF_EXPERIENCE && !trainable_skills())
@@ -2077,6 +2931,16 @@ void skill_menu(int flag)
 
     // notify the player again
     you.received_noskill_warning = false;
+
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    // Touch UI: the card screen (the potion of experience keeps the
+    // game's own one)
+    if (!(flag & SKMF_EXPERIENCE))
+    {
+        _touch_skills_screen();
+        return;
+    }
+#endif
 
 #ifdef __ANDROID__
     // Touch UI: the skill screen needs ~56 characters across (one column);

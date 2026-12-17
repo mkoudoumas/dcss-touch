@@ -50,6 +50,11 @@
 #include "tag-version.h"
 #include "terrain.h"
 #include "rltiles/tiledef-dngn.h"
+#ifdef __ANDROID__
+#include "rltiles/tiledef-icons.h"
+#include "spl-util.h"
+#include "tilepick.h"
+#endif
 #include "tile-env.h"
 #include "tileview.h"
 #include "transform.h"
@@ -1039,6 +1044,10 @@ enum mutation_entry_type
     MUT_ENTRY_FAKEMUT,
     MUT_ENTRY_TALISMAN,
     MUT_ENTRY_BANE,
+#ifdef __ANDROID__
+    MUT_ENTRY_ABILITY,      // touch UI Active page: an ability
+    MUT_ENTRY_GOD_PASSIVE,  // touch UI Passive page: a god's passive power
+#endif
 };
 
 class MutationMenu : public Menu
@@ -1060,11 +1069,188 @@ public:
         set_title(new MenuEntry("Innate Abilities, Weirdness & Mutations",
                                 MEL_TITLE));
         menu_action = ACT_EXAMINE;
+#ifdef __ANDROID__
+        // Touch UI (01-design-decisions 34): two pages, Passive and Active,
+        // switched with the screen bar buttons like the inventory's
+        // categories. Tap anything = its description.
+        touch_cards = true;
+        touch_talents = your_talents(true, false);
+        if (!you_worship(GOD_NO_GOD))
+            touch_powers = get_god_powers(you.religion);
+        touch_build();
+#else
         update_muts();
         update_more();
+#endif
     }
 
 private:
+#ifdef __ANDROID__
+    int touch_page = 0; // 0 passive, 1 active
+    vector<talent> touch_talents;
+    vector<god_power> touch_powers;
+
+    bool touch_power_unlocked(const god_power &p) const
+    {
+        return (p.rank <= 0
+                || p.rank == 7 && can_do_capstone_ability(you.religion)
+                || piety_rank() >= p.rank)
+               && (!player_under_penance() || p.rank == -1);
+    }
+
+    static string touch_stars(int rank)
+    {
+        if (rank <= 0)
+            return "always";
+        if (rank == 7)
+            return "capstone";
+        string s;
+        for (int i = 0; i < rank; i++)
+            s += "\u2605";
+        return s;
+    }
+
+    void touch_build()
+    {
+        clear();
+        menu_letter hotkey;
+        if (touch_page == 0)
+        {
+            set_title(new MenuEntry("Abilities: passive (always on)",
+                                    MEL_TITLE));
+            update_muts();
+            update_more();
+            // (letters go on after the mutations')
+            for (const MenuEntry *e : items)
+                if (e->hotkeys_count())
+                    ++hotkey;
+            // the god's passive powers
+            bool header = false;
+            for (god_power &p : touch_powers)
+            {
+                if (p.abil != ABIL_NON_ABILITY || !p.general || !*p.general)
+                    continue;
+                if (!header)
+                {
+                    add_entry(new MenuEntry(make_stringf("%s's gifts",
+                        god_name(you.religion).c_str()), MEL_SUBTITLE));
+                    header = true;
+                }
+                string general = p.general;
+                if (!isupper(general[0]))
+                    general = "You can " + general + ".";
+                const bool on = touch_power_unlocked(p);
+                MenuEntry *me = new MenuEntry(general, MEL_ITEM,
+                                              MUT_ENTRY_GOD_PASSIVE, hotkey);
+                ++hotkey;
+                me->data = &p;
+                const string c = on ? "lightgrey" : "darkgrey";
+                me->touch_name = "<" + c + ">"
+                    + touch_short_passive(general, you.religion)
+                    + "</" + c + ">";
+                me->touch_sub = make_stringf("<%s>%s%s</%s>",
+                    on ? "yellow" : "darkgrey",
+                    on ? "" : "Locked: ", touch_stars(p.rank).c_str(),
+                    on ? "yellow" : "darkgrey");
+                add_entry(me);
+            }
+        }
+        else
+        {
+            set_title(new MenuEntry("Abilities: active (use them from the "
+                                    "Abilities button)", MEL_TITLE));
+            set_more("");
+            bool any = false;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                bool header = false;
+                for (talent &t : touch_talents)
+                {
+                    if (t.is_invocation != (pass == 1))
+                        continue;
+                    if (pass == 1 && !header)
+                    {
+                        add_entry(new MenuEntry("Invocations", MEL_SUBTITLE));
+                        header = true;
+                    }
+                    const bool ok = check_ability_possible(t.which, true);
+                    MenuEntry *me = new MenuEntry(ability_name(t.which),
+                        MEL_ITEM, MUT_ENTRY_ABILITY, hotkey);
+                    ++hotkey;
+                    me->data = &t;
+                    me->add_tile(tile_def(tileidx_ability(t.which)));
+                    if (!ok)
+                        me->add_tile(tile_def(TILEI_MESH));
+                    string cost = make_cost_description(t.which);
+                    if (cost == "None")
+                        cost = "No cost";
+                    const string c = ok ? "lightgrey" : "darkgrey";
+                    me->touch_name = "<" + c + ">" + ability_name(t.which)
+                                     + "</" + c + ">";
+                    me->touch_sub = make_stringf("<%s>%s \u00b7 %s fail</%s>",
+                        c.c_str(), cost.c_str(),
+                        failure_rate_to_string(t.fail).c_str(), c.c_str());
+                    add_entry(me);
+                    any = true;
+                }
+            }
+            // the god's active powers you do not have yet
+            bool header = false;
+            for (god_power &p : touch_powers)
+            {
+                if (p.abil == ABIL_NON_ABILITY || touch_power_unlocked(p))
+                    continue;
+                bool have = false;
+                for (const talent &t : touch_talents)
+                    have = have || t.which == p.abil;
+                if (have)
+                    continue;
+                if (!header)
+                {
+                    add_entry(new MenuEntry("Not unlocked yet",
+                                            MEL_SUBTITLE));
+                    header = true;
+                }
+                MenuEntry *me = new MenuEntry(ability_name(p.abil), MEL_ITEM,
+                                              MUT_ENTRY_GOD_PASSIVE, hotkey);
+                ++hotkey;
+                me->data = &p;
+                me->add_tile(tile_def(tileidx_ability(p.abil)));
+                me->add_tile(tile_def(TILEI_MESH));
+                me->touch_name = "<darkgrey>" + string(ability_name(p.abil))
+                                 + "</darkgrey>";
+                me->touch_sub = "<darkgrey>Unlocks at "
+                                + touch_stars(p.rank) + "</darkgrey>";
+                add_entry(me);
+                any = true;
+            }
+            if (!any)
+                add_entry(new MenuEntry("You have no abilities to use yet.",
+                                        MEL_ITEM, 1, 0));
+        }
+        touch_keys = "[<w>Left</w>] \u25c0 Passive   "
+                     "[<w>Tab</w>] Active \u25b6";
+        touch_update_keys();
+        set_hovered(0);
+        update_menu(true);
+    }
+
+    bool process_key(int keyin) override
+    {
+        if (keyin == CK_LEFT || keyin == CK_RIGHT || keyin == '\t')
+        {
+            const int want = keyin == CK_LEFT ? 0 : 1;
+            if (want != touch_page)
+            {
+                touch_page = want;
+                touch_build();
+            }
+            return true;
+        }
+        return Menu::process_key(keyin);
+    }
+#endif
+
     void update_muts()
     {
         menu_letter hotkey;
@@ -1203,6 +1389,31 @@ private:
                 const bane_type bane = *((bane_type*)(items[i]->data));
                 describe_bane(bane);
             }
+#ifdef __ANDROID__
+            else if (items[i]->quantity == MUT_ENTRY_ABILITY)
+                describe_ability(((talent*)(items[i]->data))->which);
+            else if (items[i]->quantity == MUT_ENTRY_GOD_PASSIVE)
+            {
+                const god_power &p = *((god_power*)(items[i]->data));
+                if (p.abil != ABIL_NON_ABILITY)
+                    describe_ability(p.abil);
+                else
+                {
+                    string general = p.general;
+                    if (!isupper(general[0]))
+                        general = "You can " + general + ".";
+                    describe_info inf;
+                    inf.title = touch_short_passive(general, you.religion);
+                    inf.body << general << "\n\nA passive gift of "
+                             << god_name(you.religion) << ": always on, "
+                             << "nothing to use.";
+                    if (!touch_power_unlocked(p))
+                        inf.body << "\n\nLocked: you get it at "
+                                 << touch_stars(p.rank) << " piety.";
+                    show_description(inf);
+                }
+            }
+#endif
             else if (items[i]->quantity == MUT_ENTRY_FAKEMUT)
             {
                 const string* mut = (string*)(items[i]->data);

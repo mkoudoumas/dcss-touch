@@ -1104,6 +1104,12 @@ void Image::_render()
     tb.set_tex(&tiles.get_image_manager()->get_texture(
                                             get_tile_texture(m_tile.tile)));
 
+#ifdef __ANDROID__
+    if (touch_scale != 1.f)
+        tb.add_unscaled(m_tile.tile, m_region.x, m_region.y, m_tile.ymax,
+                        touch_scale);
+    else
+#endif
     for (int y = m_region.y; y < m_region.y+m_region.height; y+=m_th)
         for (int x = m_region.x; x < m_region.x+m_region.width; x+=m_tw)
             tb.add(m_tile.tile, x, y, 0, 0, false, m_th, 1.0, 1.0);
@@ -1117,6 +1123,13 @@ void Image::_render()
 SizeReq Image::_get_preferred_size(Direction dim, int /*prosp_width*/)
 {
 #ifdef USE_TILE_LOCAL
+#ifdef __ANDROID__
+    if (touch_scale != 1.f)
+    {
+        const int n = (int)((dim ? m_th : m_tw) * touch_scale);
+        return { n, n };
+    }
+#endif
     return {
         // expand takes precedence over shrink for historical reasons
         dim ? (shrink_v ? 0 : m_th) : (shrink_h ? 0 : m_tw),
@@ -1387,7 +1400,13 @@ void Grid::compute_track_sizereqs(Direction dim)
 
         const SizeReq c = m_child_info[i].widget->get_preferred_size(dim, prosp_width);
         // NOTE: items spanning multiple rows/cols don't contribute!
+#ifdef __ANDROID__
+        // (Touch UI: one row high, but wide = still sets the row's height;
+        // the start screens' group headings over two card columns)
+        if (dim ? cs.height == 1 : cs.width == 1)
+#else
         if (cs.width == 1 && cs.height == 1)
+#endif
         {
             auto& s = track[dim ? cp.y : cp.x].sr;
             s.min = max(s.min, c.min);
@@ -2459,6 +2478,13 @@ void PlayerDoll::_render()
 
 SizeReq PlayerDoll::_get_preferred_size(Direction /*dim*/, int /*prosp_width*/)
 {
+#ifdef __ANDROID__
+    if (touch_scale != 1.f)
+    {
+        const int n = (int)(TILE_Y * touch_scale);
+        return { n, n };
+    }
+#endif
     return { TILE_Y, TILE_Y };
 }
 
@@ -2470,7 +2496,12 @@ void PlayerDoll::_allocate_region()
     {
         int tile      = tdef.tile;
         TextureID tex = get_tile_texture(tile);
+#ifdef __ANDROID__
+        m_tile_buf[tex].add_unscaled(tile, m_region.x, m_region.y, tdef.ymax,
+                                     touch_scale);
+#else
         m_tile_buf[tex].add_unscaled(tile, m_region.x, m_region.y, tdef.ymax);
+#endif
     }
 }
 #endif
@@ -2639,7 +2670,17 @@ void UIRoot::render()
     // Touch UI: on a phone a screen opened from another one (an item
     // description over the inventory) hides the one under it, like the
     // console version; the half-covered screen behind only looked messy.
-    cutoff = max(cutoff, static_cast<int>(m_root.num_children()) - 1);
+    {
+        const int n = m_root.num_children();
+        int below = n - 1;
+        // (an overlay popup shows the screen under it, dimmed by its own
+        // background)
+        if (n >= 2)
+            if (auto p = dynamic_cast<Popup*>(m_root.get_child(n - 1).get()))
+                if (p->touch_overlay)
+                    below = n - 2;
+        cutoff = max(cutoff, below);
+    }
 #endif
     for (int i = cutoff; i < static_cast<int>(m_root.num_children()); i++)
         m_root.get_child(i)->render();

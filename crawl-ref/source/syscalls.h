@@ -132,6 +132,8 @@ int touch_top_reserve_px();
 //   kind 7 = the action button (pick up / stairs... where you stand)
 //   kind 8 = stats panel: describe inventory item x (equipment)
 //   kind 9 = stats panel: the god box (religion screen)
+//   kind 10 = stats panel quick equip: equip item x (y = 1: quiver it)
+//   kind 11 = burger menu Save & exit (CMD_SAVE_GAME_NOW)
 // x, y are in device pixels. Old requests (> 1.5 s) are dropped.
 bool touch_map_pending();
 // Touch UI: the aiming screen is for a spell (the aiming bar says CAST)
@@ -175,9 +177,22 @@ struct touch_no_close_button
     touch_no_close_button(const touch_no_close_button&) = delete;
     touch_no_close_button &operator=(const touch_no_close_button&) = delete;
 };
+// While one lives, Close is back (a screen opened from the start menu:
+// New game modes, Instructions, High scores; Esc only closes it there).
+struct touch_close_button_back
+{
+    touch_close_button_back();
+    ~touch_close_button_back();
+    touch_close_button_back(const touch_close_button_back&) = delete;
+    touch_close_button_back &operator=(const touch_close_button_back&) = delete;
+private:
+    int m_saved;
+};
 void touch_push_stats();
 // The stats panel under the top bar (output.cc, 01-design-decisions 31):
 // sent with jni_panel when it changes.
+// jni_panel("\x01open") instead opens the panel again (after a screen
+// opened from it is closed).
 void touch_push_panel();
 void jni_panel(const std::string &data);
 

@@ -205,6 +205,20 @@ protected:
 
     bool m_buffers_dirty = false;
     bool m_draw_tiles;
+#ifdef __ANDROID__
+    // Touch UI cards (01-design-decisions 32)
+    bool cards_on();
+    bool cards_info_button() const;
+    void card_text(int i, formatted_string &name, formatted_string &sub);
+    void card_layout_metrics();
+    void pack_card_buffers();
+    static void touch_more_font(Menu *menu, FontWrapper *font);
+    FontWrapper *m_card_font = nullptr, *m_card_bold = nullptr,
+                *m_title_font = nullptr;
+    unique_ptr<FontBuffer> m_card_text_buf, m_card_head_buf;
+    int m_card_fh = 0, m_card_tile = 32, m_card_gap = 3, m_card_pad = 6,
+        m_card_info_w = 0;
+#endif
     FontWrapper *m_font_entry;
     ShapeBuffer m_shape_buf;
     LineBuffer m_line_buf, m_div_line_buf;
@@ -241,6 +255,16 @@ void UIMenu::update_items()
             m_draw_tiles = Options.tile_menu_icons;
             break;
         }
+#endif
+#if defined(USE_TILE_LOCAL) && defined(__ANDROID__)
+    // card menus: the title (question, "Inventory...") and the key help
+    // line in the app's font too
+    if (cards_on() && m_title_font != m_card_bold)
+    {
+        m_title_font = m_card_bold;
+        m_menu->m_ui.title->set_font(m_card_bold);
+        touch_more_font(m_menu, m_card_font);
+    }
 #endif
 }
 
@@ -382,6 +406,113 @@ static bool _has_hotkey_prefix(const string &s)
 }
 #endif
 
+#if defined(USE_TILE_LOCAL) && defined(__ANDROID__)
+// ---- Touch UI: item menus drawn as cards (01-design-decisions 32) ----
+
+bool UIMenu::cards_on()
+{
+    if (!m_menu->touch_cards || m_num_columns != 1)
+        return false;
+    // the app's font, a little bigger than the menu font (follows Text size)
+    const int size = max(10, Options.tile_font_crt_size * 5 / 4);
+    FontWrapper *f = tiles.touch_load_font("fonts/Alegreya-Medium.ttf", size);
+    FontWrapper *fb = tiles.touch_load_font("fonts/Alegreya-Bold.ttf", size);
+    if (!f || !fb)
+        return false;
+    if (f != m_card_font || fb != m_card_bold)
+    {
+        m_card_font = f;
+        m_card_bold = fb;
+        m_card_text_buf = make_unique<FontBuffer>(f);
+        m_card_head_buf = make_unique<FontBuffer>(fb);
+    }
+    card_layout_metrics();
+    return true;
+}
+
+// Lists where a tap selects (shop, pick up, drop): a "!" button on the
+// right of each card reads the item instead.
+bool UIMenu::cards_info_button() const
+{
+    return m_menu->is_set(MF_MULTISELECT) && !m_menu->touch_no_info
+           || m_menu->touch_info_button;
+}
+
+void UIMenu::card_layout_metrics()
+{
+    m_card_fh = m_card_font->char_height();
+    m_card_tile = max(32, m_card_fh * 2);
+    m_card_gap = max(2, m_card_fh / 6);
+    m_card_pad = max(4, m_card_fh / 3);
+    m_card_info_w = cards_info_button() ? m_card_fh * 2 : 0;
+}
+
+// The card's name (no "a - " key prefix) and an optional second line
+// (shops: the price, in the game's can-I-afford-it colour).
+void UIMenu::card_text(int i, formatted_string &name, formatted_string &sub)
+{
+    const MenuEntry *me = m_menu->items[i];
+    if (!me->touch_name.empty())
+    {
+        name = formatted_string::parse_string(me->touch_name);
+        sub = formatted_string::parse_string(me->touch_sub);
+        return;
+    }
+    formatted_string t = item_info[i].text;
+    int keycol = -1;
+    if (_has_hotkey_prefix(t.tostring()))
+    {
+        keycol = t.chop(5).last_colour();
+        for (int k = 0; k < 5; k++)
+            t.del_char();
+    }
+    sub.clear();
+    const string plain = t.tostring();
+    size_t k = plain.find_first_not_of(' ');
+    size_t d = k;
+    while (d < plain.size() && isadigit(plain[d]))
+        d++;
+    if (k != string::npos && d > k && plain.compare(d, 5, " gold") == 0)
+    {
+        size_t n = plain.find_first_not_of(' ', d + 5);
+        if (n != string::npos)
+        {
+            sub.textcolour(keycol >= 0 ? keycol : YELLOW);
+            sub.cprintf("%s gold", plain.substr(k, d - k).c_str());
+            t = t.substr_bytes(n, plain.size() - n);
+        }
+    }
+    name = t.trim();
+    if (!me->touch_sub.empty())
+        sub = formatted_string::parse_string(me->touch_sub);
+}
+
+static void _card_round_rect(ShapeBuffer &buf, float x0, float y0, float x1,
+                             float y1, float r, const VColour &c)
+{
+    r = min(r, min((x1 - x0) / 2, (y1 - y0) / 2));
+    const int steps = max(1, (int)r);
+    const float h = r / steps;
+    for (int s = 0; s < steps; s++)
+    {
+        const float dy = r - (s + 0.5f) * h;
+        const float in = r - sqrtf(max(0.f, r * r - dy * dy));
+        buf.add(x0 + in, y0 + s * h, x1 - in, y0 + (s + 1) * h, c);
+        buf.add(x0 + in, y1 - (s + 1) * h, x1 - in, y1 - s * h, c);
+    }
+    buf.add(x0, y0 + r, x1, y1 - r, c);
+}
+
+static string _card_heading(string s)
+{
+    // "Hand Weapons   (go to first with ))" -> "HAND WEAPONS"
+    const size_t go = s.find("(go to first");
+    if (go != string::npos)
+        s = s.substr(0, go);
+    return uppercase_string(trimmed_string(s));
+}
+#endif
+
 void UIMenu::do_layout(int mw, int num_columns, bool just_checking)
 {
 #ifdef USE_TILE_LOCAL
@@ -405,12 +536,62 @@ void UIMenu::do_layout(int mw, int num_columns, bool just_checking)
         row_heights.reserve(m_menu->items.size()+1);
     }
 
+#ifdef __ANDROID__
+    const bool cards = cards_on();
+#endif
     for (size_t i = 0; i < m_menu->items.size(); ++i)
     {
         auto& entry = item_info[i];
 
         column = entry.heading ? 0 : (column+1) % num_columns;
 
+#ifdef __ANDROID__
+        if (cards)
+        {
+            // one card a row; the card's own gap replaces item_pad
+            height += row_height;
+            if (!just_checking)
+            {
+                row_heights.push_back(height);
+                entry.y = height;
+            }
+            row_count++;
+            entry.row = row_count - 1;
+            entry.column = 0;
+            entry.x = 0;
+            if (entry.heading)
+            {
+                const int fh = m_card_bold->char_height();
+                row_height = fh + (i == 0 ? m_card_gap * 2 : fh * 3 / 4);
+                column_width = max(column_width, (int)m_card_bold->string_width(
+                    _card_heading(entry.text.tostring()).c_str()));
+            }
+            else
+            {
+                formatted_string name, sub;
+                card_text(i, name, sub);
+                const int text_x = m_card_pad * 2
+                    + (m_draw_tiles ? m_card_tile + m_card_pad * 2 : 0);
+                const int nat = text_x + m_card_font->string_width(name)
+                                + m_card_info_w + m_card_pad * 3;
+                column_width = max(column_width, nat);
+                const int w = max(40, min(max_column_width, mw) - text_x
+                                       - m_card_info_w - m_card_pad * 3);
+                formatted_string split = m_card_font->split(name, w,
+                                                            m_card_fh * 2);
+                int text_h = m_card_font->string_height(split);
+                if (!sub.empty())
+                    text_h += m_card_font->string_height(
+                        m_card_font->split(sub, w, m_card_fh * 2));
+                int h = max(text_h, m_draw_tiles ? m_card_tile : 0)
+                        + 2 * m_card_pad;
+                h = max(h, tiles.touch_row_height(m_card_fh));
+                row_height = h + 2 * m_card_gap;
+            }
+            m_scroll_context = max(m_scroll_context, row_height);
+            continue;
+        }
+#endif
         if (column == 0)
         {
             row_height += row_height == 0 ? 0 : 2*item_pad;
@@ -489,6 +670,9 @@ void UIMenu::do_layout(int mw, int num_columns, bool just_checking)
             row_height = max(row_height, item_height);
         }
     }
+#ifdef __ANDROID__
+    if (!cards)
+#endif
     row_height += row_height == 0 ? 0 : 2*item_pad;
     m_scroll_context = max(m_scroll_context, row_height);
     height += row_height;
@@ -583,6 +767,12 @@ void UIMenu::_render()
     for (int i = 0; i < TEX_MAX; i++)
         m_tile_buf[i].draw();
     m_text_buf.draw();
+#ifdef __ANDROID__
+    if (m_card_text_buf)
+        m_card_text_buf->draw();
+    if (m_card_head_buf)
+        m_card_head_buf->draw();
+#endif
     m_line_buf.draw();
 
     glmanager->reset_transform();
@@ -1043,6 +1233,15 @@ bool UIMenu::on_event(const Event& ev)
         int entry = m_real_hover_idx;
         if (entry != -1 && m_menu->items[entry]->hotkeys_count() > 0)
             key = event.button() == MouseEvent::Button::Left ? CK_MOUSE_B1 : CK_MOUSE_B2;
+#ifdef __ANDROID__
+        // a card's "!" button: describe instead of select
+        if (key == CK_MOUSE_B1 && m_card_info_w > 0 && cards_on()
+            && m_mouse_x - m_region.x >= m_region.width - m_card_info_w
+                                         - m_card_pad)
+        {
+            key = CK_MOUSE_B2;
+        }
+#endif
 
         m_mouse_pressed = false;
         _queue_allocation();
@@ -1072,6 +1271,17 @@ void UIMenu::pack_buffers()
         m_tile_buf[i].clear();
     m_text_buf.clear();
     m_line_buf.clear();
+#ifdef __ANDROID__
+    if (m_card_text_buf)
+        m_card_text_buf->clear();
+    if (m_card_head_buf)
+        m_card_head_buf->clear();
+    if (cards_on())
+    {
+        pack_card_buffers();
+        return;
+    }
+#endif
 
     const VColour selected_colour(50, 50, 10, 255);
     const VColour header_div_colour(64, 64, 64, 200);
@@ -1178,6 +1388,108 @@ void UIMenu::pack_buffers()
             }
         }
     }
+}
+#endif
+
+#if defined(USE_TILE_LOCAL) && defined(__ANDROID__)
+void UIMenu::pack_card_buffers()
+{
+    if (!item_info.size())
+        return;
+    // the app's colours (DCSSTheme): card, border, title gold
+    const VColour card_bg(33, 29, 24, 255), card_border(90, 76, 54, 255),
+                  hover_bg(44, 39, 32, 255), press_bg(58, 51, 40, 255),
+                  sel_bg(66, 54, 26, 255), gold(226, 196, 138, 255),
+                  info_bg(22, 19, 15, 255);
+    const int col_width = m_region.width;
+    const float r = max(3, m_card_fh / 3);
+    const float bw = max(1, m_card_fh / 14);
+    int vis_min, vis_max;
+    is_visible_item_range(&vis_min, &vis_max);
+
+    for (int i = vis_min; i < vis_max; ++i)
+    {
+        const auto& entry = item_info[i];
+        const auto me = m_menu->items[i];
+        const int entry_h = row_heights[entry.row+1] - row_heights[entry.row];
+
+        if (entry.heading)
+        {
+            const string h = _card_heading(entry.text.tostring());
+            const int hy = entry.y + entry_h - m_card_bold->char_height()
+                           - m_card_gap;
+            m_card_head_buf->add(h, gold, m_card_pad, hy);
+            continue;
+        }
+
+        const float x0 = 2, x1 = col_width - 2;
+        const float y0 = entry.y + m_card_gap,
+                    y1 = entry.y + entry_h - m_card_gap;
+        const bool selectable = !m_menu->is_set(MF_NOSELECT)
+                                && me->hotkeys_count() > 0;
+        const bool selected = selectable && me->selected()
+                              && !m_menu->is_set(MF_QUIET_SELECT);
+        const bool hovered = selectable && i == m_hover_idx;
+        const VColour fill = selected ? sel_bg
+                           : hovered && m_mouse_pressed ? press_bg
+                           : hovered ? hover_bg : card_bg;
+        _card_round_rect(m_shape_buf, x0, y0, x1, y1, r,
+                         selected ? gold : card_border);
+        _card_round_rect(m_shape_buf, x0 + bw, y0 + bw, x1 - bw, y1 - bw,
+                         max(1.f, r - bw), fill);
+
+        int text_x = x0 + m_card_pad * 2;
+        if (m_draw_tiles)
+        {
+            const float scale = m_card_tile / 32.f;
+            const float ty = (y0 + y1) / 2 - m_card_tile / 2;
+            for (const tile_def &tile : entry.tiles)
+            {
+                const auto tex = get_tile_texture(tile.tile);
+                m_tile_buf[tex].add_unscaled(tile.tile, text_x, ty,
+                                             tile.ymax, scale);
+            }
+            text_x += m_card_tile + m_card_pad * 2;
+        }
+
+        formatted_string name, sub;
+        card_text(i, name, sub);
+        const int w = max(40, (int)(x1 - text_x - m_card_info_w
+                                    - m_card_pad * 2));
+        formatted_string split = m_card_font->split(name, w, m_card_fh * 2);
+        const int name_h = m_card_font->string_height(split);
+        formatted_string sub_split;
+        if (!sub.empty())
+            sub_split = m_card_font->split(sub, w, m_card_fh * 2);
+        const int text_h = name_h + (sub.empty() ? 0
+                               : m_card_font->string_height(sub_split));
+        const int ty = (y0 + y1) / 2 - text_h / 2;
+        m_card_text_buf->add(split, text_x, ty);
+        if (!sub.empty())
+            m_card_text_buf->add(sub_split, text_x, ty + name_h);
+
+        if (m_card_info_w > 0)
+        {
+            // the "!" button: read about the item without selecting it
+            const float bx1 = x1 - m_card_pad, bx0 = bx1 - m_card_info_w
+                                                 + m_card_pad;
+            const float by0 = y0 + m_card_pad, by1 = y1 - m_card_pad;
+            _card_round_rect(m_shape_buf, bx0, by0, bx1, by1, r, card_border);
+            _card_round_rect(m_shape_buf, bx0 + bw, by0 + bw, bx1 - bw,
+                             by1 - bw, max(1.f, r - bw), info_bg);
+            const int ew = m_card_bold->string_width("!");
+            m_card_head_buf->add("!", gold, (bx0 + bx1) / 2 - ew / 2,
+                                 (by0 + by1) / 2
+                                 - m_card_bold->char_height() / 2);
+        }
+    }
+}
+#endif
+
+#if defined(USE_TILE_LOCAL) && defined(__ANDROID__)
+void UIMenu::touch_more_font(Menu *menu, FontWrapper *font)
+{
+    menu->m_ui.more->set_font(font);
 }
 #endif
 
