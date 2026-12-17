@@ -9,6 +9,22 @@ Source code lives in crawl-ref/source/
 
 RESUME HERE (last session 2026-12-17)
 -----------------------------------------------------------------------------
+  END OF 2026-12-17, all pushed. Built today (01 sections 32-38): card
+  look for all the game's menus (inventory, shops with "!", spells tap =
+  cast, abilities tap = use, yes/no, game menu, known items fixed),
+  "Cast anyway?" prompt, Travel action button, burger Abilities with
+  Passive / Active pages, Save & exit in one tap, stats panel return +
+  quick equip, NEW start screens (cards, New Game -> modes, saves with
+  dolls, species / background two a row with group headings, weapon
+  cards), NEW card Skills screen (all info on each card, why a skill
+  can't train, description popup over the screen, target sheet), long
+  press fires on hold. User emulator-tested the cards, skills screen
+  and start screens as they were built; the final skills build (reason
+  lines, description popup, long press on hold) was not seen yet.
+  NEXT SESSION ideas: item description as a popup over the inventory
+  (touch_overlay, like skills); name entry screen (_choose_name) and
+  seed screen still old style; tutorial lessons 2-5 on a screen; hints
+  mode texts; own app id / release keys. Ask the user which first.
   2026-12-17 (later): stats panel rework BUILT + emulator-tested (01
   section 31): resistances as pips, every equipment slot with pictures
   (tap = item screen), god + powers + passives, tap-to-read statuses,

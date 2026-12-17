@@ -604,3 +604,120 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   DCSSStatsPanel.java (new). Emulator-tested on Blast (buckler opens
   its item screen) and a throwaway Minotaur Berserker (Trog powers,
   Berserk status chip + text, god row -> Religion screen).
+
+32. CARD MENUS (2026-12-17, user: "do everything at once")
+  The game's own menus (Menu class, menu.cc UIMenu) draw as cards on
+  Android when Menu::touch_cards is set and the menu has one column:
+  rounded card per entry, item picture, name in the app font (Alegreya
+  from assets fonts/, Text size x 1.25), optional second line
+  (MenuEntry::touch_name / touch_sub, markup), gold border on selected
+  entries, gold upper-case headings, title and "more" line in the app
+  font. On: inventory and every "which item" list (InvMenu), pick up,
+  drop, shops, known items, the examine list, spells (cast, memorise),
+  abilities, the yes/no popup, the game's Game menu.
+  "!" button on the right of a card (touch_info_button, or any
+  multi-select list unless touch_no_info): tap = read (CK_MOUSE_B2 =
+  CMD_MENU_EXAMINE), tap the card = select / act. Shops: card = select
+  to buy, "!" = description.
+  Spells: tap = cast, "!" = read (was: tap opened the description).
+  Casting with nothing in range said "use Z to cast anyway" (no Z key
+  on touch): now a "No monsters for it in range. Cast anyway?" yes/no.
+  Abilities: tap = use, "!" = read; cost and fail on the second line.
+  Burger "Save & exit" saves and returns to the start menu in one tap
+  (mapTouch kind 11 = CMD_SAVE_GAME_NOW); "Game menu..." keeps the
+  game's own menu (now cards).
+
+33. TRAVEL BUTTON (2026-12-17)
+  With a map tile selected (tapped), the action button top left
+  becomes "Travel" with the travel icon (always that icon, user's
+  correction: never the icon of what lies on the tile); tap = travel
+  there. Shown when the tile is seen, not yours, reachable (or a closed
+  door) and holds no hostile monster (main.cc _touch_travel_action).
+
+34. ABILITIES SCREEN: PASSIVE / ACTIVE (2026-12-17)
+  Explained to the user: bottom bar Abilities = things you use (incl.
+  god powers under Invocations); god passives never appear there. User
+  chose: burger "Abilities" keeps its name and shows everything on two
+  pages switched with screen-bar buttons like the inventory tabs:
+  Passive first (traits, mutations, god passives with their star need,
+  locked ones marked), Active second (all usable abilities, then god
+  powers not unlocked yet). Tap any card = its description. A long
+  press on the bottom bar's Abilities button opens the same screen.
+  (mutation.cc MutationMenu, touch_page / touch_build.)
+
+35. KNOWN ITEMS (2026-12-17, user: "every time I press something it
+  closes")
+  The screen sets auto-pickup per item type. Tap a card = cycle
+  default -> always -> never, shown in words on the card ("Auto-pickup:
+  always" green / never red / yes or no (default)); no "!" (it closed
+  the screen: B2 = menu exit); screen-bar buttons switch Recognised /
+  Not yet recognised; titles say what a tap does.
+
+36. START SCREENS (2026-12-17, user: modernise everything from the
+  start screen to the game, keep the categories distinct; mockup
+  artifact 528b49b3)
+  - Start menu: "Dungeon Crawl" title, YOUR NAME card (tap = phone
+    keyboard), big New Game card, SAVED GAMES as cards (character doll,
+    "Level 4 Minotaur Fighter of Trog", gold "Last played"), High
+    Scores and Instructions cards with icons at the bottom. No Arena.
+    One tap on a save loads it. Screen bar: only "Play again: <combo>"
+    when there is no save for it.
+  - New Game opens the modes as cards with their explanation: Dungeon
+    Crawl, Tutorial, Hints mode, Dungeon Sprint, Choose game seed
+    (fixes the hidden Tutorial). Close = back.
+  - Species / background: gold group headings (SIMPLE ..., WARRIOR ...),
+    two cards a row, no key letters, "Recommended" in gold when it suits
+    the other half already chosen (grey = a hard combination, still
+    playable; forbidden ones are not listed; no star: Alegreya has no
+    U+2605). Tap = read (description on a card under the list), tap
+    again or Choose = pick. The old key lines are screen-bar buttons:
+    Choose, Random, Suggested, Aptitudes, Help, "<other> first" /
+    "Change <other>", Random character, Suggested character, "Again:
+    <last combo>".
+  - Weapon: a card per weapon, "+2 aptitude" under it (green good, red
+    bad).
+  - New Game never takes a saved character's name (that loaded it).
+    Instructions / High scores from the start menu get Close back.
+  How: outer-menu.h/.cc card kit (MenuButton::touch_card, TouchLabel,
+  TouchCardBox, touch_card_button, touch_screen_title); ui.cc Image /
+  PlayerDoll touch_scale; a one-row item spanning columns now sets its
+  row height (Grid, Android only).
+
+37. SKILLS SCREEN (2026-12-17, mockup artifact 403c3303, then user
+  changes)
+  A new Android screen (skill-menu.cc _touch_skills_screen) using the
+  game's rules; the potion of experience keeps the game's own screen.
+  - Top: Training Auto | Manual and List Useful | All buttons (the
+    Training % / Cost / Targets switch was dropped: user wanted it all
+    on the card).
+  - Gold group headings (the game's groups); one card per skill: icon,
+    name, line 2 "Training 45% . Aptitude +2" ("Trains when you use it"
+    when on but 0% in Auto), line 3 "Cost 1.4 . boosted from 0.0 .
+    Target 10.0" (target green), progress bar to the next level; right
+    side the level (gold; green boosted, magenta lowered) over an OFF /
+    TRAIN / FOCUS / MAX badge.
+  - Tap = off -> train -> focus (train / off where focus is off and in
+    tutorial / hints). A skill that can't switch says why, live: "<God>
+    forbids training magic" in red + grey NO badge; mastered = MAX; tap
+    shows the reason in the hint line.
+  - Set target (screen bar): tap a skill -> target sheet (number pad,
+    quick 5 / 8 / 10 / 15 / 27, Cancel / No target / Set). Clear all
+    targets shows when any target is set.
+  - Hold a skill: its description in a popup OVER the skills screen
+    (ui::Popup::touch_overlay: the screen under it stays drawn, dimmed);
+    icon, level / aptitude / state, the game's text, the training
+    states card, "Spell failure details" button for magic.
+  - Leaving with no skill on is refused with a message (as the game).
+  Explained to the user: training % = each skill's share of incoming
+  experience (Auto: by recent use; Manual: even split, focus counts
+  double); aptitude; cost; targets; pre-training in Manual.
+
+38. SMALLER CHANGES OF 2026-12-17
+  - Stats panel: a screen opened from it (item, Religion) and simply
+    closed returns to the open panel ("\x01open"); acting on an item
+    goes to the map; the inventory still returns to the inventory.
+  - Stats panel: tap an empty equipment slot = list of inventory items
+    that fit; tap one = equip (mapTouch kind 10; quiver too). Nothing
+    fits = nothing happens.
+  - Long press in lists (SDLActivity touch handler) fires while the
+    finger is held (500 ms, haptic buzz), not on release.
