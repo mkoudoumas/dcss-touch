@@ -564,3 +564,43 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   general shop, religion ankh, transporter). Help page and touch
   tutorial now point to the button. Emulator-tested (pile, one item,
   empty floor, D:1 exit staircase = Leave, selection cleared by Wait).
+31. STATS PANEL REWORK (2026-12-17, user sketch + mockup)
+  Problem: the panel under the top bar (tap the bars) repeated what the
+  top bar already shows (big AC/EV/SH, Str/Int/Dex, place, gold boxes),
+  had a tall noise bar nobody understood, two buttons (Character
+  overview is in the menu; Combat info was unclear) and the "Swipe and
+  hold to run" switch (lives in Menu > Movement). Missing: resistances,
+  Will, every equipment slot, religion, what a status means.
+  Decided (user, mockup artifact 7145b7ca):
+  - Top bar stat line: AC EV SH ... place ... $gold ... Str Int Dex,
+    four groups spread over the full width.
+  - YOU (3x2 boxes): Will (pips, 5 max, infinity), Stealth (dots),
+    Speed, HP regen, MP regen (per turn), Time / Turns.
+  - RESISTANCES (4x2): rF rC rPois rElec rCorr rN SInv Faith as
+    coloured pips: gold + = have it, red minus = vulnerable, dim dots =
+    levels you do not have, infinity = immune.
+  - EQUIPMENT: every slot the species has (extra rings, cloak, gloves,
+    talisman, quiver...), item picture + name, 4 a row, the last row's
+    boxes stretch (no gaps). Empty / melded / in use shown dim.
+  - RELIGION: god altar picture, name, piety stars, "Piety N of 6 . next
+    power at ...", penance in red; then ALL powers, passives included,
+    2 a row with their star need; locked ones dim. Passive names are
+    shortened ("Gift you melee weapons"); the full sentence on tap.
+    Powers are only described here; using them stays in Abilities.
+  - Noise: one thin line (word + 6-segment bar; purple = silenced).
+  - Status effects: chips in the game's colours.
+  - Full-width Close bar at the bottom; the panel scrolls if too tall.
+  Taps: You boxes, resistances, noise, powers, statuses = a sheet with
+  an explanation (statuses use the game's own dat/descript/status.txt
+  text; Back closes the sheet first). Equipment with an item = the
+  game's item screen (Take off / Drop...), mapTouch kind 8 (x = the
+  inventory slot). God row = the Religion screen, kind 9. Empty slots
+  explain why they are empty.
+  How: output.cc touch_push_panel (called with touch_push_stats in
+  print_stats) builds records Y/R/E/G/P/N/S (fields \x1f, records
+  \x1e), sends only on change (jni_panel -> SDLActivity.jniPanel).
+  Tiles are sent as "sheet,sx,sy,ex,ey,ox,oy,w,h" and cut by Java from
+  assets dat/tiles/{main,gui,feat,icons}.png (cached). Java:
+  DCSSStatsPanel.java (new). Emulator-tested on Blast (buckler opens
+  its item screen) and a throwaway Minotaur Berserker (Trog powers,
+  Berserk status chip + text, god row -> Religion screen).

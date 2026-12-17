@@ -9,6 +9,11 @@ Source code lives in crawl-ref/source/
 
 RESUME HERE (last session 2026-12-17)
 -----------------------------------------------------------------------------
+  2026-12-17 (later): stats panel rework BUILT + emulator-tested (01
+  section 31): resistances as pips, every equipment slot with pictures
+  (tap = item screen), god + powers + passives, tap-to-read statuses,
+  top stat line AC EV SH . place . gold . Str Int Dex. User to try it
+  on the phone.
   2026-12-17: user play-tested and asked for: Here strip always on,
   tap = examine, an action button (Pick up / Go down...) top left of
   the map. BUILT + emulator-tested (01 section 30), help page and
