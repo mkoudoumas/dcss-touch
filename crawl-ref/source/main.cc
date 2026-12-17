@@ -3401,6 +3401,23 @@ static void _touch_map()
         full_describe_square(gc);
         return;
     }
+    if (kind == 8)
+    {
+        // stats panel: an equipped item (x = inventory slot)
+        if (x >= 0 && x < ENDOFPACK && you.inv[x].defined())
+        {
+            describe_item(you.inv[x]);
+            redraw_screen();
+            update_screen();
+        }
+        return;
+    }
+    if (kind == 9)
+    {
+        // stats panel: the god box opens the religion screen
+        macro_buf_add_cmd(CMD_DISPLAY_RELIGION);
+        return;
+    }
     if (kind == 7)
     {
         // the action button: pick up / stairs / shop... where you stand

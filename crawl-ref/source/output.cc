@@ -57,6 +57,15 @@
 #include "xom.h"
 #ifdef __ANDROID__
 #include "syscalls.h"
+#ifdef __ANDROID__
+#include "quiver.h"
+#include "terrain.h"
+#include "tilepick.h"
+#include "rltiles/tiledef-feat.h"
+#include "rltiles/tiledef-gui.h"
+#include "rltiles/tiledef-icons.h"
+#include "rltiles/tiledef-main.h"
+#endif
 #endif
 
 
@@ -1640,6 +1649,7 @@ void print_stats()
 
 #ifdef __ANDROID__
     touch_push_stats(); // Touch UI: the top bar (sends only changes)
+    touch_push_panel(); // and the stats panel under it
     touch_update_play_screen();
 #endif
 
@@ -2165,6 +2175,362 @@ static void _append_overview_screen_item(column_composer& cols,
 }
 
 // helper for print_overview_screen
+#ifdef __ANDROID__
+// Touch UI stats panel (01-design-decisions section 31): everything the
+// pull-down panel under the top bar shows, sent to Android (jni_panel)
+// when it changes. Records are split by \x1e, fields by \x1f:
+//   Y label value title desc              "you" boxes
+//   R label level max immune title desc    resistances (level < 0 = vulnerable)
+//   E slot tile name inv dim               equipment slots (+ quiver)
+//   G name stars line penance tile         god (stars -1 = no piety)
+//   P name req tile unlocked desc          god powers, passives too
+//   N noise                                0-1000, -1 = silenced
+//   S text colour desc                     status effects
+// tile = "sheet,sx,sy,ex,ey,ox,oy,w,h" in dat/tiles/<sheet>.png, or "".
+
+static string _panel_clean(const string &s)
+{
+    string out = formatted_string::parse_string(s).tostring();
+    for (char &c : out)
+        if (c == '\x1e' || c == '\x1f')
+            c = ' ';
+    trim_string(out);
+    return out;
+}
+
+static string _panel_tile(tileidx_t idx)
+{
+    const tile_info *inf = nullptr;
+    const char *sheet = nullptr;
+    switch (get_tile_texture(idx))
+    {
+    case TEX_DEFAULT: inf = &tile_main_info(idx);  sheet = "main";  break;
+    case TEX_GUI:     inf = &tile_gui_info(idx);   sheet = "gui";   break;
+    case TEX_FEAT:    inf = &tile_feat_info(idx);  sheet = "feat";  break;
+    case TEX_ICONS:   inf = &tile_icons_info(idx); sheet = "icons"; break;
+    default: return "";
+    }
+    return make_stringf("%s,%d,%d,%d,%d,%d,%d,%d,%d", sheet, inf->sx, inf->sy,
+                        inf->ex, inf->ey, inf->offset_x, inf->offset_y,
+                        inf->width, inf->height);
+}
+
+static void _panel_rec(string &s, const vector<string> &fields)
+{
+    if (!s.empty())
+        s += '\x1e';
+    for (size_t i = 0; i < fields.size(); i++)
+    {
+        if (i)
+            s += '\x1f';
+        s += _panel_clean(fields[i]);
+    }
+}
+
+static string _panel_pips(int n, int max, const char *on, const char *off)
+{
+    string s;
+    for (int i = 0; i < max; i++)
+        s += i < n ? on : off;
+    return s;
+}
+
+static void _panel_you(string &s)
+{
+    const int will = player_willpower();
+    const bool will_inf = will == WILL_INVULN;
+    const int wp = will_inf ? MAX_WILL_PIPS : min(will / WL_PIP, MAX_WILL_PIPS);
+    _panel_rec(s, {"Y", "Will",
+        will_inf ? "\u221e" : _panel_pips(wp, MAX_WILL_PIPS, "+", "\u00b7"),
+        will_inf ? "Will: immune"
+                 : make_stringf("Will %s (%d of %d)",
+                                string(wp, '+').c_str(), wp, MAX_WILL_PIPS),
+        "How well you shrug off hexes: confusion, slowing, paralysis and"
+        " other enemy mind magic. Each + is one step; 5 is the most, and"
+        " \u221e means immune.\n\nItems and monster descriptions show Will"
+        " the same way, so you can compare at a glance."});
+
+    const int sp = min(5, (stealth_pips() + 1) / 2);
+    _panel_rec(s, {"Y", "Stealth", _panel_pips(sp, 5, "\u25cf", "\u25cb"),
+        make_stringf("Stealth (%d of 5)", sp),
+        "How easily sleeping or wandering monsters notice you. Heavy body"
+        " armour lowers it; some races are stealthier than others."});
+
+    const int mv = player_movement_speed();
+    _panel_rec(s, {"Y", "Speed",
+        mv < 10 ? "Fast" : mv > 10 ? "Slow" : "Normal",
+        "Movement speed",
+        make_stringf("A step takes you %d.%d turns (1.0 is normal). Lower is"
+                     " faster. Haste and Slow change it for a while.",
+                     mv / 10, mv % 10)});
+
+    const int regen = player_regen() + player_indomitable_regen_rate() * 10;
+    _panel_rec(s, {"Y", "HP regen",
+        make_stringf("%d.%02d/turn", regen / 100, regen % 100),
+        "HP regeneration",
+        "Health you get back each turn. Resting (hold Wait) passes turns"
+        " quickly until you are healed."});
+
+    if (you.has_mutation(MUT_HP_CASTING))
+        _panel_rec(s, {"Y", "MP regen", "\u2014", "MP regeneration",
+                       "You have no magic points: your spells cost health."});
+    else
+    {
+        const int mpr = player_mp_regen();
+        _panel_rec(s, {"Y", "MP regen",
+            make_stringf("%d.%02d/turn", mpr / 100, mpr % 100),
+            "MP regeneration", "Magic you get back each turn."});
+    }
+
+    if (Options.show_game_time)
+        _panel_rec(s, {"Y", "Time",
+            make_stringf("%.1f", you.elapsed_time / 10.0), "Time",
+            "Game time since the start. A normal action takes 1.0; faster"
+            " or slower actions take less or more."});
+    else
+        _panel_rec(s, {"Y", "Turns", make_stringf("%d", you.num_turns),
+                       "Turns", "Actions you have taken since the start."});
+}
+
+static void _panel_resists(string &s)
+{
+    struct res { const char *label; int level; int max; bool immune;
+                 const char *title; const char *desc; };
+    const int rpois = player_res_poison(false);
+    const res list[] = {
+        { "rF", player_res_fire(false), 3, false, "Fire resistance",
+          "Each + cuts fire damage further (up to three). A red \u2212"
+          " means you are vulnerable and take extra fire damage." },
+        { "rC", player_res_cold(false), 3, false, "Cold resistance",
+          "Each + cuts cold damage further (up to three). A red \u2212"
+          " means you take extra cold damage." },
+        { "rPois", min(rpois, 1), 1, rpois >= 3, "Poison resistance",
+          "Protects you from most poison. \u221e means fully immune." },
+        { "rElec", player_res_electricity(false), 1, false,
+          "Electricity resistance", "Cuts damage from lightning." },
+        { "rCorr", player_res_corrosion(false), 1, false,
+          "Corrosion resistance",
+          "Protects you from acid, which otherwise corrodes your armour"
+          " and weapon for a while." },
+        { "rN", player_prot_life(false), 3, false,
+          "Negative energy resistance",
+          "Each + cuts draining and negative energy damage further (up to"
+          " three)." },
+        { "SInv", you.can_see_invisible() ? 1 : 0, 1, false,
+          "See invisible", "Lets you see invisible monsters." },
+        { "Faith", you.faith() ? 1 : 0, 1, false, "Faith",
+          "Your god gives you more piety for the same deeds." },
+    };
+    for (const res &r : list)
+    {
+        string title = r.title;
+        if (r.immune)
+            title += ": immune";
+        else if (r.level < 0)
+            title += ": vulnerable";
+        else if (r.max > 1)
+            title += make_stringf(" (%d of %d)", r.level, r.max);
+        else
+            title += r.level > 0 ? ": yes" : ": no";
+        _panel_rec(s, {"R", r.label, to_string(r.level), to_string(r.max),
+                       r.immune ? "1" : "0", title, r.desc});
+    }
+}
+
+static const char *_panel_slot_label(equipment_slot slot)
+{
+    switch (slot)
+    {
+    case SLOT_WEAPON:            return "Weapon";
+    case SLOT_OFFHAND:           return "Off-hand";
+    case SLOT_WEAPON_OR_OFFHAND: return "Hand";
+    case SLOT_BODY_ARMOUR:       return "Body";
+    case SLOT_HAUNTED_AUX:       return "Aux";
+    case SLOT_HELMET:            return "Helmet";
+    case SLOT_CLOAK:             return "Cloak";
+    case SLOT_GLOVES:            return "Gloves";
+    case SLOT_BOOTS:             return "Boots";
+    case SLOT_BARDING:           return "Barding";
+    case SLOT_AMULET:            return "Amulet";
+    case SLOT_RING:              return "Ring";
+    case SLOT_GIZMO:             return "Gizmo";
+    default:                     return "Slot";
+    }
+}
+
+static void _panel_equipment(string &s)
+{
+    for (equipment_slot slot : slot_order)
+    {
+        const int num = you.equipment.num_slots[slot];
+        if (num == 0)
+            continue;
+        const char *label = _panel_slot_label(slot);
+        const bool melded = slot_is_melded(slot);
+        vector<player_equip_entry> eq = you.equipment.get_slot_entries(slot);
+        for (int i = 0; i < num; i++)
+        {
+            if (i >= (int) eq.size())
+                _panel_rec(s, {"E", label, "", melded ? "melded" : "empty",
+                               "-1", "1"});
+            else if (eq[i].is_overflow)
+                _panel_rec(s, {"E", label, "", "(in use)", "-1", "1"});
+            else
+            {
+                const item_def &item = eq[i].get_item();
+                _panel_rec(s, {"E", label, _panel_tile(tileidx_item(item)),
+                               item.name(DESC_PLAIN, true),
+                               to_string(item.link), eq[i].melded ? "1" : "0"});
+            }
+        }
+    }
+    if (item_def *tal = you.active_talisman())
+        _panel_rec(s, {"E", "Talisman", _panel_tile(tileidx_item(*tal)),
+                       tal->name(DESC_PLAIN, true), to_string(tal->link), "0"});
+
+    auto q = quiver::get_secondary_action();
+    const int qi = q ? q->get_item() : -1;
+    if (qi >= 0 && you.inv[qi].defined())
+        _panel_rec(s, {"E", "Quiver", _panel_tile(tileidx_item(you.inv[qi])),
+                       you.inv[qi].name(DESC_PLAIN, true), to_string(qi), "0"});
+    else
+        _panel_rec(s, {"E", "Quiver", "",
+                       q && q->is_valid() ? q->quiver_description().tostring()
+                                          : "nothing",
+                       "-1", "1"});
+}
+
+// A passive's tile name: its sentence without "<God> will " / "You can " and
+// cut before "as", "when", "if" or a comma ("Trog will gift you melee
+// weapons as you gain piety." -> "Gift you melee weapons").
+static string _panel_short_passive(string s, god_type god)
+{
+    for (const string &pre : {god_name(god) + " will ", god_name(god) + " ",
+                              string("You can "), string("You "),
+                              string("Your ")})
+    {
+        if (starts_with(s, pre))
+        {
+            s = s.substr(pre.size());
+            break;
+        }
+    }
+    size_t cut = s.find_first_of(",.;(");
+    for (const char *w : {" as ", " when ", " while ", " if ", " whenever "})
+        cut = min(cut, s.find(w));
+    if (cut != string::npos && cut > 8)
+        s = s.substr(0, cut);
+    if (!s.empty())
+        s[0] = toupper_safe(s[0]);
+    return s;
+}
+
+static void _panel_god(string &s)
+{
+    if (you_worship(GOD_NO_GOD))
+    {
+        _panel_rec(s, {"G", "", "0",
+                       "No god. Pray at an altar to join one.", "0", ""});
+        return;
+    }
+    const god_type god = you.religion;
+    const bool no_piety = god == GOD_XOM || god == GOD_GOZAG;
+    const int stars = no_piety ? -1 : piety_rank();
+    const bool penance = player_under_penance();
+    string line;
+    if (penance)
+        line = "Penance! Your god is angry: no powers until you make up.";
+    else if (god == GOD_XOM)
+        line = "Xom has no piety: only moods.";
+    else if (god == GOD_GOZAG)
+        line = make_stringf("Gozag runs on gold: you have %d.", you.gold);
+    else
+    {
+        int next = 0;
+        for (const god_power &p : get_god_powers(god))
+            if (p.rank > stars && p.rank <= 6 && (!next || p.rank < next))
+                next = p.rank;
+        line = make_stringf("Piety %d of 6", stars);
+        if (next)
+            line += " \u00b7 next power at " + string(next, '*');
+    }
+    _panel_rec(s, {"G", god_name(god), to_string(stars), line,
+                   penance ? "1" : "0",
+                   _panel_tile(tileidx_feature_base(altar_for_god(god)))});
+
+    for (const god_power &p : get_god_powers(god))
+    {
+        string general = p.general;
+        if (general.empty()
+            || p.abil == ABIL_MAKHLEB_BRAND_SELF_2
+            || p.abil == ABIL_MAKHLEB_BRAND_SELF_3
+            || p.abil == ABIL_KIKU_GIFT_CAPSTONE_SPELLS
+               && !you.has_mutation(MUT_NO_GRASPING))
+        {
+            continue;
+        }
+        if (!isupper(general[0]))
+            general = "You can " + general + ".";
+        const bool unlocked =
+            (p.rank <= 0 || p.rank == 7 && can_do_capstone_ability(god)
+             || piety_rank() >= p.rank)
+            && (!penance || p.rank == -1);
+        const bool active = p.abil != ABIL_NON_ABILITY;
+        string req = p.rank <= 0 ? "always"
+                   : p.rank == 7 ? "capstone"
+                   : string(p.rank, '*');
+        string desc;
+        if (!unlocked)
+            desc = p.rank >= 1 && p.rank <= 6
+                   ? make_stringf("Locked: you get this at %d stars.\n\n",
+                                  p.rank)
+                   : "Locked for now.\n\n";
+        string name;
+        if (active)
+        {
+            name = ability_name(p.abil);
+            // (the description already ends with what it costs)
+            desc += trimmed_string(get_ability_desc(p.abil, false));
+            desc += "\n\nUse it from the Abilities button.";
+        }
+        else
+        {
+            name = _panel_short_passive(general, god);
+            desc += general + "\n\nAlways on: nothing to use.";
+            req += " \u00b7 passive";
+        }
+        _panel_rec(s, {"P", name, req,
+                       active ? _panel_tile(tileidx_ability(p.abil)) : "",
+                       unlocked ? "1" : "0", desc});
+    }
+}
+
+void touch_push_panel()
+{
+    if (!crawl_state.need_save || !you.on_current_level)
+        return;
+    string s;
+    _panel_you(s);
+    _panel_resists(s);
+    _panel_equipment(s);
+    _panel_god(s);
+    _panel_rec(s, {"N", to_string(silenced(you.pos())
+                                  ? -1 : you.get_noise_perception(true))});
+    for (status_iterator si; si; ++si)
+    {
+        status_info inf;
+        if (fill_status_info(*si, inf) && !inf.light_text.empty())
+            _panel_rec(s, {"S", inf.light_text, to_string(inf.light_colour),
+                           status_light_description(inf)});
+    }
+    static string last;
+    if (s == last)
+        return;
+    last = s;
+    jni_panel(s);
+}
+#endif
+
 static void _print_overview_screen_equip(column_composer& cols,
                                          vector<char>& equip_chars,
                                          int sw)

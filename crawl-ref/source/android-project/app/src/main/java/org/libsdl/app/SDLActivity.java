@@ -1238,6 +1238,16 @@ public class SDLActivity extends AppCompatActivity {
         });
     }
 
+    // Touch UI: the stats panel under the top bar (output.cc touch_push_panel)
+    public static void jniPanel(String data) {
+        if (mSingleton == null)
+            return;
+        mSingleton.runOnUiThread(() -> {
+            if (mPlayScreen != null)
+                mPlayScreen.setPanelData(data);
+        });
+    }
+
     // Touch UI part 3: the burger menu (01-design-decisions section 3):
     // free things that do not take a turn. Sends the game's own keys.
     static void showBurgerMenu() {

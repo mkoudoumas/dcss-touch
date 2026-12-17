@@ -104,14 +104,13 @@ public class DCSSPlayScreen extends FrameLayout {
     private final StatBar hpBar;
     private final StatBar mpBar;
     private final StatBar xpBar;
-    private final TextView statLine;
+    // the stat line under the bars: AC EV SH ... place ... gold ... Str Int Dex,
+    // spread over the whole width (01-design-decisions 31)
+    private final TextView[] statGroups = new TextView[4];
     private final TextView statusLine;
     // the pull-down stats panel (01-design-decisions section 18)
     private View panelDim;
-    private LinearLayout statsPanel;
-    private final TextView[] panelValues = new TextView[9];
-    private TextView panelWeapon, panelQuiver, panelStatus;
-    private StatBar noiseBar;
+    private DCSSStatsPanel statsPanel;
     private final TextView infoStrip;
     // the action button under the info strip: the one thing to do where
     // you stand (main.cc _touch_here_action; 01-design-decisions 30)
@@ -257,15 +256,23 @@ public class DCSSPlayScreen extends FrameLayout {
         row1.addView(topButton(0, "☰", v -> host.openMenu()));
         topBar.addView(row1);
 
-        statLine = new TextView(context);
-        statLine.setTextColor(DCSSTheme.TEXT);
-        statLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        DCSSTheme.font(statLine, false);
-        // numbers all one width, so the line does not jiggle as they change
-        statLine.setFontFeatureSettings("lnum, tnum");
-        statLine.setSingleLine(true);
-        statLine.setEllipsize(TextUtils.TruncateAt.END);
-        topBar.addView(statLine);
+        LinearLayout statRow = new LinearLayout(context);
+        statRow.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < statGroups.length; i++) {
+            if (i > 0)
+                statRow.addView(new View(context), new LinearLayout.LayoutParams(
+                        0, 1, 1f)); // even gaps between the groups
+            TextView t = new TextView(context);
+            t.setTextColor(DCSSTheme.TEXT);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            DCSSTheme.font(t, false);
+            // numbers all one width, so the line does not jiggle as they change
+            t.setFontFeatureSettings("lnum, tnum");
+            t.setSingleLine(true);
+            statGroups[i] = t;
+            statRow.addView(t);
+        }
+        topBar.addView(statRow);
 
         statusLine = new TextView(context);
         statusLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
@@ -673,117 +680,32 @@ public class DCSSPlayScreen extends FrameLayout {
         dlp.topMargin = dp(TOP_BAR_DP);
         addView(panelDim, dlp);
 
-        statsPanel = new LinearLayout(context);
-        statsPanel.setOrientation(LinearLayout.VERTICAL);
-        statsPanel.setBackground(DCSSTheme.bar(context, false));
-        statsPanel.setPadding(dp(12), dp(8), dp(12), 0);
-        statsPanel.setClickable(true); // touches stop here
-        String[][] labels = {
-            {"AC", "EV", "SH"}, {"Str", "Int", "Dex"}, {"Place", "Time", "Gold"},
-        };
-        for (int r = 0; r < 3; r++) {
-            LinearLayout row = new LinearLayout(context);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            for (int c = 0; c < 3; c++) {
-                LinearLayout cell = new LinearLayout(context);
-                cell.setOrientation(LinearLayout.VERTICAL);
-                cell.setPadding(dp(4), dp(4), dp(4), dp(4));
-                TextView label = new TextView(context);
-                label.setText(labels[r][c]);
-                label.setTextColor(Color.parseColor("#9a9a9a"));
-                label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12); DCSSTheme.font(label, false);
-                cell.addView(label);
-                TextView value = new TextView(context);
-                value.setTextColor(Color.WHITE);
-                value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-                DCSSTheme.font(value, true);
-                value.setSingleLine(true);
-                value.setEllipsize(TextUtils.TruncateAt.END);
-                cell.addView(value);
-                panelValues[r * 3 + c] = value;
-                row.addView(cell, new LinearLayout.LayoutParams(0,
-                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        statsPanel = new DCSSStatsPanel(context, new DCSSStatsPanel.Listener() {
+            @Override
+            public void closePanel() {
+                setPanelOpen(false);
             }
-            statsPanel.addView(row);
-        }
-        panelWeapon = panelLine(context, "Weapon");
-        panelQuiver = panelLine(context, "Quiver");
 
-        TextView noiseLabel = new TextView(context);
-        noiseLabel.setText("Noise");
-        noiseLabel.setTextColor(Color.parseColor("#9a9a9a"));
-        noiseLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12); DCSSTheme.font(noiseLabel, false);
-        noiseLabel.setPadding(dp(4), dp(8), dp(4), dp(2));
-        statsPanel.addView(noiseLabel);
-        noiseBar = new StatBar(context, Color.LTGRAY, "");
-        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(18));
-        nlp.setMargins(dp(4), 0, dp(4), 0);
-        statsPanel.addView(noiseBar, nlp);
-
-        panelStatus = new TextView(context);
-        panelStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        DCSSTheme.font(panelStatus, true);
-        panelStatus.setPadding(dp(4), dp(10), dp(4), dp(2));
-        statsPanel.addView(panelStatus);
-
-        LinearLayout buttons = new LinearLayout(context);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
-        buttons.setPadding(0, dp(10), 0, dp(4));
-        // % = the overview screen (resistances, equipment); @ = combat
-        // numbers and status in the message log
-        buttons.addView(aimButton("Character overview", COLOR_BUTTON, 1.2f, v -> {
-            setPanelOpen(false);
-            host.send("%");
-        }));
-        buttons.addView(aimButton("Combat info", COLOR_BUTTON, 1f, v -> {
-            setPanelOpen(false);
-            host.send("@");
-        }));
-        statsPanel.addView(buttons, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)));
-
-        // swipe-and-hold to run on / off (was a RUN button on the top bar)
-        LinearLayout runRow = new LinearLayout(context);
-        runRow.setOrientation(LinearLayout.HORIZONTAL);
-        runRow.setPadding(0, dp(6), 0, dp(4));
-        runButton = (TextView) aimButton("Swipe and hold to run: OFF", COLOR_BUTTON, 1f,
-                                         v -> setSwipeRun(!swipeRun));
-        runRow.addView(runButton);
-        statsPanel.addView(runRow, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(58)));
-
-        TextView handle = new TextView(context);
-        handle.setText("\u25B2");
-        handle.setTextColor(Color.parseColor("#9a9a9a"));
-        handle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16); DCSSTheme.font(handle, true);
-        handle.setGravity(Gravity.CENTER);
-        handle.setPadding(0, dp(6), 0, dp(8));
-        handle.setOnClickListener(v -> setPanelOpen(false));
-        statsPanel.addView(handle, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
-
+            @Override
+            public void mapTouch(int kind, int x, int y) {
+                host.mapTouch(kind, x, y);
+            }
+        });
         statsPanel.setVisibility(View.GONE);
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP);
         plp.topMargin = dp(TOP_BAR_DP);
+        plp.bottomMargin = dp(BOTTOM_BAR_DP); // never over the bottom bar
         addView(statsPanel, plp);
+        // explanations open over the panel (tap a status, a resistance...)
+        addView(statsPanel.sheetView(), new FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     }
 
-    private TextView panelLine(Context context, String label) {
-        TextView l = new TextView(context);
-        l.setText(label);
-        l.setTextColor(Color.parseColor("#9a9a9a"));
-        l.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12); DCSSTheme.font(l, false);
-        l.setPadding(dp(4), dp(8), dp(4), 0);
-        statsPanel.addView(l);
-        TextView v = new TextView(context);
-        v.setTextColor(Color.WHITE);
-        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16); DCSSTheme.font(v, true);
-        v.setPadding(dp(4), 0, dp(4), 0);
-        statsPanel.addView(v);
-        return v;
+    /** The stats panel's data from the game (output.cc touch_push_panel). */
+    public void setPanelData(String data) {
+        if (statsPanel != null)
+            statsPanel.setData(data);
     }
 
     /** Open / close the stats panel. */
@@ -801,10 +723,12 @@ public class DCSSPlayScreen extends FrameLayout {
             statsPanel.setTranslationY(-dp(40));
             statsPanel.setAlpha(0f);
             statsPanel.setVisibility(View.VISIBLE);
+            statsPanel.onOpen();
             statsPanel.animate().translationY(0).alpha(1f).setDuration(150).start();
         } else {
             statsPanel.animate().cancel();
             statsPanel.setVisibility(View.GONE);
+            statsPanel.hideSheet();
         }
         panelDim.setVisibility(vis);
     }
@@ -813,6 +737,8 @@ public class DCSSPlayScreen extends FrameLayout {
     public boolean closePanel() {
         if (statsPanel == null || statsPanel.getVisibility() != View.VISIBLE)
             return false;
+        if (statsPanel.hideSheet())
+            return true; // Back closes an open explanation first
         setPanelOpen(false);
         return true;
     }
@@ -1119,43 +1045,24 @@ public class DCSSPlayScreen extends FrameLayout {
         mpBar.setVisibility(mpMax > 0 ? View.VISIBLE : View.GONE);
         mpBar.set(mp, mpMax, "MP " + mp + "/" + mpMax);
         xpBar.set(Math.max(xp, 0), 100, xp < 0 ? "XL " + xl : "XL " + xl + "  " + xp + "%");
-        // (proportional font: wider gaps between the groups, dim names
-        // and bright numbers, so it reads at a glance)
-        final String in = "\u2002", between = "\u2003\u2003";
-        String[][] stat = {
-            {"AC ", f[6], in}, {"EV ", f[7], in}, {"SH ", f[8], between},
-            {"Str ", f[9], in}, {"Int ", f[10], in}, {"Dex ", f[11], between},
-            {"", f[12], between}, {"$", f[13], ""}};
-        SpannableStringBuilder line = new SpannableStringBuilder();
-        for (String[] s : stat) {
-            int start = line.length();
-            line.append(s[0]);
-            line.setSpan(new ForegroundColorSpan(DCSSTheme.TEXT_DIM), start,
-                         line.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            line.append(s[1]).append(s[2]);
-        }
-        statLine.setText(line);
-
-        String[] cells = {f[6], f[7], f[8], f[9], f[10], f[11], f[12],
-                          f[14].replaceFirst("^\\S+ ", ""), "$" + f[13]};
-        for (int i = 0; i < 9; i++)
-            panelValues[i].setText(cells[i]);
-        ((TextView) ((LinearLayout) panelValues[7].getParent()).getChildAt(0))
-                .setText(f[14].startsWith("Turns") ? "Turns" : "Time");
-        panelWeapon.setText(f[15]);
-        panelQuiver.setText(f[16]);
-        int noise = num(f[17]);
-        if (noise < 0) {
-            noiseBar.setFill(Color.parseColor("#8e4f92"));
-            noiseBar.set(1000, 1000, "Silenced");
-        } else {
-            noiseBar.setFill(noise <= 333 ? Color.parseColor("#7d766a")
-                             : noise <= 666 ? DCSSTheme.HP_WARN
-                             : noise < 1000 ? DCSSTheme.HP_DANGER
-                             : Color.parseColor("#8e4f92"));
-            noiseBar.set(noise, 1000, noise <= 333 ? "quiet"
-                         : noise <= 666 ? "may be heard nearby"
-                         : noise < 1000 ? "loud" : "very loud");
+        // AC EV SH ... place ... gold ... Str Int Dex: dim names, bright numbers
+        final String in = "\u2002";
+        String[][][] groups = {
+            {{"AC ", f[6]}, {in + "EV ", f[7]}, {in + "SH ", f[8]}},
+            {{"", f[12]}},
+            {{"$", f[13]}},
+            {{"Str ", f[9]}, {in + "Int ", f[10]}, {in + "Dex ", f[11]}},
+        };
+        for (int g = 0; g < groups.length; g++) {
+            SpannableStringBuilder line = new SpannableStringBuilder();
+            for (String[] s : groups[g]) {
+                int start = line.length();
+                line.append(s[0]);
+                line.setSpan(new ForegroundColorSpan(DCSSTheme.TEXT_DIM), start,
+                             line.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                line.append(s[1]);
+            }
+            statGroups[g].setText(line);
         }
 
         SpannableStringBuilder sb = new SpannableStringBuilder();
@@ -1176,8 +1083,6 @@ public class DCSSPlayScreen extends FrameLayout {
                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         statusLine.setText(sb);
-        panelStatus.setText(sb.length() > 0 ? sb : "No status effects");
-        panelStatus.setTextColor(Color.parseColor("#9a9a9a"));
     }
 
     /** Info strip text for the selected tile; "" hides it. */

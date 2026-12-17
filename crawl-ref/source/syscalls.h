@@ -130,6 +130,8 @@ int touch_top_reserve_px();
 //            own tile when it is the Here strip)
 //   kinds 3-6 = long presses on bottom bar buttons (main.cc _touch_map)
 //   kind 7 = the action button (pick up / stairs... where you stand)
+//   kind 8 = stats panel: describe inventory item x (equipment)
+//   kind 9 = stats panel: the god box (religion screen)
 // x, y are in device pixels. Old requests (> 1.5 s) are dropped.
 bool touch_map_pending();
 // Touch UI: the aiming screen is for a spell (the aiming bar says CAST)
@@ -174,6 +176,10 @@ struct touch_no_close_button
     touch_no_close_button &operator=(const touch_no_close_button&) = delete;
 };
 void touch_push_stats();
+// The stats panel under the top bar (output.cc, 01-design-decisions 31):
+// sent with jni_panel when it changes.
+void touch_push_panel();
+void jni_panel(const std::string &data);
 
 // Touch UI saving (01-design-decisions section 7, must-do 1h).
 // touch_background_save: save now, keep playing; called on the GAME thread
