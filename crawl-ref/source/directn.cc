@@ -2674,7 +2674,7 @@ void touch_aim_handle()
         view->touch_redraw();
     int kind, x, y;
     coord_def gc;
-    if (touch_map_take(kind, x, y) && kind != 2
+    if (touch_map_take(kind, x, y) && kind <= 1
         && tiles.touch_to_grid(x, y, gc))
     {
         view->touch_target(gc, kind == 1);

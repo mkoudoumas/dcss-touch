@@ -648,6 +648,23 @@ void jni_tile_info(const std::string &text)
     env->DeleteLocalRef(cls);
 }
 
+void jni_here_action(int icon, const std::string &label)
+{
+    JNIEnv *env = Android_JNI_GetEnv();
+    jclass cls = _sdl_class(env);
+    if (!cls)
+        return;
+    jmethodID mid = env->GetStaticMethodID(cls, "jniHereAction",
+                                           "(ILjava/lang/String;)V");
+    if (mid)
+    {
+        jstring js = _jni_str(env, label);
+        env->CallStaticVoidMethod(cls, mid, (jint) icon, js);
+        env->DeleteLocalRef(js);
+    }
+    env->DeleteLocalRef(cls);
+}
+
 int jni_touch_bar_px(bool top)
 {
     JNIEnv *env = Android_JNI_GetEnv();

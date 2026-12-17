@@ -126,7 +126,10 @@ int touch_top_reserve_px();
 // it is waiting for a command (getch_ck returns CK_TOUCH_MAP).
 //   kind 0 = tap (select the tile, info strip)
 //   kind 1 = long press (action menu)
-//   kind 2 = tap on the info strip (examine the selected tile)
+//   kind 2 = tap on the info strip (examine the selected tile, or your
+//            own tile when it is the Here strip)
+//   kinds 3-6 = long presses on bottom bar buttons (main.cc _touch_map)
+//   kind 7 = the action button (pick up / stairs... where you stand)
 // x, y are in device pixels. Old requests (> 1.5 s) are dropped.
 bool touch_map_pending();
 // Touch UI: the aiming screen is for a spell (the aiming bar says CAST)
@@ -155,6 +158,9 @@ void jni_aim_info(int flags);
 void touch_look_take(float &pan_x, float &pan_y, float &zoom, bool &recentre);
 // Text for the info strip over the map; "" hides it.
 void jni_tile_info(const std::string &text);
+// The action button over the map (main.cc _touch_here_action): icon code
+// (0 = hidden) and its label.
+void jni_here_action(int icon, const std::string &label);
 void touch_report_layout(int map_top, int map_bottom, int msg_top,
                          int msg_bottom);
 void touch_update_play_screen();

@@ -1159,6 +1159,16 @@ public class SDLActivity extends AppCompatActivity {
         });
     }
 
+    // Touch UI: the action button over the map (icon code 0 = hidden)
+    public static void jniHereAction(final int icon, final String label) {
+        if (mSingleton == null)
+            return;
+        mSingleton.runOnUiThread(() -> {
+            if (mPlayScreen != null)
+                mPlayScreen.setHereAction(icon, label);
+        });
+    }
+
     private static int lastBottomReserve = -1;
     private static int lastTopReserve = -1;
     // height of the phone keyboard over the game, 0 when it is closed

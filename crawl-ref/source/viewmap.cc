@@ -1204,7 +1204,7 @@ void touch_levelmap_handle()
     }
     int kind, x, y;
     coord_def gc;
-    if (touch_map_take(kind, x, y) && kind != 2
+    if (touch_map_take(kind, x, y) && kind <= 1
         && tiles.touch_to_grid(x, y, gc))
     {
         if (kind == 1)

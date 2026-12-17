@@ -118,11 +118,20 @@ turn, Rest until healed, Swap
 weapons, Shout / command allies,
 Add a waypoint here, Examine.
 
-The HERE strip: when you stand on
-items, stairs, an altar, a shop or
-a portal, the info strip shows it.
-Tap it for the same list as holding
-yourself.
+The HERE strip always tells what
+is on your tile ("Here: empty
+floor", "Here: a +0 mace and 2
+more items"). Tap it to examine
+it: one thing opens at once, more
+open a list to pick from. A tile
+you tap replaces it until you act.
+
+The ACTION BUTTON, top left of the
+map, does the one thing for where
+you stand: Pick up (one item at
+once, more = a list), Go down, Go
+up, Enter, Leave, Shop, Pray. Items
+come first; then the stairs.
 
 
 THE BOTTOM BUTTONS

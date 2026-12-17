@@ -113,6 +113,19 @@ public class DCSSPlayScreen extends FrameLayout {
     private TextView panelWeapon, panelQuiver, panelStatus;
     private StatBar noiseBar;
     private final TextView infoStrip;
+    // the action button under the info strip: the one thing to do where
+    // you stand (main.cc _touch_here_action; 01-design-decisions 30)
+    private final LinearLayout hereButton;
+    private final ImageView hereIcon;
+    private final TextView hereLabel;
+    private int hereAction = 0;
+    // icon per action code (main.cc touch_here_action, THA_NONE = 0)
+    private static final int[] HERE_ICONS = {
+        0, R.drawable.dcss_here_pickup, R.drawable.dcss_here_down,
+        R.drawable.dcss_here_up, R.drawable.dcss_here_enter,
+        R.drawable.dcss_here_leave, R.drawable.dcss_here_shop,
+        R.drawable.dcss_here_pray, R.drawable.dcss_here_transporter,
+    };
     private final View lookButton;
     private final View mapButton;
     private final LinearLayout aimBar;
@@ -277,10 +290,44 @@ public class DCSSPlayScreen extends FrameLayout {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             host.mapTouch(2, 0, 0);
         });
+        // ---- action button, top left of the map under the strip ----
+        hereButton = new LinearLayout(context);
+        hereButton.setOrientation(LinearLayout.VERTICAL);
+        hereButton.setGravity(Gravity.CENTER);
+        hereButton.setBackground(pressable(COLOR_BUTTON));
+        hereButton.setElevation(dp(4));
+        hereIcon = new ImageView(context);
+        hereIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        hereButton.addView(hereIcon, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        hereLabel = new TextView(context);
+        hereLabel.setTextColor(DCSSTheme.TEXT_DIM);
+        DCSSTheme.font(hereLabel, true);
+        hereLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        hereLabel.setSingleLine(true);
+        hereLabel.setGravity(Gravity.CENTER);
+        hereButton.addView(hereLabel, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        hereButton.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            setLookMode(false); // acting ends look mode
+            host.mapTouch(7, 0, 0);
+        });
+        hereButton.setVisibility(View.GONE);
+
+        // the strip and the button in one column: they move down together
+        // when the strip takes two or three lines. Touches beside the
+        // button go through to the map (the column is not clickable).
+        LinearLayout topColumn = new LinearLayout(context);
+        topColumn.setOrientation(LinearLayout.VERTICAL);
+        topColumn.addView(infoStrip, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams hbp = new LinearLayout.LayoutParams(dp(70), dp(62));
+        hbp.setMargins(dp(6), dp(6), 0, 0);
+        topColumn.addView(hereButton, hbp);
         FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP);
         ilp.topMargin = dp(TOP_BAR_DP);
-        addView(infoStrip, ilp);
+        addView(topColumn, ilp);
 
         // ---- look mode hint, under the top bar ----
         lookHint = new TextView(context);
@@ -797,6 +844,7 @@ public class DCSSPlayScreen extends FrameLayout {
             return;
         aimMode = aim;
         mapMode = map;
+        updateHereButton();
         boolean on = aim || map;
         cancelSwipe();
         setPanelOpen(false);
@@ -1020,8 +1068,25 @@ public class DCSSPlayScreen extends FrameLayout {
         lookButton.setBackground(rounded(on ? COLOR_MAIN : COLOR_BUTTON));
         recentreButton.setVisibility(on || aimMode || mapMode ? View.VISIBLE : View.GONE);
         updateLookHint();
+        updateHereButton();
         if (!on)
             host.look(2, 0, 0);
+    }
+
+    /** The action button: icon code from the game (0 = none) + label. */
+    public void setHereAction(int action, String label) {
+        hereAction = action > 0 && action < HERE_ICONS.length ? action : 0;
+        if (hereAction > 0) {
+            hereIcon.setImageDrawable(pixelArt(HERE_ICONS[hereAction]));
+            hereLabel.setText(label);
+            hereButton.setContentDescription(label);
+        }
+        updateHereButton();
+    }
+
+    private void updateHereButton() {
+        hereButton.setVisibility(hereAction > 0 && !lookMode && !aimMode && !mapMode
+                                 ? View.VISIBLE : View.GONE);
     }
 
     private void updateLookHint() {
@@ -1122,8 +1187,8 @@ public class DCSSPlayScreen extends FrameLayout {
             updateLookHint();
             return;
         }
-        // "\u0001Here: ..." = what is on your own tile (main.cc Here strip):
-        // a tap opens your tile's menu
+        // "\u0001Here: ..." = what is on your own tile (main.cc Here strip);
+        // a tap examines the tile either way
         boolean here = text.charAt(0) == '\u0001';
         if (here)
             text = text.substring(1);
@@ -1132,7 +1197,7 @@ public class DCSSPlayScreen extends FrameLayout {
             sb.setSpan(new ForegroundColorSpan(DCSSTheme.TITLE), 0,
                        Math.min(5, sb.length()), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         int start = sb.length();
-        sb.append(here ? "   \u24D8 tap for options" : "   \u24D8 tap for details");
+        sb.append("   \u24D8 tap for details");
         sb.setSpan(new ForegroundColorSpan(Color.parseColor("#9a9a9a")), start,
                    sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         infoStrip.setText(sb);
@@ -1361,9 +1426,8 @@ public class DCSSPlayScreen extends FrameLayout {
     // ---- helpers ----
 
     private void send(String text) {
-        // anything you do clears the selected tile
-        infoStrip.setVisibility(View.GONE);
-        updateLookHint();
+        // (the game clears a selected tile once a turn passes and puts
+        // the Here strip back: main.cc _touch_here_refresh)
         host.send(text);
     }
 

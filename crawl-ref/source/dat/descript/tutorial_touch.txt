@@ -53,8 +53,7 @@ tapping the top bar; how long to hold is set in Menu > <w>Movement</w>.)
 touch tutorial1 downstairs
 
 When standing on a staircase leading downwards, enter the next level:
-<w>tap the Here strip</w> (the line about the stairs above the log) or
-<w>hold your character</w>, then choose <w>Go down</w>.
+tap the <w>Go down</w> button (top left of the map).
 %%%%
 touch tutorial1 levelmap
 
@@ -112,8 +111,7 @@ Note how you can move through shallow but not through deep water.
 touch tutorial1 upstairs
 
 When standing on a staircase leading upwards, go back to the previous
-level: tap the <w>Here strip</w> or <w>hold your character</w>, then
-<w>Go up</w>.
+level: tap the <w>Go up</w> button (top left of the map).
 %%%%
 touch tutorial1 exit
 
@@ -131,8 +129,8 @@ touch tutorial1 exit
   <w>hold an open door</w>: close it
 
 <yellow>Stairs</yellow>
-  <w>hold yourself</w> (or tap the
-  Here strip): Go up / Go down
+  <w>Go down</w> / <w>Go up</w> button,
+  top left of the map
 
 <yellow>Travel</yellow>
   <w>Explore</w>: explore by itself
@@ -154,9 +152,8 @@ weapon! Go and grab the one lying over there.
 %%%%
 touch tutorial2 pickup_weapon
 
-Pick up this weapon: tap the <w>Here strip</w> (or <w>hold your
-character</w>) and choose <w>Pick up</w>. Then tap <w>Items</w>, tap the
-weapon and tap <w>Wield</w>.
+Pick up this weapon: tap the <w>Pick up</w> button (top left of the
+map). Then tap <w>Items</w>, tap the weapon and tap <w>Wield</w>.
 %%%%
 touch tutorial2 melee
 
@@ -190,7 +187,7 @@ which of these cages is safer to fight through.
 touch tutorial2 downstairs
 
 Well done! After resting to full health, go on to the next level: tap the
-<w>Here strip</w> or <w>hold your character</w>, then <w>Go down</w>.
+<w>Go down</w> button.
 %%%%
 touch tutorial2 newlevel
 
@@ -239,8 +236,8 @@ touch tutorial2 exit
 <white>Tutorial 2 summary: Combat</white>
 
 <yellow>Weapons</yellow>
-  <w>Here strip</w> / <w>hold yourself</w>:
-    Pick up
+  <w>Pick up</w> button, top left
+    of the map
   <w>Items</w>, tap the item: Wield
   <w>hold Fire</w>: choose what to fire
 
@@ -267,7 +264,7 @@ In this lesson you're going to learn about items and how to use them.
 %%%%
 touch tutorial3 armour
 
-Pick up these boots (<w>Here strip</w>, <w>Pick up</w>) and wear them:
+Pick up these boots (<w>Pick up</w> button) and wear them:
 <w>Items</w>, tap the boots, <w>Wear</w>.
 %%%%
 touch tutorial3 autopickup
@@ -285,7 +282,7 @@ potions, scrolls, wands...)
 touch tutorial3 scroll_noautopickup
 
 Autopickup does not work if there's a monster around. You can either pick
-up this scroll now (<w>Here strip</w>, <w>Pick up</w>), or you can fight the
+up this scroll now (<w>Pick up</w> button), or you can fight the
 nearby enemy and pick it up afterwards.
 %%%%
 touch tutorial3 ego_weapon
