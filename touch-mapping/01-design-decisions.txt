@@ -482,6 +482,8 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   build, NDK_DEBUG=1) runs the game compiled with -O2, not -O0.
 
 27. HERE STRIP (2026-12-14, user QoL request)
+  (CHANGED 2026-12-17, see section 30: always on, tap = examine,
+  action button)
   With no tile selected, the info strip under the bars shows what is on
   YOUR tile when it matters: "Here: 4 poisoned darts" / "Here: a stone
   staircase leading down" (items, stairs, portals, altars, shops; plain
@@ -527,3 +529,38 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
   relayout the last messages are wrapped again for the new width
   (touch_rewrap_message_window, message.cc), else old lines were cut
   at the right edge. Help page and tutorial intro point to the menu.
+30. HERE STRIP ALWAYS ON + ACTION BUTTON (2026-12-17, user play-test)
+  Problem: the Here strip "did not always work": it showed only for
+  items / stairs / altars / shops / portals, and a tapped tile kept the
+  strip until you unselected it (the bottom buttons hid the strip on the
+  Java side but the game still thought a tile was selected, so Here
+  never came back). Tapping it opened your tile's menu (the same as
+  holding yourself: Pick up, stairs, Wait, Rest, Swap, Shout, Waypoint,
+  Examine), so reading about a pile took two taps.
+  Decided (user):
+  - The strip ALWAYS says something: "Here: empty floor", "Here: a +0
+    mace and 5 more items", "Here: a stone staircase leading down".
+  - A tapped tile replaces it until a turn passes (any action that
+    takes time: step, attack, wait...), then it is Here again.
+  - Tap = EXAMINE (full_describe_square): one thing = its description
+    at once, several = the game's "What do you want to examine?" list,
+    nothing = the floor's description. Holding yourself still opens
+    the old self menu.
+  - ACTION BUTTON, top left of the map under the strip (icon + small
+    label like the bottom bar): the one thing to do where you stand.
+    Priority: Pick up (only for items you can lift: a corpse alone
+    shows no button; one item = picked up at once, several = the
+    pick-up list), then the feature: Go down / Go up (stairs, hatches),
+    Enter / Leave (portals, branches), Shop, Pray (altar), Transport,
+    Use (purified catalyst). After picking up, it turns into the stairs
+    button. Hidden while looking, aiming or on the level map.
+  How: main.cc _touch_here_refresh runs each time the game waits for a
+  command: it clears a selection made on an earlier turn, sends the
+  strip text again (selected tile, or "\x01Here: ..."), and sends the
+  action (jni_here_action: icon code + label) when it changes. Strip
+  tap = mapTouch kind 2, button tap = kind 7 (directn.cc / viewmap.cc
+  only take kinds 0-1). Icons in res/drawable-nodpi/dcss_here_*.png
+  (sack, the game's level up/down command icons, gateway, dungeon exit,
+  general shop, religion ankh, transporter). Help page and touch
+  tutorial now point to the button. Emulator-tested (pile, one item,
+  empty floor, D:1 exit staircase = Leave, selection cleared by Wait).

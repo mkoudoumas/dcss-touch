@@ -7,8 +7,13 @@ Base: DCSS 0.35.0, branch "touch", https://github.com/mkoudoumas/dcss-touch
 Source code lives in crawl-ref/source/
 
 
-RESUME HERE (last session 2026-12-15, ended)
+RESUME HERE (last session 2026-12-17)
 -----------------------------------------------------------------------------
+  2026-12-17: user play-tested and asked for: Here strip always on,
+  tap = examine, an action button (Pick up / Go down...) top left of
+  the map. BUILT + emulator-tested (01 section 30), help page and
+  touch tutorial updated. User to try it on the phone. The four
+  items below are still the next candidates.
   END OF 2026-12-15, all pushed (up to 36326ca). Also built and pushed:
   Menu > Message log (01 section 29): lines 5/8/10/12/15, default 10
   (pad off), text size Small/Normal/Large, old lines re-wrapped after a
