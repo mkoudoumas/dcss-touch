@@ -9,6 +9,12 @@ Source code lives in crawl-ref/source/
 
 RESUME HERE (last session 2026-12-17)
 -----------------------------------------------------------------------------
+  2026-12-17 (latest): HELP REWORK built, NOT committed, user to test
+  it all at once (01 section 39): card Help home, Manual chapter cards,
+  reader with flick + position bar (reader only), touch editions of the
+  manual / quickstart / touch page, FAQ and small help pages rewritten.
+  Next ideas: a touch way to search items and open the shopping list;
+  hints mode texts.
   END OF 2026-12-17, all pushed. Built today (01 sections 32-38): card
   look for all the game's menus (inventory, shops with "!", spells tap =
   cast, abilities tap = use, yes/no, game menu, known items fixed),

@@ -721,3 +721,44 @@ SPELLS AND FAVOURITE SPELLS                                     (2026-12-11)
     fits = nothing happens.
   - Long press in lists (SDLActivity touch handler) fires while the
     finger is held (500 ms, haptic buzz), not on release.
+
+39. HELP REWORK (2026-12-17, mockup artifact 8389cb22, user: "do all the
+  steps, I will test once")
+  - Help home as cards (command.cc _touch_help_home): START HERE (How to
+    play on touch, big; Quickstart; Manual), LOOK THINGS UP (Species,
+    Backgrounds, Skills = Manual chapters 1/2/3, Aptitudes, Look up,
+    Questions), YOUR GAME in a game (notes, character sheet). Screen bar:
+    Version. Removed: Commands (key list), Macros, Options, Diagnostics.
+  - Manual opens on its chapters as cards, two a row, PLAYING / LISTS /
+    MORE (17 chapters; keys 4, inscriptions 5, macros/options M hidden).
+  - Reader (_th_reader): one chapter at a time, app font, gold headings,
+    "In this chapter: ...", screen bar Close / previous chapter / Chapters /
+    next chapter (with names). Text files are re-flowed: a line joins the
+    one before only if that one was wrapped (55+ chars) and has the same
+    indent; "- " / "* " are bullets; a line over ==== / ---- is a heading;
+    blocks with 3+ inner spaces or 4+ indent are TABLES, drawn in the
+    fixed-width font sized down so the widest line fits (TouchFitTable).
+    Aptitudes from the new-character screen marks the matching rows in
+    gold and jumps to the first.
+  - Scrolling ONLY in the reader (user: keep the other lists as built):
+    a flick glides on and slows down (v from the last 100 ms of scroll
+    samples, decay exp(-dt/325 ms), stops at an end or on a touch), and a
+    gold position bar on the right. Needs the finger lift, which SDL does
+    not report after a drag: SDLActivity sends nativeTouchFinger(1/0) on
+    ACTION_DOWN / UP / CANCEL (syscalls.cc touch_finger_down / _lifts).
+  - Popup::touch_full_height (reader pages all the same size).
+  - Touch texts: docs/touch_manual.txt (built from crawl_manual.txt:
+    chapters A-K rewritten in touch words, small fixes in 1 and 3; the
+    original stays for upstream merges), docs/touch_quickstart.txt (new),
+    docs/touch_help.txt rewritten for the reflowing reader and today's
+    screens (stats panel, cards, Skills, Help). dat/database/FAQ.txt and
+    help.txt (small help pages: pick up, known items, search, level map,
+    travel, notes, Skills, spell library) rewritten in place; the aiming
+    help is a touch string in command.cc. All these pages open in the
+    reader (show_specific_helps, show_targeting_help, FAQ answers).
+  - Questions list as cards; hidden on the phone (desktop / online /
+    original developers' bug tracker): userdir, interact, beta, bug,
+    idea, help, tiles lag.
+  Gaps seen while writing: no touch way to search items (Ctrl-F) or open
+  the shopping list ($) except Menu > Keys...; hints mode texts still
+  name keys.
