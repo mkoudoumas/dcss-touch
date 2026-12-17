@@ -28,12 +28,9 @@ void show_stash_search_help();
 void show_skill_menu_help();
 void show_spell_library_help();
 
-// Touch UI: Help opens on the touch controls page ('t') on Android.
-#ifdef __ANDROID__
-void show_help(int section = 't', string highlight_string = "");
-#else
+// (Touch UI: Help opens on the card Help home, whose first card is the
+// touch controls page; 01 section 39)
 void show_help(int section = CK_HOME, string highlight_string = "");
-#endif
 
 int show_keyhelp_menu(const vector<formatted_string> &lines);
 

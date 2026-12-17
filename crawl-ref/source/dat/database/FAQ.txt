@@ -77,8 +77,8 @@ What are the biggest differences to other popular roguelike games?
 %%%%
 A:roguelike difference
 
-A: First, you might want to read the philosophy section in the manual ('?N') to
-read about general important principles in Stone Soup's game design.
+A: First, you might want to read the Philosophy chapter of the manual (Help >
+Manual > Philosophy) about the important principles of Stone Soup's design.
 
 As for specific differences, the most important are probably the following:
 
@@ -94,19 +94,16 @@ As for specific differences, the most important are probably the following:
   they learn from their mistakes. Very good players can win several consecutive
   games.
 
-Also, our aim is to give Crawl a really smooth interface, so you should really
-read through the command list ('??') some time. The following commands are
-particularly convenient:
+Also, our aim is to give Crawl a really smooth interface, so read Help > How
+to play on touch some time. These are particularly convenient:
 
-* 'o', for automatic exploration of an unknown level
+* Explore (bottom bar), to explore a level by itself
 
-* 'G', for automatic travel to another level ('G?' for help)
+* Map (top bar) > Go to..., to travel to another level
 
-* 'X', to access the level map for travelling and other tasks ('X?')
+* Hold Explore, for the stairs, shops and altars of the level, nearest first
 
-* 'Ctrl-F', to find and travel to items you've seen before ('Ctrl-F?')
-
-* 'Tab', to move towards or attack the nearest monster
+* Fight (bottom bar), to move towards or attack the nearest monster
 %%%%
 Q:survival
 
@@ -117,17 +114,16 @@ A:survival
 A: If you've got trouble even reaching the Temple, you might want to try a game
 or two in hints mode for some general playing hints.
 
-Also, there are easy playing combinations and more challenging ones (marked in
-dark grey on the selection screen). If you are new to Crawl, sticking to the
+Also, there are easy playing combinations and more challenging ones (grey on
+the selection screen; the easy ones are marked Recommended). If you are new to Crawl, sticking to the
 easier ones is advisable. In general, treat each new monster you meet with
 utmost caution, try to choose the location where you fight monsters, and keep
 an eye on your health and magic.
 
-For specific hints dealing with a particular character, you can press '#'
-in-game to create a "character dump" in your morgue directory that details your
-equipment, items, skilling, and available spells. You can share this with other
-players to get feedback and advice through any of the community discussion
-resources listed at http://crawl.develz.org/.
+Help > Character sheet shows everything about your character: equipment,
+items, skills and spells. Other players can give advice when you describe it
+through any of the community discussion resources listed at
+http://crawl.develz.org/.
 
 %%%%
 Q:downstairs
@@ -143,8 +139,8 @@ downstairs as well as three upstairs, not counting any escape hatches.
 
 Alternatively, if you are in one of the branches, you might also have reached
 its lowest level and have to turn around to explore another one. Check the
-dungeon overview ('Ctrl-O') to see how deep you've delved into a given branch,
-or the database ('?/b') for the number of levels for unseen branches.
+dungeon overview (Menu > Dungeon) to see how deep you've delved into a given
+branch, or Help > Look up for the number of levels of branches not seen yet.
 %%%%
 Q:cheating
 
@@ -152,7 +148,7 @@ Is there a cheating mode to Crawl where I can play without dying?
 %%%%
 A:cheating
 
-A: Press '+'!
+A: No! Death is part of the game: learn from it and try again.
 %%%%
 Q:weapons
 
@@ -169,9 +165,8 @@ get a good idea by bashing a few comparatively harmless monsters with each and
 comparing the results.
 
 The delay in swinging a weapon can be reduced by the corresponding weapon skill.
-You can view your delay and damage rating with a weapon by reading its
-description or pressing '@' while the weapon is equipped. '@' works while
-unarmed too.
+You can see your attack delay and damage rating with a weapon by reading its
+description (Items, then tap the weapon).
 %%%%
 Q:religion
 
@@ -184,9 +179,9 @@ combat), Hepliaklqana or Okawaru (for ranged combat), Vehumet or Sif Muna (for
 spellcasting). Also, while unreliable, Xom can be a lot of fun.
 
 Whenever you encounter an altar, be sure to read the corresponding god's
-description (by praying on the altar with '>') and take your time in deciding
+description (stand on the altar and tap Pray) and take your time in deciding
 whether to pick this deity or not. As a follower, you can reread your god's
-description, now more detailed via the '!' toggle, on the '^' screen.
+description, in more detail, in Menu > Religion.
 
 You're guaranteed to find altars to almost every god on the first ten levels of
 the main dungeon.
@@ -205,8 +200,7 @@ vaults, and it is your choice whether to open each ghost vault.
 
 Alternatively, you could play a couple characters of strong species/background
 combinations for the sole purpose of busting those ghosts, e.g. Troll
-Berserkers. Or play online, where you'll mostly be killed by others' ghosts
-instead!
+Berserkers.
 %%%%
 Q:abyss
 
@@ -389,8 +383,7 @@ What did you change in the most recent version?
 A:changes
 
 A: The admittedly highly subjective highlights of the most recent major release
-are listed along with the version information under '?v'. For older releases'
-changes, check out changelog.txt in the docs/ directory.
+are listed along with the version information under Help > Version.
 %%%%
 Q:tiles lag
 

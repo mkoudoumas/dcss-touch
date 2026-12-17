@@ -1,0 +1,125 @@
+Quickstart
+==========
+
+So you want to start playing straight away, without the manual? This page
+gets you through your first games with a minimum of preparation. The
+Tutorial (New Game > Tutorial) is also a good start: it only takes a few
+minutes. When you have more time, the Manual (Help > Manual) explains
+everything in detail.
+
+What Crawl is
+-------------
+
+Crawl is a large and very random game of underground exploration in a
+fantasy world of magic and frequent violence. Your quest is to travel into
+the depths of the Dungeon (different every time you play) and bring back
+the Orb of Zot.
+
+Crawl is a "roguelike", one of the descendants of the old game Rogue.
+Every action takes a turn, and the monsters act when you do: take all the
+time you want to think.
+
+Starting out
+------------
+
+Tap your name on the start screen to type one; don't spend long on it, as
+your first character will not last very long (sorry, but it's true). Then
+tap New Game and Dungeon Crawl.
+
+Next you choose a species and a background. A Mountain Dwarf, Minotaur or
+Troll Fighter is a good bet. Elves are quite fragile, humans are average at
+everything, and the stranger species are mostly too tricky for beginners.
+Some backgrounds then ask for a weapon: try an axe (axes are fun).
+
+The screen
+----------
+
+The map fills most of the screen. You are in the middle of it; the bright
+parts are what you can see now, the darker parts are places you have seen
+before.
+
+The top bar shows your health (HP), magic (MP) and experience level. Tap it
+for the stats panel with everything else.
+
+Below the map, the info strip tells what lies under your feet (or on the
+tile you tapped), and the message log tells what happens. The bottom bar
+holds your most used actions.
+
+Exploring
+---------
+
+Swipe on the map to take a step; swipe and hold to keep walking. Tap
+Explore on the bottom bar and your character explores by itself until a
+monster appears or something interesting is found.
+
+Tap any tile to see what it is in the info strip; tap the strip for more.
+Walk into a door to open it. On stairs, the action button (top left of the
+map) says Go down or Go up: tap it to change level.
+
+The Dungeon gets more dangerous (but more interesting!) as you go down. If
+you get lost, Map on the top bar shows the whole level.
+
+Items
+-----
+
+Sooner or later you will find items lying around (and monsters too: see
+below). When you stand on an item, the action button says Pick up. Tap
+Items on the bottom bar to see what you carry; tap an item to read about
+it, and the bottom bar shows what you can do with it.
+
+There are several kinds of items:
+
+- Weapons: tap one and tap Wield.
+- Armour: tap Wear (or Take off). Heavier armour protects more, but can
+  make you worse at dodging, casting spells and shooting.
+- Missiles (stones, darts, arrows...): shown on the Fire button; tap Fire
+  to throw or shoot them.
+- Wands, scrolls and potions can be very valuable, but are used up:
+  scrolls and potions work once, wands have a number of charges. Tap Evoke,
+  Read or Drink. At first you won't know what a scroll or potion does, only
+  what it looks like; but once you have used, say, a potion of curing, you
+  will recognise all potions of curing from then on.
+- Rings and amulets give various mostly helpful effects: tap Put on (or
+  Remove).
+- Gold buys things in shops.
+
+There are a few other kinds of items, but you will discover them as you
+play.
+
+Monsters
+--------
+
+You will also meet monsters. Walk into a monster to attack it, or tap Fight
+on the bottom bar to attack the nearest one.
+
+When you are hurt you lose hit points (HP, in the top bar). They come back
+slowly over time. If you lose all of them, you die.
+
+To survive, learn a few basic tactics:
+
+- Rest between fights: hold Wait and choose Rest until healed.
+- Never fight more than one monster if you can help it. Back into a
+  corridor so they have to fight you one at a time.
+- Scrolls and potions won't help you when you are dead, and most work
+  better at the start of a tough fight than when you are close to death.
+  Try identifying some ahead of time by using one from a stack in a safe
+  spot.
+- Use missiles before monsters reach you.
+- Learn when to run away from things you can't handle: this is important!
+  It is often wise to skip a dangerous level. But don't overdo it.
+
+Death
+-----
+
+Before long, you will probably end up dead.
+
+Death in Crawl is permanent: you can't reload a saved game and try again.
+The game saves only so that you can stop and come back later (it saves by
+itself when you leave the app; Menu > Save & exit returns to the start
+screen). To give up on a character, use Menu > Game menu...
+
+That's it for the quickstart. It should help you through your first few
+games, but Crawl is extremely (some would say excessively) complex. When
+you feel ready to play with magic, skills and religion, browse the Manual.
+
+Happy crawling!

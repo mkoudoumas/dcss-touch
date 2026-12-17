@@ -120,6 +120,10 @@ bool touch_take_relayout();
 int touch_bottom_reserve_px();
 // The same for the top: Android's words bar over a text box.
 int touch_top_reserve_px();
+// Is a finger on the screen; how many times one was lifted (the help
+// reader's flick: a page keeps gliding after the finger leaves it).
+bool touch_finger_down();
+unsigned touch_finger_lifts();
 
 // Touch UI: taps and long presses on the map (01-design-decisions 1).
 // Android hands them over with nativeMapTouch; the game picks them up when

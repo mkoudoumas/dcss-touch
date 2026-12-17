@@ -891,6 +891,8 @@ public class SDLActivity extends AppCompatActivity {
     public static native void nativeTouchRelayout();
     // Touch UI: a tap (0) / long press (1) / info strip tap (2) on the map
     public static native void nativeMapTouch(int kind, int x, int y);
+    // Touch UI: a finger touched (1) or left (0) the game picture
+    public static native void nativeTouchFinger(int down);
     // Touch UI look mode: 0 pan by (a, b) px, 1 zoom by factor a, 2 recentre
     public static native void nativeLook(int op, float a, float b);
 
@@ -2122,6 +2124,7 @@ class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
                     touchStartX = event.getX();
                     touchStartY = event.getY();
                     longFired = false;
+                    SDLActivity.nativeTouchFinger(1);
                     removeCallbacks(longHold);
                     postDelayed(longHold, 500);
                     break;
@@ -2129,6 +2132,7 @@ class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
                 // CRAWL HACK: Long press as right click
                 case MotionEvent.ACTION_UP:
                     removeCallbacks(longHold);
+                    SDLActivity.nativeTouchFinger(0);
                     if (longFired) {
                         // done while the finger was down
                     } else if (!scrolling) {
@@ -2152,6 +2156,7 @@ class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
                 case MotionEvent.ACTION_CANCEL:
                     // CRAWL HACK: Stop actions
                     removeCallbacks(longHold);
+                    SDLActivity.nativeTouchFinger(0);
                     scrolling = false;
                     touchStart = 0L;
                     break;

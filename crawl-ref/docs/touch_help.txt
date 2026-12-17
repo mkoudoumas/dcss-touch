@@ -1,320 +1,238 @@
 HOW TO PLAY ON TOUCH
 ====================
 
-Everything in the game works with
-your fingers. No keyboard is needed.
-The other help pages (Manual,
-Quickstart...) still talk about keys:
-this page tells you which button or
-gesture does the same thing.
-
-Scroll down for:
-  The screen
-  Moving and fighting
-  Tapping and holding the map
-  The bottom buttons
-  Aiming spells and missiles
-  The level map
-  Look mode
-  Menus, lists and questions
-  The menu (top right)
-  Phone buttons
-  Saving
+Everything in the game works with your fingers; no keyboard is needed.
+This page lists every button and gesture.
 
 
 THE SCREEN
 ----------
 From top to bottom:
 
-TOP BAR: your health (HP), magic
-(MP) and experience level (XL),
-then AC, EV, SH, Str, Int, Dex and
-your status effects. On the right:
-Look, Map and the menu button.
+TOP BAR: your health (HP), magic (MP) and experience level (XL); under
+them AC, EV and SH, the place, your gold, and Str, Int and Dex. On the
+right: Look, Map and the menu button.
 
-THE MAP: the dungeon around you.
+THE MAP: the dungeon around you. The ACTION BUTTON in its top left corner
+does the one thing that fits where you stand.
 
-THE INFO STRIP: one line about the
-tile you tapped, or about what lies
+THE INFO STRIP: one line about the tile you tapped, or about what lies
 under your feet ("Here: ...").
 
-THE MESSAGE LOG: the last few
-messages. Tap it to read all of the
-older messages. Menu > Message log
-sets how many lines it shows and
-its text size (Small, Normal,
-Large).
+THE MESSAGE LOG: the last few messages. Tap it to read all the older
+ones. Menu > Message log sets how many lines it shows and its text size.
 
-THE BOTTOM BAR: the actions you use
-most. It changes to other buttons
-while you aim, look at the map,
-or read an item.
+THE BOTTOM BAR: the actions you use most. It changes to other buttons while
+you aim, look at the map or read an item.
 
-Tap the TOP BAR to pull down the
-full stats panel: place, time, gold,
-your weapon, what you will fire,
-noise, all status effects, and the
-buttons Character overview and
-Combat info. Tap the top bar again
-(or the handle) to close it.
+
+THE STATS PANEL
+---------------
+Tap the top bar to pull down the stats panel; tap the bar again (or the
+handle) to close it.
+
+YOU: willpower, stealth, speed, health and magic regeneration, time and
+turns.
+
+RESISTANCES: fire, cold, poison, electricity, corrosion, negative energy,
+see invisible and faith. Gold marks are what you have, red ones a
+weakness.
+
+EQUIPMENT: every slot your body has, with what is in it. Tap an item to
+read it (Take off, Drop...). Tap an empty slot for a list of the items
+that fit it; tap one to equip it.
+
+RELIGION: your god, piety and all its powers. Tap the god for the
+Religion screen.
+
+Noise and status effects come last. Tap anything in the panel to learn
+what it means.
 
 
 MOVING AND FIGHTING
 -------------------
-SWIPE on the map in any of the 8
-directions to take ONE step. Swipe
-into a monster to attack it.
-While your finger is down an arrow
-shows the direction. Slide back to
-the middle to cancel.
+SWIPE on the map in any of the 8 directions to take one step. Swipe into a
+monster to attack it. While your finger is down an arrow shows the
+direction; slide back to the middle to cancel.
 
-SWIPE AND HOLD: keep your finger
-down after the swipe and you RUN
-in that direction until something
-interesting happens. Turn this on or
-off in the stats panel (tap the top
-bar). How long to hold is set in
-Menu > Movement.
+SWIPE AND HOLD: keep your finger down after the swipe and you run that way
+until something interesting happens. Menu > Movement turns this on or off
+and sets how long to hold.
 
-A new touch stops a run, a travel
-or an explore at once.
+A new touch stops a run, a travel or an explore at once.
 
-DIRECTION PAD: if you prefer
-buttons, turn on the direction pad
-in Menu > Movement. Tap an arrow =
-one step, hold it = run. The middle
-button waits a turn; hold it to
-rest. While the pad is on, swipes
-on the map do not move you.
+DIRECTION PAD: if you prefer buttons, turn on the direction pad in Menu >
+Movement. Tap an arrow for one step, hold it to run. The middle button
+waits a turn; hold it to rest. While the pad is on, swipes on the map do
+not move you.
 
 Walk into a closed door to open it.
 
 
 TAPPING AND HOLDING THE MAP
 ---------------------------
-TAP a tile: the info strip says
-what is there. A tap never makes
-you act. Tap the info strip for the
-full description.
+TAP a tile: the info strip says what is there. A tap never makes you act.
+Tap the info strip for the full description.
 
-HOLD a tile (long press): a list of
-what you can do there, for example:
-  a monster next to you: Attack
-  a monster further away: Fire at
-    it, Cast a spell at it
-  a door next to you: Open the door,
-    Close the door
-  a tile next to you: Step here,
-    Step here and pick up, Attack
-    this square (for invisible
-    monsters)
-  a tile further away: Travel here,
-    Travel here and pick up
-  anything you have seen: Examine
+HOLD a tile (long press) for a list of what you can do there, for example:
 
-HOLD YOURSELF for: Pick up, Go
-down / Go up the stairs, Wait a
-turn, Rest until healed, Swap
-weapons, Shout / command allies,
-Add a waypoint here, Examine.
+- a monster next to you: Attack
+- a monster further away: Fire at it, Cast a spell at it
+- a door next to you: Open the door, Close the door
+- a tile next to you: Step here, Step here and pick up, Attack this square
+  (for invisible monsters)
+- a tile further away: Travel here, Travel here and pick up
+- anything you have seen: Examine
 
-The HERE strip always tells what
-is on your tile ("Here: empty
-floor", "Here: a +0 mace and 2
-more items"). Tap it to examine
-it: one thing opens at once, more
-open a list to pick from. A tile
-you tap replaces it until you act.
+HOLD YOURSELF for: Pick up, Go down / Go up the stairs, Wait a turn, Rest
+until healed, Swap weapons, Shout / command allies, Add a waypoint here,
+Examine.
 
-The ACTION BUTTON, top left of the
-map, does the one thing for where
-you stand: Pick up (one item at
-once, more = a list), Go down, Go
-up, Enter, Leave, Shop, Pray. Items
-come first; then the stairs.
+The HERE STRIP always tells what is on your tile ("Here: empty floor",
+"Here: a +0 mace and 2 more items"). Tap it to examine it: one thing opens
+at once, more open a list. A tile you tap replaces it until you act.
 
-With a tile tapped (selected), it
-becomes TRAVEL: go there.
+The ACTION BUTTON, top left of the map, does the one thing for where you
+stand: Pick up (one item at once, several open a list), Go down, Go up,
+Enter, Leave, Shop, Pray. Items come first, then the stairs.
+
+With a tile tapped (selected), it becomes TRAVEL: tap it to go there.
 
 
 THE BOTTOM BUTTONS
 ------------------
-Each button has a second job when
-you HOLD it.
+Each button has a second job when you HOLD it.
 
-ITEMS
-  tap:  your whole inventory. Tap an
-        item to read about it. The
-        bottom bar then shows what
-        you can do with it: Wield,
-        Wear, Put on, Drink, Read,
-        Evoke, Drop and more.
-  hold: only the items you use up
-        (potions, scrolls, wands,
-        throwing weapons...).
+ITEMS: tap for your whole inventory. Tap an item to read about it; the
+bottom bar then shows what you can do with it: Wield, Wear, Put on, Drink,
+Read, Evoke, Drop and more. Hold for only the items you use up (potions,
+scrolls, wands, throwing weapons...).
 
-SPELLS
-  tap:  your spells. Tap one to cast
-        it, its ! to read about it.
-  hold: learn (memorise) new spells.
+SPELLS: tap for your spells: tap one to cast it, its "!" to read about it.
+Hold to learn (memorise) new spells.
 
-ABILITIES
-  tap:  your abilities (god powers,
-        species powers...).
-        Tap one to use it, its ! to
-        read about it.
-  hold: all your abilities to read:
-        Passive and Active pages.
+ABILITIES: tap for your abilities (god powers, species powers...): tap
+one to use it, its "!" to read about it. Hold to read all your abilities
+on Passive and Active pages.
 
-FIRE
-  tap:  fire your missile weapon,
-        throw, or use what is shown
-        on the button.
-  hold: choose what to fire.
+FIRE: tap to fire your missile weapon, throw, or use what the button
+shows. Hold to choose what to fire.
 
-EXPLORE
-  tap:  explore the level by itself.
-        It stops when something
-        needs your attention.
-  hold: Places on this level: stairs,
-        altars, shops, portals,
-        nearest first. Tap one to
-        travel there. "Other
-        levels..." opens the dungeon
-        overview.
+EXPLORE: tap to explore the level by itself; it stops when something needs
+your attention. Hold for Places on this level: stairs, altars, shops and
+portals, nearest first; tap one to travel there. "Other levels..." opens
+the dungeon overview.
 
-FIGHT
-  tap:  attack the nearest monster
-        (moves towards it).
-  hold: Fight without moving, and
-        "Stop auto-fight below: X%
-        HP".
+FIGHT: tap to attack the nearest monster (moving towards it). Hold for
+Fight without moving, and "Stop auto-fight below: X% HP".
 
-WAIT
-  tap:  wait one turn.
-  hold: Rest until healed, Wait 10
-        turns, Wait 50 turns. These
-        stop by themselves when a
-        monster comes into view.
+WAIT: tap to wait one turn. Hold for Rest until healed, Wait 10 turns and
+Wait 50 turns. These stop by themselves when a monster comes into view.
 
 
 AIMING SPELLS AND MISSILES
 --------------------------
-When you fire or cast at a target
-the bottom bar turns into:
-  Cancel   stop aiming
-  Prev /   step between the
-  Next     monsters you can target
-  More...  more choices: stop at
-           the target square, fire
-           anyway, fire in a
-           direction, target
-           yourself, list of
-           targets, help
-  FIRE     (CAST for a spell) do it
+When you fire or cast at a target, the bottom bar turns into:
 
-While aiming: TAP a tile to aim
-there (an empty tile is fine too),
-DRAG to move the map, PINCH to zoom.
-The game picks the nearest monster
-for you first, so often you only
-need to press FIRE.
+- CANCEL: stop aiming
+- PREV / NEXT: step between the monsters you can target
+- MORE...: stop at the target tile, fire anyway, fire in a direction,
+  target yourself, list of targets, help
+- FIRE (CAST for a spell): do it
+
+While aiming, TAP a tile to aim there (an empty tile is fine too), DRAG to
+move the map, PINCH to zoom. The game picks the nearest monster for you
+first, so often you only need to tap FIRE.
 
 
 THE LEVEL MAP
 -------------
-Tap MAP on the top bar. DRAG to move
-the map, PINCH to zoom, TAP a tile
-to choose it, HOLD a tile for its
-options. The bottom bar:
-  Close     back to the game
-  Lvl up /  look at the level above
-  Lvl down  or below
-  Go to...  travel to stairs, an
-            altar, a branch...
-  More...   show stairs, altars,
-            traps... on the map,
-            notes, exclusions
-  TRAVEL    walk to the chosen tile
-            (hold it for Go to...)
+Tap MAP on the top bar. DRAG to move the map, PINCH to zoom, TAP a tile to
+choose it, HOLD a tile for its options. The bottom bar:
+
+- CLOSE: back to the game
+- LVL UP / LVL DOWN: look at the level above or below
+- GO TO...: travel to stairs, an altar, a branch...
+- MORE...: show stairs, altars, traps... on the map, notes, exclusions
+- TRAVEL: walk to the chosen tile (hold it for Go to...)
 
 
 LOOK MODE
 ---------
-Tap LOOK on the top bar to look
-around without moving: DRAG to move
-the map, PINCH to zoom. Tap and hold
-work as usual. The round button
-brings the view back to you. Tap
-Look again, or any bottom button,
-to go back to playing.
+Tap LOOK on the top bar to look around without moving: DRAG to move the
+map, PINCH to zoom. Tap and hold work as usual. The round button brings
+the view back to you. Tap Look again, or any bottom button, to go back to
+playing.
 
 
-MENUS, LISTS AND QUESTIONS
---------------------------
-TAP a line to choose it. DRAG to
-scroll. The bar under a list shows
-the choices of that screen. Close
-(or Cancel) always gets you out.
+LISTS AND QUESTIONS
+-------------------
+Lists show each thing on a card. TAP a card to choose it; a card's "!"
+reads about it. DRAG to scroll. The bar under a list shows the choices of
+that screen. Close (or Cancel) always gets you out.
 
-Lists where you pick several things
-(drop, pick up, shop): tap each
-line, then tap Accept.
+Lists where you pick several things (drop, pick up, shop): tap each card,
+then tap Accept. In a shop, "$" puts the marked items on your shopping
+list.
 
-Questions ("Really ...?") come as
-buttons. When the game says
---more-- the gold CONTINUE bar
-shows: tap it to go on.
+Questions ("Really ...?") come as Yes / No buttons. When the game says
+--more--, the gold CONTINUE bar shows: tap it to go on.
 
-When you need to type (your name, a
-note, a search), the phone keyboard
-opens with a Cancel / Keyboard / OK
-bar.
+When you need to type (your name, a note, a search), the phone keyboard
+opens with a Cancel / Keyboard / OK bar.
 
-STUCK? HOLD any Close or Cancel
-button, or use Menu > Keys..., to
-send the game any key by hand.
+HOLD a card or skill to read about it straight away.
+
+STUCK? HOLD any Close or Cancel button, or use Menu > Keys..., to send the
+game any key by hand.
+
+
+SKILLS
+------
+Menu > Skills shows each skill on a card: level, training share,
+aptitude, cost, target and progress. Tap a skill to switch it: off, train,
+focus. Hold it to read about it. Auto / Manual chooses how experience is
+shared; Useful / All shows more skills; Set target stops a skill at the
+level you choose. Help > Manual > Experience and skills explains it all.
 
 
 THE MENU (TOP RIGHT)
 --------------------
-Character  your character sheet
-Skills     choose what to train
-Abilities  all your abilities to
-           read: Passive / Active
-Religion   your god
-Dungeon    overview of all levels
-Map layers hide or show monsters,
-           items and clouds on
-           the map
-Messages   all older messages
-Known items  what you have found out
-Movement   direction pad, swipe and
-           hold timing
-Message log  how many lines (pad
-           off) and text size
-Item letters  the inventory letters
-Help       these help pages
-Save & exit  save and go back to
-           the start screen
-Game menu...  more: give up the
-           game, character dump...
-Keys...    send any key
+- CHARACTER: your character sheet
+- SKILLS: choose what to train
+- ABILITIES: all your abilities to read, Passive / Active
+- RELIGION: your god
+- DUNGEON: overview of all levels
+- MAP LAYERS: hide or show monsters, items and clouds on the map
+- MESSAGES: all older messages
+- KNOWN ITEMS: what you have found out; tap one to choose whether you pick
+  it up by itself
+- MOVEMENT: direction pad, swipe and hold
+- MESSAGE LOG: how many lines and the text size
+- ITEM LETTERS: the inventory letters
+- SAVE & EXIT: save and go back to the start screen
+- GAME MENU...: more, such as giving up the game or the character dump
+- HELP: these help pages
+- KEYS...: send any key
+
+
+HELP
+----
+Help opens on cards: this page, the Quickstart, the Manual (by chapter),
+species, backgrounds, skills, aptitudes, Look up (any monster, spell,
+item, god...) and common Questions. In a chapter, the bottom bar goes to
+the previous or next one. Flick a page to make it glide; the gold bar on
+the right shows where you are.
 
 
 PHONE BUTTONS
 -------------
-BACK (or the back gesture) = cancel
-or close, the same as Close.
-VOLUME UP / DOWN = zoom the map in
-or out.
+BACK (or the back gesture) cancels or closes, the same as Close. VOLUME UP
+/ DOWN zooms the map in or out.
 
 
 SAVING
 ------
-The game saves by itself when you
-leave the app, when the screen goes
-off, and when you change level. You
-can close the app at any time.
-Menu > Save & exit saves and
-returns to the start screen.
+The game saves by itself when you leave the app, when the screen goes off
+and when you change level. You can close the app at any time. Menu > Save &
+exit saves and returns to the start screen.

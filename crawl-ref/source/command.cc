@@ -38,6 +38,14 @@
 #include "syscalls.h"
 #include "unicode.h"
 #include "version.h"
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+# include <chrono>
+# include <deque>
+# include "outer-menu.h"
+# include "pattern.h"
+# include "tilebuf.h"
+# include "tilepick.h"
+#endif
 #include "viewchar.h"
 
 using namespace ui;
@@ -458,9 +466,27 @@ static help_file help_files[] =
 
 // Reads all questions from database/FAQ.txt, outputs them in the form of
 // a selectable menu and prints the corresponding answer for a chosen question.
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+static void _th_show_text(const string &title, const string &text);
+#endif
+
 static void _handle_FAQ()
 {
     vector<string> question_keys = getAllFAQKeys();
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    // Touch UI (01 section 39): questions about the desktop / online game
+    // and the original developers' bug tracker are not shown on the phone
+    {
+        static const set<string> hidden = {
+            "userdir", "interact", "beta", "bug", "idea", "help",
+            "tiles lag" };
+        vector<string> keep;
+        for (const string &k : question_keys)
+            if (!hidden.count(k))
+                keep.push_back(k);
+        question_keys = std::move(keep);
+    }
+#endif
     if (question_keys.empty())
     {
         mpr("No questions found in FAQ! Please submit a bug report!");
@@ -469,6 +495,10 @@ static void _handle_FAQ()
     Menu FAQmenu(MF_SINGLESELECT | MF_ANYPRINTABLE | MF_ALLOW_FORMATTING);
     MenuEntry *title = new MenuEntry("Frequently Asked Questions");
     title->colour = YELLOW;
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    title->text = "Questions: tap one to read the answer";
+    FAQmenu.touch_cards = true;
+#endif
     FAQmenu.set_title(title);
 
     for (unsigned int i = 0, size = question_keys.size(); i < size; i++)
@@ -498,6 +528,18 @@ static void _handle_FAQ()
                 answer = "No answer found in the FAQ! Please submit a "
                          "bug report!";
             }
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+            {
+                string q = getFAQ_Question(key);
+                trim_string(q);
+                string a = answer;
+                trim_string(a);
+                if (starts_with(a, "A: "))
+                    a = a.substr(3);
+                _th_show_text(q, a);
+                continue;
+            }
+#endif
             answer = "Q: " + getFAQ_Question(key) + "\n" + answer;
             show_description(answer);
         }
@@ -523,8 +565,46 @@ int show_keyhelp_menu(const vector<formatted_string> &lines)
     return cmd_help.get_lastch();
 }
 
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+static void _th_show_text(const string &title, const string &text);
+// Touch UI (01 section 39): the touch words for the aiming help
+static const char *touch_targeting_help =
+    "Aiming\n======\n\n"
+    "The bottom bar while you aim:\n\n"
+    "- Cancel: stop aiming; it costs no time\n"
+    "- Prev / Next: step between the monsters you can target, nearest "
+    "first\n"
+    "- More...: stop at the target tile, fire anyway, fire in a direction, "
+    "target yourself, a list of targets, this help\n"
+    "- Fire (Cast for a spell): do it\n\n"
+    "The game aims at the nearest monster first, or at your last target if "
+    "it is still in sight, so often you only need to tap Fire.\n\n"
+    "Tap any tile to aim there; an empty tile is fine too. Drag the map to "
+    "move it, pinch to zoom.\n\n"
+    "\"Stop at the target tile\" makes a spell or missile that misses stop "
+    "there: it keeps friends out of the line of fire, and your missiles out "
+    "of deep water.\n\n"
+    "When you look around (Look on the top bar), tap a tile to see what is "
+    "there and tap the info strip for its description.";
+#endif
+
 void show_specific_helps(const vector<string> keys)
 {
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    {
+        string text;
+        for (const auto &key : keys)
+        {
+            string help = getHelpString(key);
+            trim_string(help);
+            // (no colour markup in the reader)
+            help = formatted_string::parse_string(help).tostring();
+            text += (text.empty() ? "" : "\n\n") + help;
+        }
+        _th_show_text("", text);
+        return;
+    }
+#endif
     // a fancier version of this might toggle between tabs, but this just
     // concatenates
     vector<formatted_string> formatted_lines;
@@ -555,6 +635,10 @@ void show_levelmap_help()
 
 void show_targeting_help()
 {
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    _th_show_text("", touch_targeting_help);
+    return;
+#endif
     column_composer cols(2, 40);
     cols.add_formatted(0, targeting_help_1, true);
 #ifdef WIZARD
@@ -596,6 +680,23 @@ void show_skill_menu_help()
 
 void show_spell_library_help()
 {
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    if (crawl_state.game_is_hints_tutorial())
+    {
+        string help = formatted_string::parse_string(
+            getHelpString("spell-library")).tostring();
+        trim_string(help);
+        string hint = formatted_string::parse_string(
+            hints_memorise_info()).tostring();
+        trim_string(hint);
+        // the hint goes under the page's own title
+        const size_t at = help.find("\n\n");
+        if (at != string::npos)
+            help = help.substr(0, at) + "\n\n" + hint + help.substr(at);
+        _th_show_text("", help);
+        return;
+    }
+#endif
     if (crawl_state.game_is_hints_tutorial())
     {
         const string help1 = hints_memorise_info() + "\n\n";
@@ -1475,8 +1576,882 @@ static bool _show_help_special(int key)
     }
 }
 
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+/* ------------------------------------------------------------------------
+ * Touch UI help (01-design-decisions section 39)
+ *
+ * Help home and the Manual's chapter list as cards; every text page in a
+ * reader with the app font, gold headings and one Manual chapter at a
+ * time. Only this reader has the flick (a page glides on after the finger
+ * leaves it) and the position bar: the game's other lists keep their
+ * scrolling.
+ * --------------------------------------------------------------------- */
+
+namespace
+{
+    enum th_kind { TH_TEXT, TH_HEADING, TH_TABLE };
+    struct th_block { th_kind kind; string text; };
+    struct th_chapter
+    {
+        char key = 0;
+        string title, sub;
+        tileidx_t tile = 0;
+        int group = 0;
+        vector<th_block> blocks;
+    };
+    struct th_doc
+    {
+        string name;
+        vector<th_chapter> chapters;
+    };
+
+    // the Manual's chapters as the reader lists them (4 keys, 5
+    // inscriptions and M macros/options are keyboard matters: not shown)
+    struct th_meta { char key; const char *title, *sub; int group; };
+    const th_meta th_manual[] = {
+        {'a', "Overview", "What the game is about", 0},
+        {'b', "Starting a game", "Name, species, background", 0},
+        {'c', "Your stats", "Health, magic, AC, EV\u2026", 0},
+        {'d', "Exploring", "Moving, travel, stairs", 0},
+        {'e', "Experience and skills", "How you get better", 0},
+        {'f', "Monsters", "What you will meet", 0},
+        {'g', "Items", "Weapons, armour, potions\u2026", 0},
+        {'h', "Spellcasting", "Learning and casting", 0},
+        {'i', "Aiming", "Spells, wands, missiles", 0},
+        {'j', "Religion", "Gods and their powers", 0},
+        {'k', "Mutations", "How your body changes", 0},
+        {'1', "Species", "Every species", 1},
+        {'2', "Backgrounds", "Every background", 1},
+        {'3', "Skills", "Every skill", 1},
+        {'6', "Dungeon Sprint", "The short game modes", 1},
+        {'n', "Philosophy", "Why the game is made so", 2},
+        {'l', "Licence and history", "Who made it", 2},
+    };
+    const char *th_groups[] = { "PLAYING", "LISTS", "MORE" };
+}
+
+static tileidx_t _th_tile(char key)
+{
+    switch (key)
+    {
+    case 'a': return tileidx_gametype(GAME_TYPE_NORMAL);
+    case 'b': return tileidx_gametype(GAME_TYPE_TUTORIAL);
+    case 'c': return tileidx_command(CMD_RESISTS_SCREEN);
+    case 'd': return tileidx_command(CMD_EXPLORE);
+    case 'e': return tileidx_command(CMD_DISPLAY_SKILLS);
+    case 'f': return TILEP_MONS_ORC;
+    case 'g': return tileidx_command(CMD_DISPLAY_INVENTORY);
+    case 'h': return tileidx_command(CMD_CAST_SPELL);
+    case 'i': return tileidx_command(CMD_MAP_GOTO_TARGET);
+    case 'j': return tileidx_command(CMD_DISPLAY_RELIGION);
+    case 'k': return tileidx_command(CMD_DISPLAY_MUTATIONS);
+    case '1': return TILEP_BASE_HUMAN;
+    case '2': return tileidx_command(CMD_DISPLAY_CHARACTER_STATUS);
+    case '3': return tileidx_command(CMD_DISPLAY_SKILLS);
+    case '6': return tileidx_gametype(GAME_TYPE_SPRINT);
+    case 'n': return tileidx_gametype(GAME_TYPE_HINTS);
+    case 'l': return tileidx_command(CMD_CHARACTER_DUMP);
+    case 't': return TILEG_CMD_KEYBOARD;
+    case '^': return tileidx_gametype(GAME_TYPE_INSTRUCTIONS);
+    case '*': return tileidx_command(CMD_LOOKUP_HELP);
+    case '%': return tileidx_command(CMD_DISPLAY_CHARACTER_STATUS);
+    case '/': return tileidx_command(CMD_LOOKUP_HELP);
+    case 'q': return tileidx_command(CMD_DISPLAY_COMMANDS);
+    case ':': return tileidx_command(CMD_REPLAY_MESSAGES);
+    case '#': return tileidx_command(CMD_CHARACTER_DUMP);
+    default:  return tileidx_command(CMD_DISPLAY_COMMANDS);
+    }
+}
+
+static vector<string> _th_read_lines(const string &fname)
+{
+    vector<string> out;
+    const string path = datafile_path(canonicalise_file_separator(fname),
+                                      false);
+    if (path.empty())
+        return out;
+    FILE *fp = fopen_u(path.c_str(), "r");
+    if (!fp)
+        return out;
+    char buf[1024];
+    string cur;
+    while (fgets(buf, sizeof buf, fp))
+    {
+        cur += buf;
+        if (cur.back() != '\n')
+            continue;
+        cur.pop_back();
+        if (!cur.empty() && cur.back() == '\r')
+            cur.pop_back();
+        out.push_back(replace_all(cur, "\t", "    "));
+        cur.clear();
+    }
+    if (!cur.empty())
+        out.push_back(cur);
+    fclose(fp);
+    return out;
+}
+
+static bool _th_rule(const string &l, char c)
+{
+    if (l.size() < 3)
+        return false;
+    for (char x : l)
+        if (x != c)
+            return false;
+    return true;
+}
+
+static int _th_indent(const string &l)
+{
+    const size_t i = l.find_first_not_of(' ');
+    return i == string::npos ? 0 : (int) i;
+}
+
+// columns (several spaces in the middle) or code-like indentation: keep
+// the lines as they are, in the fixed-width font
+static bool _th_tableish(const string &l)
+{
+    const string t = trimmed_string(l);
+    return t.find("   ") != string::npos || _th_indent(l) >= 4;
+}
+
+static bool _th_bullet(const string &t)
+{
+    return starts_with(t, "- ") || starts_with(t, "* ");
+}
+
+static void _th_flush(vector<string> &lines, vector<th_block> &out)
+{
+    if (lines.empty())
+        return;
+    bool table = false;
+    for (const string &l : lines)
+        table = table || _th_tableish(l);
+    if (table)
+    {
+        int ind = INT_MAX;
+        for (const string &l : lines)
+            if (!trimmed_string(l).empty())
+                ind = min(ind, _th_indent(l));
+        string t;
+        for (const string &l : lines)
+            t += (t.empty() ? "" : "\n") + l.substr(min((int) l.size(), ind));
+        out.push_back({TH_TABLE, t});
+        lines.clear();
+        return;
+    }
+    // re-flow: a line joins the one before unless it starts a list item,
+    // or its indentation changes (a term and its explanation)
+    // (only a line that was wrapped, nearly full width, goes on in the
+    // next one: short lines are a list)
+    string t;
+    int prev_ind = -1, prev_len = 0;
+    bool prev_bullet = false;
+    for (const string &l : lines)
+    {
+        const int ind = _th_indent(l);
+        string s = trimmed_string(l);
+        const bool bullet = _th_bullet(s);
+        if (bullet)
+            s = "\u2022 " + s.substr(2);
+        const bool starts = bullet || prev_len < 55
+            || ind != prev_ind && !(prev_bullet && ind == prev_ind + 2);
+        if (t.empty())
+            t = s;
+        else if (starts)
+            t += "\n" + s;
+        else
+            t += " " + s;
+        if (t.size() == s.size() || starts)
+        {
+            prev_ind = ind;
+            prev_bullet = bullet;
+        }
+        prev_len = strwidth(l);
+    }
+    out.push_back({TH_TEXT, t});
+    lines.clear();
+}
+
+static vector<th_block> _th_parse(const vector<string> &lines, size_t from,
+                                  size_t to)
+{
+    vector<th_block> out;
+    vector<string> pending;
+    for (size_t i = from; i < to; ++i)
+    {
+        const string &l = lines[i];
+        const string t = trimmed_string(l);
+        if (t.empty())
+        {
+            _th_flush(pending, out);
+            continue;
+        }
+        if (_th_rule(t, '-') || _th_rule(t, '='))
+        {
+            _th_flush(pending, out); // a separator line
+            continue;
+        }
+        if (i + 1 < to && (_th_rule(trimmed_string(lines[i+1]), '=')
+                           || _th_rule(trimmed_string(lines[i+1]), '-')))
+        {
+            _th_flush(pending, out);
+            out.push_back({TH_HEADING, t});
+            ++i;
+            continue;
+        }
+        pending.push_back(l);
+    }
+    _th_flush(pending, out);
+    return out;
+}
+
+static const th_doc &_th_manual()
+{
+    static th_doc doc;
+    if (!doc.chapters.empty())
+        return doc;
+    doc.name = "Manual";
+    const vector<string> lines = _th_read_lines("touch_manual.txt");
+    // a chapter starts at "X.   TITLE" between two dashed lines
+    map<char, pair<size_t, size_t>> ranges;
+    char key = 0;
+    for (size_t i = 1; i + 1 < lines.size(); ++i)
+    {
+        const string &l = lines[i];
+        if (l.size() > 3 && l[1] == '.' && isalnum(l[0])
+            && _th_rule(lines[i-1], '-') && _th_rule(lines[i+1], '-'))
+        {
+            if (key)
+                ranges[key].second = i - 1;
+            key = tolower_safe(l[0]);
+            ranges[key] = { i + 2, lines.size() };
+        }
+    }
+    for (const th_meta &m : th_manual)
+    {
+        th_chapter c;
+        c.key = m.key;
+        c.title = m.title;
+        c.sub = m.sub;
+        c.group = m.group;
+        c.tile = _th_tile(m.key);
+        if (ranges.count(m.key))
+            c.blocks = _th_parse(lines, ranges[m.key].first,
+                                 ranges[m.key].second);
+        doc.chapters.push_back(std::move(c));
+    }
+    return doc;
+}
+
+// a one-page text (touch page, quickstart, aptitudes)
+static th_doc _th_single(const string &fname, char key, const string &title)
+{
+    th_doc doc;
+    doc.name = title;
+    const vector<string> lines = _th_read_lines(fname);
+    th_chapter c;
+    c.key = key;
+    c.title = title;
+    c.tile = _th_tile(key);
+    c.blocks = _th_parse(lines, 0, lines.size());
+    // the file's own title is the page's title
+    if (!c.blocks.empty() && c.blocks[0].kind == TH_HEADING)
+        c.blocks.erase(c.blocks.begin());
+    doc.chapters.push_back(std::move(c));
+    return doc;
+}
+
+static int _th_reader(const th_doc &doc, size_t ch, const string &highlight);
+
+// a text from the game's database (an answer...) in the reader
+static void _th_show_text(const string &title, const string &text)
+{
+    th_doc doc;
+    doc.name = title;
+    th_chapter c;
+    c.key = 'q';
+    c.title = title;
+    c.tile = _th_tile('q');
+    const vector<string> lines = split_string("\n", text, false, true);
+    c.blocks = _th_parse(lines, 0, lines.size());
+    if (c.title.empty() && !c.blocks.empty()
+        && c.blocks[0].kind == TH_HEADING)
+    {
+        c.title = doc.name = c.blocks[0].text;
+        c.blocks.erase(c.blocks.begin());
+        c.tile = _th_tile('?');
+    }
+    if (c.title.empty())
+        c.title = doc.name = "Help";
+    doc.chapters.push_back(std::move(c));
+    _th_reader(doc, 0, "");
+}
+
+// a table (aptitudes, lists in columns): the fixed-width font, made small
+// enough that the widest line fits the screen, so columns stay lined up
+class TouchFitTable : public Widget
+{
+public:
+    TouchFitTable(const vector<string> &lines, const vector<bool> &marks)
+        : m_lines(lines), m_marks(marks)
+    {
+        for (const string &l : m_lines)
+            if (strwidth(l) > strwidth(m_widest))
+                m_widest = l;
+    }
+    // where the first marked line is, from the top of the page's text
+    int mark_offset() const
+    {
+        for (size_t i = 0; i < m_marks.size(); ++i)
+            if (m_marks[i])
+                return m_region.y + (int) i * m_line_h;
+        return m_region.y;
+    }
+    void _render() override
+    {
+        if (m_buf)
+            m_buf->draw();
+    }
+    SizeReq _get_preferred_size(Direction dim, int prosp_width) override
+    {
+        FontWrapper *f = _font(dim ? prosp_width : -1);
+        if (!dim)
+        {
+            const int w = f ? (int) f->string_width(m_widest.c_str()) : 0;
+            return { 0, w };
+        }
+        const int h = f ? (int) (f->char_height() * m_lines.size()) : 0;
+        return { h, h };
+    }
+    void _allocate_region() override
+    {
+        FontWrapper *f = _font(m_region.width);
+        if (!f)
+            return;
+        m_buf = make_unique<FontBuffer>(f);
+        m_line_h = f->char_height();
+        int y = m_region.y;
+        for (size_t i = 0; i < m_lines.size(); ++i)
+        {
+            m_buf->add(m_lines[i], m_marks[i] ? touch_gold
+                                              : VColour(200, 192, 176, 255),
+                       m_region.x, y);
+            y += m_line_h;
+        }
+    }
+private:
+    FontWrapper *_font(int width)
+    {
+        const int start = Options.tile_font_crt_size > 0
+                          ? Options.tile_font_crt_size : 16;
+        FontWrapper *f = nullptr;
+        for (int size = start; size >= 6; --size)
+        {
+            FontWrapper *g = tiles.touch_load_font(
+                Options.tile_font_crt_file.c_str(), size);
+            if (!g)
+                break;
+            f = g;
+            if (width <= 0 || (int) g->string_width(m_widest.c_str()) <= width)
+                break;
+        }
+        return f ? f : tiles.get_crt_font();
+    }
+    vector<string> m_lines;
+    vector<bool> m_marks;
+    string m_widest;
+    unique_ptr<FontBuffer> m_buf;
+    int m_line_h = 0;
+};
+
+// the thin bar on the right of a page: where you are in it
+class TouchScrollPos : public Widget
+{
+public:
+    TouchScrollPos(shared_ptr<Scroller> s) : m_scroller(s) {}
+    void _render() override
+    {
+        auto s = m_scroller.lock();
+        if (!s || !s->get_child())
+            return;
+        const int view = s->get_region().height;
+        const int total = s->get_child()->get_region().height;
+        if (total <= view || view <= 0)
+            return;
+        const int w = m_region.width;
+        const int bw = max(3, w / 2);
+        const int x = m_region.x + (w - bw) / 2;
+        const int th = max(view * view / total, touch_card_pad() * 4);
+        const int range = max(1, total - view);
+        const int ty = m_region.y + (m_region.height - th)
+                       * min(max(s->get_scroll(), 0), range) / range;
+        m_buf.clear();
+        m_buf.add(x, m_region.y, x + bw, m_region.y + m_region.height,
+                  VColour(42, 36, 28, 255));
+        m_buf.add(x, ty, x + bw, ty + th, touch_gold);
+        m_buf.draw();
+    }
+    SizeReq _get_preferred_size(Direction dim, int) override
+    {
+        const int w = max(8, touch_card_pad());
+        return dim ? SizeReq{0, 0} : SizeReq{w, w};
+    }
+private:
+    weak_ptr<Scroller> m_scroller;
+    ShapeBuffer m_buf;
+};
+
+static string _th_upper_name(const th_doc &doc, size_t ch)
+{
+    if (doc.chapters.size() < 2)
+        return "";
+    return make_stringf("%s \u00b7 CHAPTER %d OF %d",
+                        uppercase_string(doc.name).c_str(), (int) ch + 1,
+                        (int) doc.chapters.size());
+}
+
+/// Read chapter ch of doc. Returns 0 = closed, 1 = chapter list wanted.
+static int _th_reader(const th_doc &doc, size_t ch, const string &highlight)
+{
+    const int pad = touch_card_pad();
+    const bool many = doc.chapters.size() > 1;
+    touch_close_button_back close_back;
+    touch_screen_keys keys("");
+    while (true)
+    {
+        const th_chapter &c = doc.chapters[ch];
+        auto vbox = make_shared<Box>(Box::VERT);
+        vbox->set_cross_alignment(Widget::Align::STRETCH);
+
+        // header: picture, "MANUAL · CHAPTER 4 OF 17", title
+        auto head = make_shared<Box>(Box::HORZ);
+        head->set_cross_alignment(Widget::Align::CENTER);
+        auto pic = touch_card_picture(tile_def(c.tile), 1.25f);
+        pic->set_margin_for_sdl(0, pad * 2, 0, 0);
+        pic->flex_grow = 0;
+        head->add_child(std::move(pic));
+        auto names = make_shared<Box>(Box::VERT);
+        const string up = _th_upper_name(doc, ch);
+        if (!up.empty())
+            names->add_child(make_shared<TouchLabel>(up, true, touch_dim, 90));
+        names->add_child(make_shared<TouchLabel>(c.title, true, touch_gold,
+                                                 170));
+        head->add_child(std::move(names));
+        head->flex_grow = 0;
+        head->set_margin_for_sdl(0, 0, pad, 0);
+        vbox->add_child(std::move(head));
+
+        // "In this chapter: Moving · Fighting · ..."
+        string inside;
+        for (const th_block &b : c.blocks)
+            if (b.kind == TH_HEADING)
+                inside += (inside.empty() ? "" : " \u00b7 ") + b.text;
+        if (!inside.empty())
+        {
+            auto in = make_shared<TouchLabel>("In this chapter: " + inside,
+                                              false, touch_dim, 95);
+            in->flex_grow = 0;
+            in->set_margin_for_sdl(0, 0, pad, 0);
+            vbox->add_child(std::move(in));
+        }
+
+        // the text
+        unique_ptr<text_pattern> hl;
+        if (!highlight.empty())
+            hl = make_unique<text_pattern>(highlight);
+        TouchFitTable *jump_to = nullptr;
+        auto content = make_shared<Box>(Box::VERT);
+        content->set_cross_alignment(Widget::Align::STRETCH);
+        for (const th_block &b : c.blocks)
+        {
+            if (b.kind == TH_HEADING)
+            {
+                auto h = make_shared<TouchLabel>(b.text, true, touch_gold,
+                                                 135);
+                h->set_margin_for_sdl(pad * 2, 0, pad, 0);
+                content->add_child(std::move(h));
+            }
+            else if (b.kind == TH_TEXT)
+            {
+                auto p = make_shared<TouchLabel>(b.text, false,
+                                                 VColour(238, 226, 198, 255),
+                                                 110);
+                p->set_margin_for_sdl(0, 0, pad, 0);
+                content->add_child(std::move(p));
+            }
+            else
+            {
+                // a table; lines matching the highlight in gold
+                const vector<string> parts = split_string("\n", b.text,
+                                                          false, true);
+                vector<bool> marks;
+                bool any = false;
+                for (const string &l : parts)
+                {
+                    marks.push_back(hl && hl->matches(l));
+                    any = any || marks.back();
+                }
+                auto t = make_shared<TouchFitTable>(parts, marks);
+                t->set_margin_for_sdl(0, 0, pad, 0);
+                if (any && !jump_to)
+                    jump_to = t.get();
+                content->add_child(std::move(t));
+            }
+        }
+        auto scroller = make_shared<Scroller>();
+        scroller->set_child(content);
+        auto row = make_shared<Box>(Box::HORZ);
+        row->set_cross_alignment(Widget::Align::STRETCH);
+        row->add_child(scroller);
+        auto posbar = make_shared<TouchScrollPos>(scroller);
+        posbar->flex_grow = 0;
+        posbar->set_margin_for_sdl(0, 0, 0, pad / 2);
+        row->add_child(std::move(posbar));
+        row->flex_grow = 1;
+        vbox->add_child(row);
+
+        int action = 0; // 1 chapters, 2 previous, 3 next, -1 close
+        auto popup = make_shared<ui::Popup>(vbox);
+        popup->touch_full_width = true;
+        popup->touch_full_height = true;
+        popup->on_hotkey_event([&](const KeyEvent& ev) {
+            const int key = ev.key();
+            if (many && key == 'c')
+                action = 1;
+            else if (many && key == 'p' && ch > 0)
+                action = 2;
+            else if (many && key == 'n' && ch + 1 < doc.chapters.size())
+                action = 3;
+            else if (ui::key_exits_popup(key, false))
+                action = -1;
+            else
+                return false;
+            return true;
+        });
+
+        string bar;
+        if (many)
+        {
+            if (ch > 0)
+                bar += "[<w>p</w>] \u25c0 " + doc.chapters[ch-1].title + "  ";
+            bar += "[<w>c</w>] Chapters  ";
+            if (ch + 1 < doc.chapters.size())
+                bar += "[<w>n</w>] " + doc.chapters[ch+1].title + " \u25b6";
+        }
+        keys.set(bar);
+
+        ui::push_layout(popup);
+        // the flick: while the finger is down, note where the page is;
+        // when it leaves the screen while moving, keep the page gliding
+        // and slowing down until it stops, hits an end or is touched
+        unsigned lifts = touch_finger_lifts();
+        deque<pair<unsigned, int>> samples;
+        unsigned last_change = 0, last_step = 0;
+        int last_scroll = scroller->get_scroll(), set_to = 0;
+        double v = 0, pos = 0;
+        bool fling = false, jump = jump_to != nullptr;
+        while (!action && !crawl_state.seen_hups)
+        {
+            ui::pump_events(fling || jump ? 16 : INT_MAX);
+            const unsigned now = (unsigned) chrono::duration_cast<chrono::milliseconds>(
+                chrono::steady_clock::now().time_since_epoch()).count();
+            const int sc = scroller->get_scroll();
+            if (jump)
+            {
+                jump = false;
+                scroller->set_scroll(jump_to->mark_offset()
+                                     - content->get_region().y - pad * 4);
+                continue;
+            }
+            if (sc != last_scroll)
+            {
+                last_scroll = sc;
+                last_change = now;
+            }
+            if (touch_finger_down())
+            {
+                fling = false;
+                samples.emplace_back(now, sc);
+                while (samples.size() > 2 && now - samples.front().first > 100)
+                    samples.pop_front();
+            }
+            else if (touch_finger_lifts() != lifts)
+            {
+                lifts = touch_finger_lifts();
+                samples.emplace_back(now, sc);
+                while (samples.size() > 2 && now - samples.front().first > 100)
+                    samples.pop_front();
+                v = 0;
+                const unsigned dt = samples.back().first
+                                    - samples.front().first;
+                if (dt > 0 && now - last_change < 80)
+                    v = double(samples.back().second - samples.front().second)
+                        / dt;
+                samples.clear();
+                fling = fabs(v) > 0.3;
+                pos = sc;
+                set_to = sc;
+                last_step = now;
+            }
+            else if (fling)
+            {
+                if (sc != set_to) // at an end, or moved by something else
+                {
+                    fling = false;
+                    continue;
+                }
+                const unsigned dt = max(1u, now - last_step);
+                last_step = now;
+                pos += v * dt;
+                v *= exp(-double(dt) / 325.0);
+                set_to = (int) pos;
+                scroller->set_scroll(set_to);
+                if (fabs(v) < 0.03)
+                    fling = false;
+            }
+        }
+        ui::pop_layout();
+
+        if (action == 2)
+            --ch;
+        else if (action == 3)
+            ++ch;
+        else
+            return action == 1 ? 1 : 0;
+    }
+}
+
+struct th_card
+{
+    int id;
+    string name, sub, heading;
+    tileidx_t tile;
+    bool wide;
+};
+
+/// Cards two a row under gold headings. Returns the tapped card's id, or
+/// -1 for Close.
+static int _th_cards(const string &title, const string &sub,
+                     const vector<th_card> &cards, const string &bar,
+                     int initial)
+{
+    int rows = 0, col = 0;
+    string heading = "\x01";
+    for (const th_card &c : cards)
+    {
+        if (c.heading != heading)
+        {
+            heading = c.heading;
+            rows += col ? 2 : 1;
+            col = 0;
+        }
+        if (c.wide)
+        {
+            rows += col ? 2 : 1;
+            col = 0;
+        }
+        else if (col++ == 0)
+            ++rows;
+        else
+            col = 0;
+    }
+
+    int picked = -1;
+    bool done = false;
+    auto vbox = make_shared<Box>(Box::VERT);
+    vbox->set_cross_alignment(Widget::Align::STRETCH);
+    vbox->add_child(touch_screen_title(title, sub));
+    auto list = make_shared<OuterMenu>(true, 2, rows);
+    int row = -1;
+    col = 0;
+    heading = "\x01";
+    for (const th_card &c : cards)
+    {
+        if (c.heading != heading)
+        {
+            heading = c.heading;
+            ++row;
+            col = 0;
+            auto head = make_shared<TouchLabel>(c.heading, true, touch_gold,
+                                                100);
+            head->set_margin_for_sdl(row ? touch_card_pad() * 2 : 0, 0,
+                                     touch_card_pad() / 2,
+                                     touch_card_pad() / 2);
+            list->touch_add_widget(std::move(head), 0, row, 2);
+        }
+        auto btn = touch_card_button(
+            touch_card_picture(tile_def(c.tile), c.wide ? 1.25f : 1.f),
+            c.name, WHITE, c.sub, touch_dim, c.wide ? 150 : 125);
+        btn->id = c.id;
+        btn->touch_flex_width = true;
+        if (c.wide)
+        {
+            list->touch_add_widget(std::move(btn), 0, ++row, 2);
+            col = 0;
+            continue;
+        }
+        if (col == 0)
+            ++row;
+        if (c.id == initial || initial == -1 && row == 1)
+            list->set_initial_focus(btn.get());
+        list->add_button(std::move(btn), col, row);
+        col = 1 - col;
+    }
+    vbox->add_child(list);
+    vbox->on_activate_event([&](const ActivateEvent& event) {
+        picked = static_pointer_cast<const MenuButton>(event.target())->id;
+        return done = true;
+    });
+
+    auto popup = make_shared<ui::Popup>(vbox);
+    popup->touch_full_width = true;
+    popup->on_hotkey_event([&](const KeyEvent& ev) {
+        const int key = ev.key();
+        if (key == 'v')
+        {
+            picked = key;
+            return done = true;
+        }
+        if (ui::key_exits_popup(key, false))
+            return done = true;
+        return false;
+    });
+    touch_close_button_back close_back;
+    touch_screen_keys touch_keys(bar);
+    ui::run_layout(std::move(popup), done);
+    return picked;
+}
+
+/// The Manual: chapter cards, then the chapter. Starts on chapter key
+/// start (0 = the list).
+static void _th_manual_screen(char start)
+{
+    const th_doc &doc = _th_manual();
+    int initial = -1;
+    while (true)
+    {
+        size_t ch = doc.chapters.size();
+        for (size_t i = 0; i < doc.chapters.size(); ++i)
+            if (doc.chapters[i].key == start)
+                ch = i;
+        if (ch == doc.chapters.size())
+        {
+            vector<th_card> cards;
+            for (size_t i = 0; i < doc.chapters.size(); ++i)
+            {
+                const th_chapter &c = doc.chapters[i];
+                cards.push_back({(int) i, c.title, c.sub,
+                                 th_groups[c.group], c.tile, false});
+            }
+            const int got = _th_cards("Manual",
+                make_stringf("%d chapters \u00b7 tap one to read it",
+                             (int) doc.chapters.size()),
+                cards, "", initial);
+            if (got < 0 || got >= (int) doc.chapters.size())
+                return;
+            ch = got;
+            initial = got;
+        }
+        start = 0;
+        if (!_th_reader(doc, ch, ""))
+            return;
+    }
+}
+
+static void _th_page(int key, const string &highlight)
+{
+    switch (key)
+    {
+    case 't':
+    case '?':
+        _th_reader(_th_single("touch_help.txt", 't', "How to play on touch"),
+                   0, "");
+        break;
+    case '^':
+        _th_reader(_th_single("touch_quickstart.txt", '^', "Quickstart"), 0, "");
+        break;
+    case '%':
+        _th_reader(_th_single("aptitudes.txt", '%', "Aptitudes"), 0,
+                   highlight);
+        break;
+    case '*':
+        _th_manual_screen(0);
+        break;
+    default:
+        _th_manual_screen(key);
+        break;
+    }
+}
+
+static void _touch_help_home()
+{
+    int last = -1;
+    while (true)
+    {
+        vector<th_card> cards = {
+            {'t', "How to play on touch", "Every button and gesture of this game",
+             "START HERE", _th_tile('t'), true},
+            {'^', "Quickstart", "Your first game in 5 minutes", "START HERE",
+             _th_tile('^'), false},
+            {'*', "Manual", "The full guide, by chapter", "START HERE",
+             _th_tile('*'), false},
+            {'1', "Species", "Who you can play", "LOOK THINGS UP",
+             _th_tile('1'), false},
+            {'2', "Backgrounds", "How you start", "LOOK THINGS UP",
+             _th_tile('2'), false},
+            {'3', "Skills", "What each skill does", "LOOK THINGS UP",
+             _th_tile('3'), false},
+            {'%', "Aptitudes", "Who learns what fast", "LOOK THINGS UP",
+             _th_tile('%'), false},
+            {'/', "Look up", "Monsters, spells, items\u2026", "LOOK THINGS UP",
+             _th_tile('/'), false},
+            {'q', "Questions", "Common questions", "LOOK THINGS UP",
+             _th_tile('q'), false},
+        };
+        if (crawl_state.need_save)
+        {
+            cards.push_back({':', "Your notes", "What happened so far",
+                             "YOUR GAME", _th_tile(':'), false});
+            cards.push_back({'#', "Character sheet", "Everything about you",
+                             "YOUR GAME", _th_tile('#'), false});
+        }
+        const int got = _th_cards("Help", "Tap a card to read it", cards,
+                                  "[<w>v</w>] Version", last);
+        if (got < 0)
+            return;
+        last = got;
+        if (got == ':' || got == '#' || got == '/' || got == 'q'
+            || got == 'v')
+        {
+            touch_close_button_back close_back;
+            _show_help_special(got);
+        }
+        else
+            _th_page(got, "");
+    }
+}
+#endif
+
 void show_help(int section, string highlight_string)
 {
+#if defined(__ANDROID__) && defined(USE_TILE_LOCAL)
+    // Touch UI (01 section 39): the card help and its reader
+    {
+        const int key = section == CK_HOME ? CK_HOME : toalower(section);
+        if (key == CK_HOME || key == '~' || key == '&' || key == '!')
+            _touch_help_home();
+        else if (key == ':' || key == '#' || key == '/' || key == 'q'
+                 || key == 'v')
+        {
+            _show_help_special(key);
+        }
+        else
+            _th_page(key, highlight_string);
+        return;
+    }
+#endif
     // if `section` is a special case, don't instantiate a help popup at all.
     if (_show_help_special(toalower(section)))
         return;

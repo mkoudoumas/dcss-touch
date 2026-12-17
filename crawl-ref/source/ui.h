@@ -1053,6 +1053,8 @@ protected:
 public:
     // Touch UI: always as wide as the screen (the start screens)
     bool touch_full_width = false;
+    // ... and as tall (the help reader: same size for short pages)
+    bool touch_full_height = false;
     // Touch UI: drawn over the screen under it (dimmed), not instead of it
     // (a skill's description over the skills screen)
     bool touch_overlay = false;

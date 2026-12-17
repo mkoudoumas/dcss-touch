@@ -538,6 +538,36 @@ Java_org_libsdl_app_SDLActivity_nativeSetTopReserve(
     SDL_PushEvent(&ev);
 }
 
+// Touch UI (01 section 39): Android says when a finger touches / leaves
+// the screen; the help reader uses it to let a flicked page glide on
+static std::atomic<int> _touch_finger_is_down{0};
+static std::atomic<unsigned> _touch_finger_lift_count{0};
+
+extern "C" JNIEXPORT void JNICALL
+Java_org_libsdl_app_SDLActivity_nativeTouchFinger(
+    JNIEnv* /*env*/, jclass /*thiz*/, jint down)
+{
+    _touch_finger_is_down = down ? 1 : 0;
+    if (down)
+        return;
+    ++_touch_finger_lift_count;
+    SDL_Event ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = SDL_WINDOWEVENT;
+    ev.window.event = SDL_WINDOWEVENT_EXPOSED;
+    SDL_PushEvent(&ev);
+}
+
+bool touch_finger_down()
+{
+    return _touch_finger_is_down;
+}
+
+unsigned touch_finger_lifts()
+{
+    return _touch_finger_lift_count;
+}
+
 static std::mutex _touch_map_lock;
 static struct { bool set; int kind, x, y; Uint32 when; } _touch_map_req;
 
